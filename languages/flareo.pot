@@ -160,54 +160,54 @@ msgid "If you installed Flareo AI from git, run <code>npm run build</code> in th
 msgstr ""
 
 #. translators: %s: the plugin's version.
-#: includes/admin/class-notices.php:106
+#: includes/admin/class-notices.php:128
 msgid "The plugin's built files are out of date (they have no version stamp; the plugin is %s), so Flareo AI's screens and chat box may not work. If you installed Flareo AI from git, run `npm run build` in the plugin folder; otherwise reinstall the plugin from its release zip."
 msgstr ""
 
 #. translators: 1: the version (and commit) the files were built from, 2: the plugin's version.
-#: includes/admin/class-notices.php:108
+#: includes/admin/class-notices.php:130
 msgid "The plugin's built files are out of date (built from %1$s; the plugin is %2$s), so Flareo AI's screens and chat box may not work. If you installed Flareo AI from git, run `npm run build` in the plugin folder; otherwise reinstall the plugin from its release zip."
 msgstr ""
 
 #. translators: %d: failures in a row.
-#: includes/admin/class-notices.php:119
+#: includes/admin/class-notices.php:141
 msgid "The last %d emails failed to send."
 msgstr ""
 
-#: includes/admin/class-notices.php:122
+#: includes/admin/class-notices.php:144
 #: includes/mail/class-transport.php:271
 msgid "Check the mail settings"
 msgstr ""
 
 #. translators: %d: conversations.
-#: includes/admin/class-notices.php:134
+#: includes/admin/class-notices.php:156
 msgid "%d handoff email was not sent."
 msgid_plural "%d handoff emails were not sent."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/class-notices.php:137
+#: includes/admin/class-notices.php:159
 #: includes/mail/class-transport.php:283
 msgid "Open Conversations to retry"
 msgstr ""
 
 #. translators: %d: events this hour.
-#: includes/admin/class-notices.php:150
+#: includes/admin/class-notices.php:172
 msgid "Cloudflare Turnstile could not be reached %d time this hour. Messages to your team were still accepted, with a limit of 1 per hour per visitor."
 msgid_plural "Cloudflare Turnstile could not be reached %d times this hour. Messages to your team were still accepted, with a limit of 1 per hour per visitor."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/admin/class-notices.php:160
+#: includes/admin/class-notices.php:182
 #: includes/security/class-turnstile.php:199
 msgid "Spam protection settings"
 msgstr ""
 
-#: includes/admin/class-notices.php:251
+#: includes/admin/class-notices.php:273
 msgid "No such notice."
 msgstr ""
 
-#: includes/admin/class-notices.php:256
+#: includes/admin/class-notices.php:278
 msgid "Choose review, later or never."
 msgstr ""
 
