@@ -568,7 +568,22 @@ final class OAuth {
 	 * @param string $grant_id Grant.
 	 */
 	public static function revoke_grant( int $user_id, string $grant_id ): bool {
-		return 1 === preg_match( '/^[a-f0-9]{16}$/', $grant_id ) && delete_user_meta( $user_id, self::GRANT_META . $grant_id );
+		if ( 1 !== preg_match( '/^[a-f0-9]{16}$/', $grant_id ) || ! delete_user_meta( $user_id, self::GRANT_META . $grant_id ) ) {
+			return false;
+		}
+		// Its waiting requests go too: an app that is gone can't have a permanent change approved.
+		Changes::decline_for_client( $grant_id, __( 'The app was disconnected.', 'flareo' ) );
+		return true;
+	}
+
+	/**
+	 * Whether an app (a grant) is still connected for this user.
+	 *
+	 * @param int    $user_id  User.
+	 * @param string $grant_id Grant.
+	 */
+	public static function connected( int $user_id, string $grant_id ): bool {
+		return 1 === preg_match( '/^[a-f0-9]{16}$/', $grant_id ) && is_array( get_user_meta( $user_id, self::GRANT_META . $grant_id, true ) );
 	}
 
 	/**
@@ -576,8 +591,13 @@ final class OAuth {
 	 */
 	public static function revoke_all(): int {
 		global $wpdb;
-		$n = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( self::GRANT_META ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		wp_cache_flush_group( 'user_meta' );
+		// Row by row through delete_user_meta(), so each user's cached meta goes too, on any object cache
+		// (a group flush isn't supported everywhere, and a stale cached grant would be written back on refresh).
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( self::GRANT_META ) . '%' ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$n    = 0;
+		foreach ( (array) $rows as $r ) {
+			$n += self::revoke_grant( (int) $r['user_id'], substr( (string) $r['meta_key'], strlen( self::GRANT_META ) ) ) ? 1 : 0;
+		}
 		return $n;
 	}
 

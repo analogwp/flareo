@@ -49,13 +49,13 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 	 * @param list<string> $scope Scopes.
 	 */
 	private static function as_app( array $scope ): void {
-		OAuth::set_grant(
-			array(
-				'id'          => '0123456789abcdef',
-				'client_name' => 'Claude',
-				'scope'       => $scope,
-			)
+		$grant = array(
+			'id'          => '0123456789abcdef',
+			'client_name' => 'Claude',
+			'scope'       => $scope,
 		);
+		OAuth::set_grant( $grant );
+		update_user_meta( get_current_user_id(), OAuth::GRANT_META . $grant['id'], $grant + array( 'created' => time() ) ); // Connected.
 	}
 
 	/**
@@ -209,6 +209,27 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( $admin, $row['decided_by'] );
 		$this->assertSame( 'not_pending', Approvals::approve( $r['approval_id'] )->get_error_code(), 'never twice' );
 		$this->assertSame( 'not_undoable', Tools::undo( $row['id'] )->get_error_code() );
+	}
+
+	public function test_a_disconnected_apps_requests_cannot_be_approved(): void {
+		$a     = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
+		$b     = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		// Gone without revoke_grant() (e.g. the meta deleted elsewhere): approve() checks.
+		delete_user_meta( $this->editor, OAuth::GRANT_META . '0123456789abcdef' );
+		wp_set_current_user( $admin );
+		$row = Approvals::approve( $a['approval_id'] );
+		$this->assertSame( Changes::DECLINED, $row['status'] );
+		$this->assertSame( 'The app was disconnected.', $row['note'] );
+		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'nothing ran' );
+
+		// Revoked: its waiting requests are declined at once.
+		wp_set_current_user( $this->editor );
+		self::as_app( array( 'flareo.read', 'flareo.write', 'flareo.destructive' ) );
+		$this->assertTrue( OAuth::revoke_grant( $this->editor, '0123456789abcdef' ) );
+		$this->assertSame( Changes::DECLINED, Changes::get( $b['approval_id'] )['status'] );
+		$this->assertSame( array(), Approvals::pending() );
 	}
 
 	public function test_decline_expire_and_bypass(): void {

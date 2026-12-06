@@ -249,6 +249,19 @@ final class Changes {
 	}
 
 	/**
+	 * Decline one app's pending requests (it was disconnected), each logged with the reason.
+	 *
+	 * @param string $client_id The app (grant) ID.
+	 * @param string $note      Why.
+	 * @return int How many.
+	 */
+	public static function decline_for_client( string $client_id, string $note ): int {
+		global $wpdb;
+		$table = Schema::changes();
+		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s AND client_id = %s", self::DECLINED, $note, current_time( 'mysql', true ), self::PENDING, $client_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+	}
+
+	/**
 	 * Pending requests past PENDING_TTL become expired (nothing ran).
 	 */
 	public static function expire(): int {

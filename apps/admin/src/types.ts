@@ -412,7 +412,8 @@ export interface McpState {
 	settings?: McpSettings;
 	pending?: number;
 	can: { approve: boolean; connect: boolean };
-	/** Ability name → view | edit | permanent. */
+	/** D14: ability name → view | edit | permanent (`tools` until the server renames it). */
+	abilities?: Record< string, 'view' | 'edit' | 'permanent' >;
 	tools?: Record< string, 'view' | 'edit' | 'permanent' >;
 }
 

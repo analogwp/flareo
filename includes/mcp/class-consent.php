@@ -14,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Validates the authorization request, then shows the screen (GET) or answers it (POST, nonce bound to this
- * exact request). Errors about the client or its return address are shown here, never sent to an
- * unverified address; the rest go back to the app (RFC 6749 §4.1.2.1).
+ * exact request). Every error in the request is shown here, never sent to the app's address: only the user's
+ * own answer on this screen (Approve or Cancel) goes back to the app (RFC 9700 §4.11.2).
  */
 final class Consent {
 
@@ -26,9 +26,11 @@ final class Consent {
 	 */
 	public static function handle(): void {
 		nocache_headers();
-		header( 'X-Frame-Options: DENY' );
-		header( "Content-Security-Policy: frame-ancestors 'none'" );
-		header( 'Referrer-Policy: no-referrer' );
+		if ( ! headers_sent() ) {
+			header( 'X-Frame-Options: DENY' );
+			header( "Content-Security-Policy: frame-ancestors 'none'" );
+			header( 'Referrer-Policy: no-referrer' );
+		}
 		$post = 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' );
 		$q    = self::query( $post );
 		$req  = self::validate( $q );
@@ -36,14 +38,9 @@ final class Consent {
 			self::page( 'invalid', array( 'message' => $req ), 400 );
 		}
 		if ( isset( $req['error'] ) ) {
-			self::back(
-				(string) $req['redirect'],
-				array(
-					'error'             => $req['error'],
-					'error_description' => $req['desc'],
-					'state'             => $req['state'],
-				)
-			);
+			// Shown here, not sent back: anyone can register a client with any https address, so redirecting
+			// before the user has seen this screen would make /authorize an open redirect (RFC 9700 §4.11.2).
+			self::page( 'invalid', array( 'message' => __( 'This connection request isn\'t valid. It may have expired or been changed. Start again from your AI app. Nothing was connected.', 'flareo' ) ), 400 );
 		}
 		if ( ! is_user_logged_in() ) {
 			wp_safe_redirect( wp_login_url( add_query_arg( array_map( 'rawurlencode', $q ), OAuth::authorize_url() ) ) );

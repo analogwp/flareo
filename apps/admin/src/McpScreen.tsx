@@ -338,7 +338,7 @@ function ConnectCard( { state }: { state: McpState } ) {
 		[ 'cli', __( 'WP-CLI', 'flareo' ) ],
 	];
 	return (
-		<Card id="flareo-mcp-connect" title={ __( 'Connect an app', 'flareo' ) } description={ __( 'Pick where you use AI. You approve every new connection on this site.', 'flareo' ) }>
+		<Card id="flareo-mcp-connect" title={ __( 'Connect an app', 'flareo' ) } description={ __( 'Pick where you use AI. You approve every new connection on this site. The app gets 4 tools that reach every Flareo ability its access allows.', 'flareo' ) }>
 			<div className="segmented segmented--wrap" role="radiogroup" aria-label={ __( 'Where you use AI', 'flareo' ) }>
 				{ options.map( ( [ id, label ] ) => (
 					<label key={ id } className={ `segmented__option${ client === id ? ' segmented__option--current' : '' }` }>
@@ -928,7 +928,8 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 
 	const set = ( patch: Partial< typeof f > ) => setF( ( x ) => ( { ...x, page: 1, ...patch } ) );
 	const pages = data ? Math.max( 1, Math.ceil( data.total / 20 ) ) : 1;
-	const classOf = ( r: McpChange ) => state.tools?.[ r.ability ] ?? '';
+	// D14: the app runs abilities through 4 MCP tools; the log records the ability, and its class (view/edit/permanent).
+	const classOf = ( r: McpChange ) => ( state.abilities ?? state.tools )?.[ r.ability ] ?? '';
 	const clients = Array.from( new Map( ( data?.items ?? [] ).map( ( r ) => [ r.client_id, r.client_name ] ) ) );
 	if ( f.client && ! clients.some( ( [ id ] ) => id === f.client ) ) clients.push( [ f.client, f.client ] );
 
@@ -1138,7 +1139,7 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 						<dd>{ open.client_name }</dd>
 						<dt>{ __( 'User', 'flareo' ) }</dt>
 						<dd>{ open.user || '—' }</dd>
-						<dt>{ __( 'Tool', 'flareo' ) }</dt>
+						<dt>{ __( 'Ability', 'flareo' ) }</dt>
 						<dd>
 							<code className="mono">{ open.ability }</code>
 						</dd>
