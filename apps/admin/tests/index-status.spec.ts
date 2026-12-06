@@ -97,6 +97,28 @@ test( 'D30: Embeddings offers the set-up providers that embed, by name', async (
 	expect( await valuesOf( page.locator( '#flareo-embed' ) ) ).toEqual( [ '', 'none' ] );
 } );
 
+// D30 (ARCH): a non-native provider building the index needs an embedding model, saved as embed_models[id]. The
+// service's list offers only its embedding models; any other id can be typed. Natives show no such field.
+test( 'D30: Embedding model for a non-native index provider @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=settings&keys=compat-saved&models=embed#agent' ); // chat: custom-1, Embeddings: same
+	const pick = page.locator( '#flareo-embed-model' );
+	await expect( pick ).toBeVisible();
+	expect( await valuesOf( pick ) ).toEqual( [ 'mistral-embed' ] );
+	await pick.click();
+	await page.locator( '.select__search' ).fill( 'my-embed-v2' );
+	await page.keyboard.press( 'Enter' );
+	await expect( pick ).toHaveAttribute( 'data-value', 'my-embed-v2' );
+	await save( page );
+	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
+	expect( sent ).toMatchObject( { embed_models: { 'custom-1': 'my-embed-v2' } } );
+	// "None" and a native provider: no field.
+	await choose( page.locator( '#flareo-embed' ), 'none' );
+	await expect( pick ).toHaveCount( 0 );
+	await page.goto( '/?screen=settings&keys=all&provider=openai#agent' );
+	await expect( page.locator( '#flareo-embed' ) ).toBeVisible();
+	await expect( pick ).toHaveCount( 0 );
+} );
+
 test( 'Knowledge entry title says it is shown to visitors when cited', async ( { page } ) => {
 	await page.goto( '/?screen=knowledge' );
 	await page.getByRole( 'button', { name: 'Add entry' } ).first().click();

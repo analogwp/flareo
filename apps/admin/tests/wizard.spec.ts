@@ -155,6 +155,26 @@ test( 'Provider: Custom makes one entry (named after its host when no name), and
 	expect( await posts( page, '/admin/providers/custom-1' ) ).toEqual( [ { base_url: 'https://llm.example.com/v1', name: 'Company server' } ] );
 } );
 
+// WPD #118 nit: the host-named fallback can clash with the entry the D30 migration kept (400 duplicate_name).
+test( 'Provider: Custom with no name steps around a taken host name; a typed taken name says so', async ( { page } ) => {
+	await open( page, '&step=provider&provider=none&custom=llm.example.com' );
+	await page.getByRole( 'button', { name: 'Add another' } ).click();
+	await page.getByRole( 'radio', { name: /^Custom/ } ).check();
+	await page.locator( '#flareo-setup-base-url' ).fill( 'https://llm.example.com/v1' );
+	await page.locator( '#flareo-setup-model' ).fill( 'my-model' );
+	await page.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect.poll( () => posts( page, '/admin/providers/custom' ) ).toEqual( [ { name: 'llm.example.com', base_url: 'https://llm.example.com/v1' }, { name: 'llm.example.com 2', base_url: 'https://llm.example.com/v1' } ] );
+	await open( page, '&step=provider&provider=none&custom=Company server' );
+	await page.getByRole( 'button', { name: 'Add another' } ).click();
+	await page.getByRole( 'radio', { name: /^Custom/ } ).check();
+	await page.locator( '#flareo-setup-name' ).fill( 'company server' );
+	await page.locator( '#flareo-setup-base-url' ).fill( 'https://llm.example.com/v1' );
+	await page.locator( '#flareo-setup-model' ).fill( 'my-model' );
+	await page.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( page.locator( '.notice--danger' ) ).toContainText( 'Another provider already has this name.' );
+	expect( await posts( page, '/admin/providers/custom' ) ).toHaveLength( 1 );
+} );
+
 test( 'Provider: a refused key and an unreachable provider each say what to do', async ( { page } ) => {
 	await open( page, '&step=provider&provider=none&test=fail' );
 	await page.locator( '#flareo-setup-key' ).fill( 'sk-bad' );

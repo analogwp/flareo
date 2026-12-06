@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { chatbotUrl, errorText, get, post } from './api';
-import type { IndexStatus, Settings } from './types';
+import type { IndexStatus, ProviderInfo, Settings } from './types';
 import { Notice, Row } from './ui';
-import { Select } from './Select';
-import { PROVIDER_LABELS, labelOf, pickable, useProviders } from './Providers';
+import { Select, modelOptions } from './Select';
+import { PROVIDER_LABELS, isNative, labelOf, pickable, priceNote, useProviders } from './Providers';
 import type { Draft } from './SettingsScreen';
 
 const POLL_MS = 3000;
@@ -187,6 +187,10 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 	const embedders = ( list ?? [] ).filter( ( p ) => p.can?.embed && pickable( p ) );
 	const saved = s.embed_provider ?? '';
 	const keep = saved && saved !== 'none' && ! embedders.some( ( p ) => p.id === saved ) ? [ { value: saved, label: PROVIDER_LABELS[ saved ] ?? list?.find( ( p ) => p.id === saved )?.label ?? saved } ] : [];
+	// D30: the provider that builds the index (the chat provider when "same" and it can embed). A non-native one needs
+	// an embedding model (embed_models[id]); natives use their fixed one.
+	const chat = list?.find( ( p ) => p.id === s.provider );
+	const target = saved === 'none' ? '' : saved || ( chat?.can?.embed ? chat.id : '' );
 	// D6: whole mode can't be forced above auto's tested limit; the option is greyed out and says why.
 	const blocked = wholeBlocked( ix );
 	return (
@@ -226,7 +230,29 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 					] }
 				/>
 			</Row>
+			{ target && ! isNative( target ) && <EmbedModel id={ target } info={ list?.find( ( p ) => p.id === target ) } s={ s } set={ set } /> }
 		</>
+	);
+}
+
+/** D30: a preset's or Custom entry's embedding model, saved as embed_models[id]. The service's list offers the models
+ *  whose id says "embed"; any other id it accepts can be typed. */
+function EmbedModel( { id, info, s, set }: { id: string; info?: ProviderInfo; s: Settings; set: SetFn } ) {
+	const models = ( info?.models ?? [] ).filter( ( m ) => /embed/i.test( m.id ) );
+	return (
+		<Row label={ __( 'Embedding model', 'flareo' ) } htmlFor="flareo-embed-model" hint={ __( 'The model that turns your content into embeddings. Pick one from the service\'s list or type a model ID it accepts. Without one, search is keyword-only.', 'flareo' ) }>
+			<Select
+				id="flareo-embed-model"
+				width="wide"
+				allowCustom
+				label={ __( 'Embedding model', 'flareo' ) }
+				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
+				placeholder={ __( 'Choose a model', 'flareo' ) }
+				value={ s.embed_models?.[ id ] ?? '' }
+				onChange={ ( v ) => set( 'embed_models', { ...s.embed_models, [ id ]: v.trim() } ) }
+				options={ modelOptions( models.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) }
+			/>
+		</Row>
 	);
 }
 

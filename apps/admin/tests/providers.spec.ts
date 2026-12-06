@@ -476,3 +476,11 @@ test( 'the chatbot\'s settings no longer have the delete-on-uninstall switch', a
 	await expect( page.locator( '.plugin__body' ) ).toBeVisible();
 	await expect( page.getByText( 'Delete chats and settings' ) ).toHaveCount( 0 );
 } );
+
+// WPD #118 nit: P21_FLAREO_COMPATIBLE_KEY follows the provider the D30 migration moved it to, which can be a preset.
+test( 'D30: a preset holding the 1.0 wp-config key names the COMPATIBLE constants', async ( { page } ) => {
+	await open( page, '&keys=openrouter-legacy' );
+	const c = await card( page, 'openrouter' );
+	await expect( c ).toContainText( 'Set by P21_FLAREO_COMPATIBLE_KEY (…c0de)' );
+	await expect( c.locator( '.notice--warning' ) ).toContainText( 'Define P21_FLAREO_COMPATIBLE_HOST in wp-config.php' );
+} );

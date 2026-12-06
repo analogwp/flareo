@@ -527,7 +527,18 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 			let id: string = provider;
 			const k = key.trim() ? { key: key.trim() } : {};
 			if ( custom && ! customId ) {
-				const made = await post< ProviderInfo >( '/admin/providers/custom', { name: customName.trim() || hostOf( baseUrl ), base_url: baseUrl.trim(), ...k } );
+				// With no name typed it is named after the host; when that name is taken (the 1.0 entry the migration kept
+				// is often named after the same host) try "host 2", "host 3"… A typed name that is taken says so.
+				const auto = ! customName.trim();
+				const name = customName.trim() || hostOf( baseUrl );
+				let made: ProviderInfo | null = null;
+				for ( let n = 1; ! made; n++ ) {
+					try {
+						made = await post< ProviderInfo >( '/admin/providers/custom', { name: n === 1 ? name : `${ name } ${ n }`, base_url: baseUrl.trim(), ...k } );
+					} catch ( e ) {
+						if ( ! auto || n >= 9 || ( e as { code?: string } ).code !== 'duplicate_name' ) throw e;
+					}
+				}
 				id = made.id;
 				setCustomId( id );
 			} else {

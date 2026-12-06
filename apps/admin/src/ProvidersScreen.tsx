@@ -26,9 +26,12 @@ const isCustom = ( id: string ) => id === NEW_CUSTOM || id.startsWith( 'custom-'
 /** Keyless services on this server (D30: no key field at all). */
 const LOCAL = [ 'ollama', 'lmstudio' ];
 
-/** D30: wp-config constants. Custom entries have none of their own; the migrated one keeps P21_FLAREO_COMPATIBLE_KEY. */
-const constantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_KEY' : `P21_FLAREO_${ id.toUpperCase() }_KEY` );
-const hostConstantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_HOST' : `P21_FLAREO_${ id.toUpperCase() }_HOST` );
+/** D30: wp-config constants. Custom entries have none of their own; P21_FLAREO_COMPATIBLE_KEY (1.0) follows the provider
+ *  the migration moved it to, which can be a preset (OpenRouter…). The server marks that key with `host_pinned` (Azure
+ *  aside, which has its own pin), so that, not the id, says which constant is in use. */
+const legacyKey = ( id: string, status?: KeyStatus ) => isCustom( id ) || ( id !== 'azure' && status?.source === 'constant' && !! status && 'host_pinned' in status );
+const constantOf = ( id: string, status?: KeyStatus ) => ( legacyKey( id, status ) ? 'P21_FLAREO_COMPATIBLE_KEY' : `P21_FLAREO_${ id.toUpperCase() }_KEY` );
+const hostConstantOf = ( id: string, status?: KeyStatus ) => ( legacyKey( id, status ) ? 'P21_FLAREO_COMPATIBLE_HOST' : `P21_FLAREO_${ id.toUpperCase() }_HOST` );
 
 /** D30: where to get each key (SMM 18 §14). Links open in a new tab. */
 const KEY_LINK: Record< string, [ string, string ] > = {
@@ -819,12 +822,13 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 	const custom = isCustom( id );
 	const pins = custom || id === 'azure';
 	if ( status.source === 'constant' ) {
+		const pinned = 'host_pinned' in status;
 		return (
 			<Row label={ __( 'API key', 'flareo' ) }>
 				<p className="setting__note">
-					<span className="badge badge--success">{ __( 'wp-config.php', 'flareo' ) }</span> { /* translators: 1: constant name, 2: the key's last 4 characters. */ sprintf( __( 'Set by %1$s (…%2$s). It wins over any other key.', 'flareo' ), constantOf( id ), status.last4 ) }
+					<span className="badge badge--success">{ __( 'wp-config.php', 'flareo' ) }</span> { /* translators: 1: constant name, 2: the key's last 4 characters. */ sprintf( __( 'Set by %1$s (…%2$s). It wins over any other key.', 'flareo' ), constantOf( id, status ), status.last4 ) }
 				</p>
-				{ pins && <HostPin id={ id } status={ status } /> }
+				{ pinned && <HostPin id={ id } status={ status } /> }
 			</Row>
 		);
 	}
@@ -883,12 +887,12 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 function HostPin( { id, status }: { id: string; status: KeyStatus } ) {
 	const host = status.host || __( 'no address yet', 'flareo' );
 	if ( status.host_pinned ) {
-		return <p className="setting__note">{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'Sent only to %1$s, as %2$s requires.', 'flareo' ), host, hostConstantOf( id ) ) }</p>;
+		return <p className="setting__note">{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'Sent only to %1$s, as %2$s requires.', 'flareo' ), host, hostConstantOf( id, status ) ) }</p>;
 	}
 	if ( status.host_pinned === false ) {
 		return (
 			<Notice kind="warning">
-				{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'This key goes to %1$s, the base URL saved here, and would follow it if the address changed. Define %2$s in wp-config.php to lock the key to that host.', 'flareo' ), host, hostConstantOf( id ) ) }
+				{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'This key goes to %1$s, the base URL saved here, and would follow it if the address changed. Define %2$s in wp-config.php to lock the key to that host.', 'flareo' ), host, hostConstantOf( id, status ) ) }
 			</Notice>
 		);
 	}

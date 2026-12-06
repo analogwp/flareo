@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { chatbotUrl, errorText, get, post } from './api';
+import { adminPage, chatbotUrl, errorText, get, post } from './api';
 import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
-import { SetupScreen } from './SetupScreen';
 import type { IconName } from './icons';
 import type { CheckStep, Settings, SettingsResponse, TeamMember } from './types';
 import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
@@ -67,6 +66,11 @@ export function SettingsScreen() {
 		return () => window.removeEventListener( 'hashchange', onHash );
 	}, [] );
 
+	// 1.0's #setup view is the setup wizard now (1.1).
+	useEffect( () => {
+		if ( view === 'setup' ) window.location.replace( adminPage( 'flareo-setup' ) );
+	}, [ view ] );
+
 	// First paint uses the copy printed into the page (preloaded), so this resolves without a request.
 	const [ attempt, setAttempt ] = useState( 0 );
 	useEffect( () => {
@@ -107,14 +111,7 @@ export function SettingsScreen() {
 		}
 	};
 
-	if ( view === 'setup' ) {
-		return (
-			<Shell topbar={ false }>
-				<LivePreview s={ s } data={ data } visible={ false } />
-				<SetupScreen data={ data } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
-			</Shell>
-		);
-	}
+	if ( view === 'setup' ) return null;
 
 	const tab = view;
 	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi };
@@ -1233,7 +1230,7 @@ function SetupCard( { data }: { data: SettingsResponse } ) {
 				) ) }
 			</ul>
 			<div className="card__footer">
-				<a className="button" href="#setup">
+				<a className="button" href={ adminPage( 'flareo-setup' ) }>
 					{ __( 'Run setup', 'flareo' ) }
 				</a>
 			</div>

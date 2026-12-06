@@ -171,9 +171,15 @@ if ( q.get( 'keys' ) === 'compat-pinned' || q.get( 'keys' ) === 'compat-unpinned
 	const id = addCustom( 'Company server', 'https://api.mistral.ai/v1', k );
 	if ( ! q.get( 'provider' ) ) st.provider = id;
 	st.provider_models[ id ] = 'mistral-small-latest';
+	// ?models=embed: a loaded list with a chat and an embedding model (the Embedding model select offers only the latter).
+	if ( q.get( 'models' ) === 'embed' ) ents[ id ].models = [ { id: 'mistral-small-latest', label: 'Mistral Small', price: null, price_source: 'unknown' }, { id: 'mistral-embed', label: 'Mistral Embed', price: null, price_source: 'unknown' } ];
 }
-if ( q.get( 'keys' ) === 'openrouter' ) {
-	Object.assign( ents.openrouter, { key: { set: true, source: 'settings', last4: 'or42' }, saved: true, test_model: 'openai/gpt-5-mini', models: [ { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', context: 400000, price: { in: 0.25, out: 2 }, price_source: 'live' } ] } );
+// ?custom=<name>: a Custom entry already named so (the wizard's host-named fallback steps around it).
+if ( q.get( 'custom' ) ) addCustom( q.get( 'custom' )!, 'https://llm.example.com/v1' );
+// openrouter-legacy: the D30 migration moved P21_FLAREO_COMPATIBLE_KEY (no host pin) to OpenRouter.
+if ( q.get( 'keys' ) === 'openrouter' || q.get( 'keys' ) === 'openrouter-legacy' ) {
+	const legacy = q.get( 'keys' ) === 'openrouter-legacy';
+	Object.assign( ents.openrouter, { key: legacy ? { set: true, source: 'constant', last4: 'c0de', host: 'openrouter.ai', host_pinned: false } : { set: true, source: 'settings', last4: 'or42' }, saved: true, test_model: 'openai/gpt-5-mini', models: [ { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', context: 400000, price: { in: 0.25, out: 2 }, price_source: 'live' } ] } );
 	if ( ! q.get( 'provider' ) ) st.provider = 'openrouter';
 	st.provider_models.openrouter = 'openai/gpt-5-mini';
 }
@@ -214,7 +220,7 @@ const item = ( id: string ) => {
 	}
 	const e = ents[ id ];
 	const ok = configured( e );
-	const pinHost = e.key.source === 'constant' && ( e.kind === 'custom' || e.id === 'azure' );
+	const pinHost = e.key.source === 'constant' && ( e.kind === 'custom' || e.id === 'azure' || 'host_pinned' in e.key ); // or the migrated 1.0 key
 	return {
 		id,
 		kind: e.kind,
@@ -536,6 +542,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 		const base = String( body.base_url ?? '' ).trim();
 		if ( ! name || name.length > 60 ) throw fail( 400, 'invalid_setting', 'Give this provider a name.', 'name' );
 		if ( ! validUrl( base ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'base_url' );
+		if ( Object.values( ents ).some( ( e ) => e.kind === 'custom' && e.label.trim().toLowerCase() === name.toLowerCase() ) ) throw fail( 400, 'duplicate_name', 'Another provider already has this name.', 'name' );
 		const key = typeof body.key === 'string' && body.key.trim() ? { set: true, source: 'settings', last4: body.key.trim().slice( -4 ) } : undefined;
 		return item( addCustom( name, base, key ) );
 	}

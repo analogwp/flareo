@@ -81,17 +81,3 @@ test( 'D30: a 1.0.1 site with OpenRouter, after the migration: the chatbot keeps
 	await expect( page.locator( '#flareo-provider .select__value' ) ).toHaveText( 'OpenRouter' );
 	await expect( page.locator( '#flareo-service-model' ) ).toHaveAttribute( 'data-value', 'openai/gpt-5-mini' );
 } );
-
-test( 'Setup\'s key goes to the provider store, then the chatbot points at it', async ( { page } ) => {
-	await page.goto( '/?screen=settings#setup' );
-	await choose( page.locator( '#flareo-setup-provider' ), 'anthropic' );
-	await page.locator( '#flareo-setup-key' ).fill( 'sk-ant-test-9z9z' );
-	await page.getByRole( 'button', { name: 'Continue' } ).click();
-	await expect( page.getByRole( 'heading', { name: 'What should the chatbot answer from?' } ) ).toBeVisible();
-	const all = await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
-	const iKey = all.findIndex( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/providers/anthropic' ) );
-	const iSet = all.findIndex( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) );
-	expect( all[ iKey ].data ).toEqual( { key: 'sk-ant-test-9z9z' } );
-	expect( iKey ).toBeLessThan( iSet );
-	expect( all[ iSet ].data ).toEqual( { provider: 'anthropic' } );
-} );
