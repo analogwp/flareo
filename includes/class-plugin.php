@@ -55,7 +55,6 @@ final class Plugin {
 		add_action( 'init', array( self::class, 'ensure_purge_scheduled' ), 30 );
 
 		Privacy::hooks();
-		Seo_Meta::hooks(); // Flareo's own SEO fields keep printing with the MCP Server off (ARCH, #93).
 		Features::hooks();
 		Admin_Page::hooks();
 		Admin\Build_Check::hooks();

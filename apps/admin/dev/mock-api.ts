@@ -351,7 +351,7 @@ const contextAbilities = [
 	ab( 'flareo/post-update', 'posts', 'edit', 'Update a post', 'Edit content, or publish, schedule, unpublish or make it private.' ),
 	ab( 'flareo/post-trash', 'posts', 'edit', 'Move to the trash', 'Moves a post or page to the trash, where it can be restored.' ),
 	ab( 'flareo/post-delete', 'posts', 'permanent', 'Delete for good', 'Deletes a post or page and its revisions. This can’t be undone.' ),
-	ab( 'flareo/seo-meta-update', 'seo', 'edit', 'Update SEO fields', 'Sets a post’s SEO title and meta description.' ),
+	ab( 'flareo/user-create', 'users', 'edit', 'Create a user', 'Adds a user with a role, as Edit access allows.' ),
 	ab( 'flareo/woo-products-bulk-update', 'woo', 'edit', 'Edit products in bulk', 'Changes prices, stock or sale dates on many products at once.' ),
 	ab( 'flareo/media-upload', 'media', 'edit', 'Upload an image', 'Adds an image to the Media Library from a URL.' ),
 	ab( 'flareo/plugin-install', 'plugins', 'permanent', 'Install a plugin', 'Installs and activates a plugin from WordPress.org.' ),

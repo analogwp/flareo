@@ -128,7 +128,6 @@ require_once __DIR__ . '/includes/ai/class-openai-embedder.php';
 require_once __DIR__ . '/includes/ai/class-google-embedder.php';
 require_once __DIR__ . '/includes/ai/class-mock-embedder.php';
 require_once __DIR__ . '/includes/privacy/class-privacy.php';
-require_once __DIR__ . '/includes/class-seo-meta.php';
 require_once __DIR__ . '/includes/rest/class-providers-controller.php';
 require_once __DIR__ . '/includes/rest/class-plugin-controller.php';
 require_once __DIR__ . '/includes/admin/class-setup.php';

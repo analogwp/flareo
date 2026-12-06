@@ -24,7 +24,7 @@ const rows = ( p: Page ) => table( p ).locator( 'tbody tr[data-ability]' );
 test( 'Abilities: All, grouped by category in SMM\'s order; Read tag on reads; no access or Drafts only column; preloaded @mobile', async ( { page } ) => {
 	await open( page );
 	await expect( head( page ) ).toHaveText( 'All abilities17 abilities' );
-	await expect( table( page ).locator( '.abilities__group' ) ).toHaveText( [ 'Posts & pages', 'Media', 'Menus', 'Site info & settings', 'Plugins & themes', 'SEO', 'WooCommerce', 'AI Chatbot', 'Other plugins · Acme Forms', 'Other plugins · Woo Tools' ] );
+	await expect( table( page ).locator( '.abilities__group' ) ).toHaveText( [ 'Posts & pages', 'Media', 'Menus', 'Users', 'Site info & settings', 'Plugins & themes', 'WooCommerce', 'AI Chatbot', 'Other plugins · Acme Forms', 'Other plugins · Woo Tools' ] );
 	const del = table( page ).locator( 'tr[data-ability="flareo/post-delete"]' );
 	await expect( del.locator( '.abilities__name' ) ).toHaveText( 'Delete for good' );
 	await expect( del.locator( '.abilities__id' ) ).toHaveText( 'flareo/post-delete' );
@@ -47,14 +47,14 @@ test( 'D24 nav: All first, categories with counts (0 hidden), Other plugins with
 	await page.setViewportSize( { width: 1440, height: 900 } );
 	await open( page );
 	const items = nav( page ).locator( 'a.ab-nav__item' );
-	await expect( items.locator( '.ab-nav__name' ) ).toHaveText( [ 'All', 'Posts & pages', 'Media', 'Menus', 'Site info & settings', 'Plugins & themes', 'SEO', 'WooCommerce', 'AI Chatbot', 'Other plugins', 'Acme Forms', 'Woo Tools' ] );
+	await expect( items.locator( '.ab-nav__name' ) ).toHaveText( [ 'All', 'Posts & pages', 'Media', 'Menus', 'Users', 'Site info & settings', 'Plugins & themes', 'WooCommerce', 'AI Chatbot', 'Other plugins', 'Acme Forms', 'Woo Tools' ] );
 	await expect( items.locator( '.ab-nav__count' ) ).toHaveText( [ '17', '6', '1', '1', '1', '1', '1', '1', '2', '3', '2', '1' ] );
 	await expect( nav( page ).getByRole( 'link', { name: 'Posts & pages, 6 abilities' } ) ).toBeVisible();
 	await expect( nav( page ).getByRole( 'link', { name: 'Media, 1 ability' } ) ).toBeVisible();
 	await expect( nav( page ).getByRole( 'link', { name: /^All, 17 abilities$/ } ) ).toHaveAttribute( 'aria-current', 'page' );
 	await expect( nav( page ).locator( 'li.ab-nav__sub' ) ).toHaveCount( 2 );
 	await expect( nav( page ).getByRole( 'link', { name: 'Comments, ' } ) ).toHaveCount( 0 ); // no comment abilities here
-	await expect( nav( page ).getByRole( 'link', { name: 'SEO, 1 ability' } ) ).toHaveAttribute( 'href', /page=flareo-context&tab=abilities&cat=seo$/ );
+	await expect( nav( page ).getByRole( 'link', { name: 'Users, 1 ability' } ) ).toHaveAttribute( 'href', /page=flareo-context&tab=abilities&cat=users$/ );
 } );
 
 test( 'D24 choosing a category: the table narrows, focus moves to its heading, &cat= in the URL, Back works, reload keeps it', async ( { page } ) => {
@@ -96,10 +96,10 @@ test( 'D24 search: scoped to the category; label, id and description, case and a
 	await expect( table( page ).locator( 'tr[data-ability="flareo/menu-items-update"]' ) ).toBeVisible();
 	// In a category the search stays inside it.
 	await search( page ).fill( 'trash' );
-	await nav( page ).getByRole( 'link', { name: 'SEO, 1 ability' } ).click();
-	await expect( search( page ) ).toHaveAttribute( 'placeholder', 'Search SEO…' );
+	await nav( page ).getByRole( 'link', { name: 'Users, 1 ability' } ).click();
+	await expect( search( page ) ).toHaveAttribute( 'placeholder', 'Search Users…' );
 	await expect( search( page ) ).toHaveValue( 'trash' );
-	await expect( page.locator( '.ab-empty__title' ) ).toHaveText( 'No matches in SEO.' );
+	await expect( page.locator( '.ab-empty__title' ) ).toHaveText( 'No matches in Users.' );
 	await expect( page.locator( '.ab-results' ) ).toHaveText( 'No matches' );
 	await expect( page.locator( '.ab-results' ) ).toHaveAttribute( 'role', 'status' );
 	await page.getByRole( 'button', { name: 'Search all abilities' } ).click();
@@ -309,9 +309,9 @@ test( 'D24 375: the Category select replaces the chips; choosing one narrows the
 	await expect( subs ).not.toHaveCount( 0 );
 	expect( await subs.evaluateAll( ( els ) => els.every( ( el ) => el.previousElementSibling?.matches( '.select__option--sub, [data-value="other"]' ) ) ) ).toBe( true );
 	await page.keyboard.press( 'Escape' );
-	await choose( select, 'seo' );
-	await expect( head( page ) ).toHaveText( 'SEO1 ability' );
-	await expect( page ).toHaveURL( /cat=seo/ );
+	await choose( select, 'users' );
+	await expect( head( page ) ).toHaveText( 'Users1 ability' );
+	await expect( page ).toHaveURL( /cat=users/ );
 	for ( const w of [ 375, 320 ] ) {
 		await page.setViewportSize( { width: w, height: 812 } );
 		expect( await sideways( page ) ).toBeLessThanOrEqual( 0 );
