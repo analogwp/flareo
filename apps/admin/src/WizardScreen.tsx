@@ -5,7 +5,7 @@
  * the browser's Back works. Every step can be skipped; nothing is required.
  * Nothing here calls an AI provider except "Test connection", which the admin clicks.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { adminPage, chatbotUrl, errorText, get, post, providersUrl } from './api';
 import { AdapterCard, adapterBlocks } from './AdapterCard';
@@ -91,7 +91,7 @@ export function WizardScreen() {
 
 	const saveProgress = useCallback( ( next: WizardStep, skip: WizardStep[], done = false ) => {
 		// Best effort: the wizard still moves on when this fails; "Continue setup" just starts earlier.
-		post( '/admin/setup', { progress: { step: next, skipped: skip }, ...( done ? { done: true } : {} ) } ).catch( () => undefined );
+		return post( '/admin/setup', { progress: { step: next, skipped: skip }, ...( done ? { done: true } : {} ) } ).catch( () => undefined );
 	}, [] );
 
 	const go = ( next: WizardStep, skip = skipped ) => {
@@ -159,7 +159,14 @@ export function WizardScreen() {
 	);
 }
 
-function WizardBand( { onExit }: { onExit: () => void } ) {
+/** Exit saves the progress first (up to 2 s), then leaves: a POST fired while navigating may be cancelled. */
+function WizardBand( { onExit }: { onExit: () => Promise< unknown > } ) {
+	const leave = ( e: MouseEvent< HTMLAnchorElement > ) => {
+		if ( e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 ) return void onExit(); // a new tab: this page stays
+		e.preventDefault();
+		const href = e.currentTarget.href;
+		void Promise.race( [ onExit(), new Promise( ( r ) => window.setTimeout( r, 2000 ) ) ] ).then( () => window.location.assign( href ) );
+	};
 	return (
 		<header className="wizard__band">
 			<svg className="brand-mark" aria-hidden="true">
@@ -167,7 +174,7 @@ function WizardBand( { onExit }: { onExit: () => void } ) {
 			</svg>
 			<span className="wizard__brand">{ __( 'Flareo AI', 'flareo' ) }</span>
 			<span className="wizard__crumb">· { __( 'Setup', 'flareo' ) }</span>
-			<a className="wizard__exit" href={ adminPage( 'flareo' ) } onClick={ onExit }>
+			<a className="wizard__exit" href={ adminPage( 'flareo' ) } onClick={ leave }>
 				{ __( 'Exit setup', 'flareo' ) }
 			</a>
 		</header>

@@ -155,3 +155,14 @@ test( 'no sideways scroll at 390 px on any step @mobile', async ( { page } ) => 
 		expect( over, step ).toBeLessThanOrEqual( 0 );
 	}
 } );
+
+test( 'Exit setup saves the progress before it leaves', async ( { page } ) => {
+	await open( page, '&step=chatbot' );
+	// Keep the call log across the navigation (same origin: sessionStorage survives).
+	await page.evaluate( () => addEventListener( 'pagehide', () => sessionStorage.setItem( 'calls', JSON.stringify( ( window as any ).__kbCalls ) ) ) );
+	await page.route( '**/wp-admin/admin.php?page=flareo', ( r ) => r.fulfill( { contentType: 'text/html', body: '<p>left</p>' } ) );
+	await page.getByRole( 'link', { name: 'Exit setup' } ).click();
+	await expect( page.getByText( 'left' ) ).toBeVisible();
+	const log = JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[];
+	expect( log.filter( ( c ) => c.method === 'POST' && c.path.includes( '/admin/setup' ) ).map( ( c ) => c.data ) ).toEqual( [ { progress: { step: 'chatbot', skipped: [] } } ] );
+} );
