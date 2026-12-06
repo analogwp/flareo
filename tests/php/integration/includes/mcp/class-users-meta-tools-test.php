@@ -404,4 +404,41 @@ final class Users_Meta_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'not_undoable', Tools::undo( $row['id'] )->get_error_code() );
 		$this->assertSame( 'sk-new-2222', get_post_meta( $post, 'api_key', true ), 'never overwritten with the mask' );
 	}
+
+	public function test_a_slashed_key_never_reaches_a_protected_one(): void {
+		$post = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_post_meta( $post, '_wp_page_template', 'default' );
+		$r = self::ability( 'flareo/post-meta-update', array( 'id' => $post, 'values' => array( '\\_wp_page_template' => 'evil.php' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertIsArray( $r, is_wp_error( $r ) ? $r->get_error_message() : '' );
+		$this->assertSame( 'default', get_post_meta( $post, '_wp_page_template', true ), 'core unslashes keys: the key is slashed first' );
+		$this->assertSame( 'evil.php', get_post_meta( $post, '\\_wp_page_template', true ), 'stored under its literal name' );
+		self::ability( 'flareo/post-meta-delete', array( 'id' => $post, 'keys' => array( '\\_wp_page_template' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'default', get_post_meta( $post, '_wp_page_template', true ) );
+		$this->assertSame( '', get_post_meta( $post, '\\_wp_page_template', true ) );
+	}
+
+	public function test_protected_keys_are_read_only_where_wordpress_allows_editing_them(): void {
+		$post = self::factory()->post->create();
+		add_post_meta( $post, '_private_note', 'hidden' );
+		add_post_meta( $post, '_open_note', 'shown' );
+		add_post_meta( $post, 'count', '5' );
+		add_filter( 'auth_post_meta__open_note', '__return_true' );
+		$keys = array_column( self::ability( 'flareo/post-meta-list', array( 'id' => $post ) )['items'], 'key' );
+		$this->assertNotContains( '_private_note', $keys );
+		$this->assertContains( '_open_note', $keys );
+		$this->assertSame( 'forbidden', self::ability( 'flareo/post-meta-get', array( 'id' => $post, 'key' => '_private_note' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+
+		// A JSON 5 means the stored "5".
+		$this->assertIsArray( self::ability( 'flareo/post-meta-delete', array( 'id' => $post, 'keys' => array( 'count' ), 'value' => 5 ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( array(), get_post_meta( $post, 'count' ) );
+	}
+
+	public function test_undoing_a_role_change_keeps_the_guards(): void {
+		$u = self::factory()->user->create( array( 'role' => 'editor' ) );
+		self::ability( 'flareo/user-update', array( 'id' => $u, 'role' => 'author' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$row = self::last();
+		remove_role( 'editor' ); // The earlier role no longer exists: undo can't give it.
+		$this->assertSame( 'bad_role', Tools::undo( $row['id'] )->get_error_code() );
+		populate_roles();
+	}
 }

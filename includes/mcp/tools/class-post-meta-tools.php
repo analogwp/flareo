@@ -160,6 +160,33 @@ final class Post_Meta_Tools extends Group {
 	}
 
 	/**
+	 * Whether the current user may see a key: any public one; a protected one (`_key`) only when WordPress
+	 * would let them edit it (other plugins keep private data there).
+	 *
+	 * @param int    $id Post.
+	 * @param string $k  Key.
+	 */
+	private static function readable( int $id, string $k ): bool {
+		return ! is_protected_meta( $k, 'post' ) || current_user_can( 'edit_post_meta', $id, $k );
+	}
+
+	/**
+	 * The stored value an app's value means: the same, or the same text (JSON 5 for a stored "5").
+	 *
+	 * @param mixed       $value  The app's value.
+	 * @param list<mixed> $stored Stored values.
+	 * @return mixed|null
+	 */
+	private static function find( $value, array $stored ) {
+		foreach ( $stored as $s ) {
+			if ( $s === $value || ( is_scalar( $s ) && is_scalar( $value ) && (string) $s === (string) $value ) ) {
+				return $s;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Some keys' values ([] for a key with none).
 	 *
 	 * @param int      $id   Post.
@@ -203,7 +230,7 @@ final class Post_Meta_Tools extends Group {
 			return $post;
 		}
 		list( $page, $per ) = self::page( $input );
-		$all                = self::masked( self::all( $post->ID ) );
+		$all                = self::masked( array_filter( self::all( $post->ID ), static fn( $k ): bool => self::readable( $post->ID, (string) $k ), ARRAY_FILTER_USE_KEY ) );
 		ksort( $all );
 		$items = array();
 		foreach ( array_slice( $all, ( $page - 1 ) * $per, $per, true ) as $k => $values ) {
@@ -227,7 +254,10 @@ final class Post_Meta_Tools extends Group {
 		if ( is_wp_error( $post ) ) {
 			return $post;
 		}
-		$k      = (string) $input['key'];
+		$k = (string) $input['key'];
+		if ( ! self::readable( $post->ID, $k ) ) {
+			return self::key_forbidden( $k );
+		}
 		$values = self::masked( self::values( $post->ID, array( $k ) ) )[ $k ];
 		if ( array() === $values ) {
 			return self::not_found( __( 'custom field', 'flareo' ) );
@@ -330,9 +360,9 @@ final class Post_Meta_Tools extends Group {
 		foreach ( $values as $k => $value ) {
 			$k = (string) $k;
 			if ( ! $add ) {
-				delete_post_meta( $post->ID, $k );
+				delete_post_meta( $post->ID, wp_slash( $k ) );
 			}
-			add_post_meta( $post->ID, $k, wp_slash( $value ) );
+			add_post_meta( $post->ID, wp_slash( $k ), wp_slash( $value ) );
 		}
 		self::log(
 			'flareo/post-meta-update',
@@ -379,13 +409,14 @@ final class Post_Meta_Tools extends Group {
 			}
 		}
 		if ( $one ) {
-			if ( ! in_array( $input['value'], $before[ $keys[0] ], true ) ) {
+			$match = self::find( $input['value'], $before[ $keys[0] ] );
+			if ( null === $match ) {
 				return new \WP_Error( 'not_found', __( 'The custom field has no such value.', 'flareo' ), array( 'status' => 404 ) );
 			}
-			delete_post_meta( $post->ID, $keys[0], wp_slash( $input['value'] ) );
+			delete_post_meta( $post->ID, wp_slash( $keys[0] ), wp_slash( $match ) );
 		} else {
 			foreach ( $keys as $k ) {
-				delete_post_meta( $post->ID, $k );
+				delete_post_meta( $post->ID, wp_slash( $k ) );
 			}
 		}
 		self::log(
@@ -437,9 +468,9 @@ final class Post_Meta_Tools extends Group {
 			}
 		}
 		foreach ( $before as $k => $values ) {
-			delete_post_meta( $post->ID, (string) $k );
+			delete_post_meta( $post->ID, wp_slash( (string) $k ) );
 			foreach ( (array) $values as $value ) {
-				add_post_meta( $post->ID, (string) $k, wp_slash( $value ) );
+				add_post_meta( $post->ID, wp_slash( (string) $k ), wp_slash( $value ) );
 			}
 		}
 		return true;

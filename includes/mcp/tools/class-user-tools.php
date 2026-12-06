@@ -55,7 +55,7 @@ final class User_Tools extends Group {
 				Tools::def(
 					'edit',
 					__( 'Create a user', 'flareo' ),
-					'Creates a user: login and email (required), role (the site\'s default role if not sent), display, first and last name, website and bio. WordPress sends its standard new-user email unless `notify` is false. `password` is optional; without one, WordPress makes one and the user sets their own from the email link. The password is never returned or logged. A role other than the default needs the right to promote users, and only roles you can assign are allowed. Returns the new user\'s id, display name and roles. Undo deletes the user and gives any posts they wrote to you.',
+					'Creates a user: login and email (required), role (the site\'s default role if not sent), display, first and last name, website and bio. WordPress sends its standard new-user email unless `notify` is false. `password` is optional; without one, WordPress makes one and the user sets their own from the email link (with `notify` false and no password, they can\'t sign in until a password is set or a reset link is sent). The password is never returned or logged. A role other than the default needs the right to promote users, and only roles you can assign are allowed. Returns the new user\'s id, display name and roles. Undo deletes the user and gives any posts they wrote to you.',
 					array(
 						'login'    => self::text( 'Login name: letters, numbers, spaces and . - _ @ only. Can\'t be changed later.', 60 ),
 						'email'    => self::text( 'Email address.', 100 ),
@@ -323,6 +323,13 @@ final class User_Tools extends Group {
 		if ( is_wp_error( $fields ) ) {
 			return $fields;
 		}
+		if ( is_multisite() ) {
+			// The network's own rules for names and addresses (banned names, limited domains), as user-new.php.
+			$check = wpmu_validate_user_signup( $login, (string) ( $fields['user_email'] ?? '' ) );
+			if ( $check['errors'] instanceof \WP_Error && $check['errors']->has_errors() ) {
+				return new \WP_Error( 'bad_value', $check['errors']->get_error_message(), array( 'status' => 400 ) );
+			}
+		}
 		$default = (string) get_option( 'default_role', 'subscriber' );
 		$role    = sanitize_key( (string) ( $input['role'] ?? $default ) );
 		if ( $role !== $default && ! current_user_can( 'promote_users' ) ) {
@@ -411,6 +418,13 @@ final class User_Tools extends Group {
 		if ( array() === $fields && null === $role && '' === $password && ! $reset ) {
 			return new \WP_Error( 'bad_value', __( 'Send at least one field to change.', 'flareo' ), array( 'status' => 400 ) );
 		}
+		if ( $reset ) {
+			// First: when the mail fails, nothing has changed.
+			$sent = retrieve_password( $user->user_login );
+			if ( is_wp_error( $sent ) ) {
+				return new \WP_Error( 'mail_failed', $sent->get_error_message(), array( 'status' => 500 ) );
+			}
+		}
 		$before = self::snapshot( $user );
 		if ( array() !== $fields || '' !== $password ) {
 			$data = $fields + array( 'ID' => $id );
@@ -424,12 +438,6 @@ final class User_Tools extends Group {
 		}
 		if ( null !== $role ) {
 			$user->set_role( $role );
-		}
-		if ( $reset ) {
-			$sent = retrieve_password( $user->user_login );
-			if ( is_wp_error( $sent ) ) {
-				return new \WP_Error( 'mail_failed', $sent->get_error_message(), array( 'status' => 500 ) );
-			}
 		}
 		$user  = self::fresh( $id );
 		$after = self::snapshot( $user );
@@ -557,8 +565,19 @@ final class User_Tools extends Group {
 		$before  = (array) $row['before_data'];
 		$roles   = array_values( (array) ( $before['roles'] ?? array() ) );
 		$current = self::snapshot( $user )['roles'];
-		if ( $roles !== $current && ( ! current_user_can( 'promote_user', $id ) || get_current_user_id() === $id ) ) {
-			return self::forbidden( __( 'change this user\'s role', 'flareo' ) );
+		if ( $roles !== $current ) {
+			if ( ! current_user_can( 'promote_user', $id ) || get_current_user_id() === $id ) {
+				return self::forbidden( __( 'change this user\'s role', 'flareo' ) );
+			}
+			foreach ( $roles as $r ) {
+				$ok = self::assignable( (string) $r );
+				if ( is_wp_error( $ok ) ) {
+					return $ok;
+				}
+			}
+			if ( ! in_array( 'administrator', $roles, true ) && self::last_admin( $user ) ) {
+				return new \WP_Error( 'last_admin', __( 'This is the site\'s only administrator, so their role can\'t change.', 'flareo' ), array( 'status' => 403 ) );
+			}
 		}
 		$data = array( 'ID' => $id );
 		foreach ( array_merge(
