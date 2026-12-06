@@ -59,7 +59,7 @@ test( 'Skip setup changes nothing and ends on "Nothing set up yet"', async ( { p
 test( 'MCP step: URL, app tiles, the steps per app, and the live status turning connected @mobile', async ( { page } ) => {
 	await open( page, '&step=mcp&connect=after' );
 	await expect( page.locator( '#flareo-setup-mcp-url' ) ).toHaveValue( 'https://example.com/wp-json/flareo/mcp' );
-	const tiles = page.getByRole( 'radiogroup', { name: 'Pick your app' } );
+	const tiles = page.getByRole( 'group', { name: 'Pick your app' } );
 	await expect( tiles.getByRole( 'radio' ) ).toHaveCount( 8 );
 	await tiles.getByRole( 'radio', { name: /^Claude Code/ } ).check();
 	await expect( page.locator( '.code-block code' ) ).toHaveText( 'claude mcp add --transport http example https://example.com/wp-json/flareo/mcp' );

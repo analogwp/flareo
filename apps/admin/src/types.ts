@@ -143,6 +143,8 @@ export interface ProviderInfo {
 	configured?: boolean;
 	/** compatible only (1.1): the saved connection, never the key. */
 	connection?: Omit< CompatibleProfile, 'model' | 'embed_model' >;
+	/** D27: the last connection test as set up now (null: never, or the key or address changed since). at: ISO 8601, UTC. */
+	test?: { ok: boolean; at: string; code: string } | null;
 }
 export interface ProviderUse {
 	feature: 'chatbot' | 'assistant' | string;

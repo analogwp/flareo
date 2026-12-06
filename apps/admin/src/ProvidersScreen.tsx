@@ -5,14 +5,14 @@
  * here calls a provider by itself). Below: the site's monthly budget and Plugin data (delete on uninstall).
  * Saves go to /admin/providers/{id} and /admin/plugin (Core), never /admin/settings (the chatbot module's).
  */
-import { useEffect, useState } from 'react';
-import { __, sprintf } from '@wordpress/i18n';
+import { useEffect, useRef, useState } from 'react';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import { Select, modelOptions } from './Select';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { LoadError, MakerCard, Modal, Notice, Row, Sections, SkeletonRows, Spinner } from './ui';
+import { Icon, LoadError, MakerCard, Modal, Notice, Row, SkeletonRows, Spinner } from './ui';
 
 type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
 const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
@@ -46,66 +46,342 @@ const hostOf = ( url = '' ) => {
 	}
 };
 
-/** D19: Connections → API Providers (the old AI API Provider page, unchanged inside). The page around it gives the h2. */
+/** D27: set up = a feature could pick it (Providers::pickable), or its key needs pasting again, or compatible has a saved address. */
+const isSetUp = ( p: ProviderInfo ) => p.key?.source === 'unreadable' || !! ( p.configured ?? p.ready ?? p.key?.set ) || ( p.id === 'compatible' && !! p.connection?.base_url );
+const labelOf = ( p: ProviderInfo ) => PROVIDER_LABELS[ p.id ] ?? p.label;
+
+/** "5 mins ago" (like human_time_diff), from the server's ISO time. */
+const ago = ( iso: string ) => {
+	const s = Math.max( 0, ( Date.now() - Date.parse( iso ) ) / 1000 );
+	if ( ! Number.isFinite( s ) || s < 60 ) return __( 'just now', 'flareo' );
+	const [ n, unit ] = s < 3600 ? [ s / 60, 'm' ] : s < 86400 ? [ s / 3600, 'h' ] : [ s / 86400, 'd' ];
+	const k = Math.round( n );
+	/* translators: %s: a number. */
+	return sprintf( unit === 'm' ? _n( '%s min ago', '%s mins ago', k, 'flareo' ) : unit === 'h' ? _n( '%s hour ago', '%s hours ago', k, 'flareo' ) : _n( '%s day ago', '%s days ago', k, 'flareo' ), String( k ) );
+};
+
+/** D27: the row's status badge (SMM 18 §13). */
+function StatusBadge( { info }: { info: ProviderInfo } ) {
+	const t = info.test;
+	const [ kind, text ] =
+		info.key?.source === 'unreadable'
+			? [ ' badge--danger', __( 'Key unreadable', 'flareo' ) ]
+			: ! t
+			? [ '', __( 'Saved · not tested', 'flareo' ) ]
+			: t.ok
+			? /* translators: %s: how long ago, e.g. "5 mins ago". */ [ ' badge--success', sprintf( __( 'Connected · tested %s', 'flareo' ), ago( t.at ) ) ]
+			: [ ' badge--danger', __( 'Test failed', 'flareo' ) ];
+	return <span className={ `badge${ kind }` }>{ text }</span>;
+}
+
+/** D19 + D27: Connections → API Providers. Set-up providers are rows that open one at a time; "Add provider" offers the rest. */
 export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void } ) {
 	const [ list, setList ] = useState< ProviderInfo[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
+	const q = new URLSearchParams( window.location.search );
+	const [ open, setOpen ] = useState< ProviderId | null >( null );
+	const [ adding, setAdding ] = useState< ProviderId | null >( null );
+	const [ picking, setPicking ] = useState( q.get( 'add' ) === '1' );
+	const [ savedNote, setSavedNote ] = useState< ProviderId | null >( null );
+	const [ ask, setAsk ] = useState< { label: string; go: () => void } | null >( null );
+	const [ focus, setFocus ] = useState< string | null >( null );
+	const dirty = useRef( false );
 	// First paint uses the copy printed into the page (preloaded), so this resolves without a request.
 	useEffect( () => {
 		get< { providers: ProviderInfo[] } >( '/admin/providers' )
-			.then( ( r ) => setList( Array.isArray( r?.providers ) ? r.providers : [] ) )
+			.then( ( r ) => {
+				const l = Array.isArray( r?.providers ) ? r.providers : [];
+				setList( l );
+				// Deep link ?provider=<id>: that row open, or its new card when it isn't set up yet.
+				const want = l.find( ( p ) => p.id === q.get( 'provider' ) );
+				if ( want ) ( isSetUp( want ) ? setOpen : setAdding )( want.id );
+			} )
 			.catch( ( e ) => setError( errorText( e ) ) );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ attempt ] );
-	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? item : p ) ) );
+	useEffect( () => {
+		if ( ! focus ) return;
+		document.getElementById( focus )?.focus();
+		setFocus( null );
+	}, [ focus, list, open, adding, picking ] );
+	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? { ...p, ...item } : p ) ) );
+	const current = list?.find( ( p ) => p.id === ( adding ?? open ) );
+	/** Unsaved edits in the open card: ask first (SMM §13), then go. */
+	const guard = ( go: () => void ) => {
+		if ( dirty.current && current ) setAsk( { label: labelOf( current ), go } );
+		else go();
+	};
+	const leave = () => {
+		dirty.current = false;
+		setSavedNote( null );
+	};
+	const rows = ( list ?? [] ).filter( isSetUp ).sort( ( a, b ) => labelOf( a ).localeCompare( labelOf( b ) ) );
+	const free = ( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding );
+	const section = ( p: ProviderInfo, isNew = false ) => (
+		<ProviderSection
+			key={ p.id }
+			info={ p }
+			isNew={ isNew }
+			savedNote={ savedNote === p.id }
+			onDirty={ ( d ) => ( dirty.current = d ) }
+			onCancel={ () =>
+				guard( () => {
+					leave();
+					setAdding( null );
+					setPicking( true );
+					setFocus( 'flareo-add-provider' );
+				} )
+			}
+			onSaved={ ( item, text ) => {
+				replace( item );
+				setToast( text );
+				dirty.current = false;
+				const now = { ...p, ...item };
+				if ( isNew && isSetUp( now ) ) {
+					setAdding( null );
+					setOpen( p.id );
+				}
+				if ( isSetUp( now ) ) setSavedNote( p.id );
+				else if ( ! isNew ) {
+					// Its key was removed: the row goes, and the provider is back in the Add list.
+					setOpen( null );
+					setSavedNote( null );
+				}
+			} }
+			onTested={ ( r ) => {
+				replace( { ...p, test: { ok: r.ok, at: new Date().toISOString(), code: r.code } } );
+				setSavedNote( null );
+				if ( r.ok && ! isNew ) {
+					// After Save + a passing Test the card closes to its row, focus on the row (SMM §13).
+					setOpen( null );
+					/* translators: %s: provider name. */
+					setToast( sprintf( __( '%s is connected.', 'flareo' ), labelOf( p ) ) );
+					setFocus( `flareo-prow-${ p.id }` );
+				}
+			} }
+		/>
+	);
 
 	return (
-				<div className="columns">
-					<div className="columns__main">
-						<section className="card card--flush" aria-labelledby="flareo-providers-title">
-							<div className="card__header">
-								<header className="page-header">
-									<h2 className="page-header__title" id="flareo-providers-title">
-										{ __( 'API Providers', 'flareo' ) }
-									</h2>
-									<p className="page-header__lead">{ __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) }</p>
-								</header>
-							</div>
-							<div className="card__body card__body--sections">
-								{ error ? (
-									<LoadError
-										message={ /* translators: %s: error message. */ sprintf( __( 'The providers did not load: %s', 'flareo' ), error ) }
-										onRetry={ () => {
-											setError( '' );
-											setAttempt( ( n ) => n + 1 );
-										} }
-									/>
-								) : ! list ? (
-									<SkeletonRows label={ __( 'Loading providers', 'flareo' ) } />
-								) : (
-									<Sections>
-										{ list.map( ( p ) => (
-											<ProviderSection key={ p.id } info={ p } onSaved={ ( item, text ) => {
-												replace( item );
-												setToast( text );
-											} } />
-										) ) }
-									</Sections>
-								) }
-							</div>
-						</section>
-						<PluginCard onSaved={ setToast } />
-					</div>
-					<aside className="columns__aside" aria-label={ __( 'Flareo AI', 'flareo' ) }>
-						<MakerCard />
-					</aside>
-				</div>
+		<div className="columns">
+			<div className="columns__main">
+				<header className="page-header">
+					<h2 className="page-header__title" id="flareo-providers-title">
+						{ __( 'API Providers', 'flareo' ) }
+					</h2>
+					<p className="page-header__lead">{ __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) }</p>
+				</header>
+				<section className="card providers__list" aria-labelledby="flareo-providers-title">
+					{ error ? (
+						<div className="providers__pad">
+							<LoadError
+								message={ /* translators: %s: error message. */ sprintf( __( 'The providers did not load: %s', 'flareo' ), error ) }
+								onRetry={ () => {
+									setError( '' );
+									setAttempt( ( n ) => n + 1 );
+								} }
+							/>
+						</div>
+					) : ! list ? (
+						<div className="providers__pad">
+							<SkeletonRows label={ __( 'Loading providers', 'flareo' ) } />
+						</div>
+					) : (
+						<>
+							{ adding && current && <div className="prow prow--open">{ section( current, true ) }</div> }
+							{ rows.map( ( p ) => {
+								const isOpen = open === p.id;
+								const id = `flareo-prow-${ p.id }`;
+								const preset = p.id === 'compatible' ? p.presets?.find( ( x ) => x.id === p.connection?.preset )?.label : '';
+								const source = p.key?.source === 'constant' ? __( 'from wp-config.php', 'flareo' ) : p.key?.source === 'connectors' ? __( 'from Connectors', 'flareo' ) : '';
+								const users = [ ...new Set( ( p.used_by ?? [] ).map( featureName ) ) ];
+								return (
+									<div key={ p.id } className={ `prow${ isOpen ? ' prow--open' : '' }` } data-row={ p.id }>
+										<button
+											type="button"
+											id={ id }
+											className="prow__btn"
+											aria-expanded={ isOpen }
+											aria-controls={ isOpen ? `${ id }-region` : undefined }
+											aria-labelledby={ `${ id }-title` }
+											aria-describedby={ `${ id }-meta` }
+											onClick={ () =>
+												guard( () => {
+													leave();
+													setAdding( null );
+													setOpen( isOpen ? null : p.id );
+													setFocus( id );
+												} )
+											}
+										>
+											<span className="prow__title" id={ `${ id }-title` }>
+												{ labelOf( p ) }
+												{ preset && <span className="prow__preset">· { preset }</span> }
+												<StatusBadge info={ p } />
+											</span>
+											<span className="prow__meta" id={ `${ id }-meta` }>
+												{ source && (
+													<>
+														<span>{ source }</span>
+														<span aria-hidden="true">·</span>
+													</>
+												) }
+												{ users.length ? (
+													<>
+														<span>{ __( 'Used by:', 'flareo' ) }</span>
+														{ users.map( ( u ) => (
+															<span key={ u } className="prow__chip">
+																{ u }
+															</span>
+														) ) }
+													</>
+												) : (
+													<span>{ __( 'Not used yet', 'flareo' ) }</span>
+												) }
+											</span>
+											<span className="prow__chev">
+												<Icon name="chevron-down" size="md" />
+											</span>
+										</button>
+										{ isOpen && (
+											<div className="prow__region" role="region" id={ `${ id }-region` } aria-labelledby={ id }>
+												{ section( p ) }
+											</div>
+										) }
+									</div>
+								);
+							} ) }
+							{ ! rows.length && ! adding && ! picking ? (
+								<div className="empty-state">
+									<span className="empty-state__icon" aria-hidden="true">
+										<Icon name="key" size="md" />
+									</span>
+									<h3 className="empty-state__title">{ __( 'No AI provider yet', 'flareo' ) }</h3>
+									<p className="empty-state__description">{ __( 'Add one for the AI Chatbot. MCP Server doesn\'t need one: it runs on your own AI app.', 'flareo' ) }</p>
+									<div className="empty-state__actions">
+										<button
+											type="button"
+											className="button button--primary"
+											onClick={ () => {
+												setPicking( true );
+												setFocus( 'flareo-add-provider' );
+											} }
+										>
+											<Icon name="plus" />
+											{ __( 'Add provider', 'flareo' ) }
+										</button>
+									</div>
+								</div>
+							) : (
+								! adding &&
+								free.length > 0 && (
+									<div className="providers__add">
+										{ picking ? (
+											<>
+												<label className="setting__label" htmlFor="flareo-add-provider">
+													{ __( 'Add provider', 'flareo' ) }
+												</label>
+												<div className="setting__inline">
+													<Select
+														id="flareo-add-provider"
+														width="wide"
+														label={ __( 'Add provider', 'flareo' ) }
+														placeholder={ __( 'Choose a provider', 'flareo' ) }
+														value=""
+														options={ free.map( ( p ) => ( { value: p.id, label: labelOf( p ), id: p.id === 'compatible' ? __( 'OpenRouter, Azure, Ollama and others', 'flareo' ) : undefined } ) ) }
+														onChange={ ( v ) =>
+															guard( () => {
+																leave();
+																setOpen( null );
+																setPicking( false );
+																setAdding( v as ProviderId );
+																setFocus( `flareo-provider-${ v }` );
+															} )
+														}
+													/>
+													<button
+														type="button"
+														className="button"
+														onClick={ () => {
+															setPicking( false );
+															setFocus( 'flareo-add-open' );
+														} }
+													>
+														{ __( 'Cancel', 'flareo' ) }
+													</button>
+												</div>
+											</>
+										) : (
+											<button
+												type="button"
+												id="flareo-add-open"
+												className="button"
+												onClick={ () => {
+													setPicking( true );
+													setFocus( 'flareo-add-provider' );
+												} }
+											>
+												<Icon name="plus" />
+												{ __( 'Add provider', 'flareo' ) }
+											</button>
+										) }
+									</div>
+								)
+							) }
+						</>
+					) }
+				</section>
+			</div>
+			<aside className="columns__aside" aria-label={ __( 'Flareo AI', 'flareo' ) }>
+				<BudgetCard onSaved={ setToast } />
+				<MakerCard />
+			</aside>
+			{ ask && (
+				<Modal
+					title={ __( 'Discard changes?', 'flareo' ) }
+					onClose={ () => setAsk( null ) }
+					footer={
+						<>
+							<button type="button" className="button" data-autofocus onClick={ () => setAsk( null ) }>
+								{ __( 'Keep editing', 'flareo' ) }
+							</button>
+							<button
+								type="button"
+								className="button button--danger"
+								onClick={ () => {
+									const go = ask.go;
+									setAsk( null );
+									dirty.current = false;
+									go();
+								} }
+							>
+								{ __( 'Discard', 'flareo' ) }
+							</button>
+						</>
+					}
+				>
+					{ /* translators: %s: provider name. */ }
+					<p>{ sprintf( __( 'Your changes to %s aren\'t saved.', 'flareo' ), ask.label ) }</p>
+				</Modal>
+			) }
+		</div>
 	);
 }
 
 /* ------------------------------------------------------------- one provider */
 
-function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( item: ProviderInfo, text: string ) => void } ) {
+type SectionProps = {
+	info: ProviderInfo;
+	isNew: boolean;
+	savedNote: boolean;
+	onDirty: ( dirty: boolean ) => void;
+	onCancel: () => void;
+	onSaved: ( item: ProviderInfo, text: string ) => void;
+	onTested: ( r: ProviderTest ) => void;
+};
+
+function ProviderSection( { info, isNew, savedNote, onDirty, onCancel, onSaved, onTested }: SectionProps ) {
 	const id = info.id;
 	const label = PROVIDER_LABELS[ id ] ?? info.label;
 	const status: KeyStatus = info.key ?? { set: false, source: 'none', last4: '' };
@@ -117,11 +393,13 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 	const [ blocked, setBlocked ] = useState< ProviderUse[] | null >( null );
 	const [ confirming, setConfirming ] = useState( false );
 	// A new answer from the server (after a save) is the new baseline.
-	useEffect( () => setConn( { ...NO_CONNECTION, ...info.connection } ), [ info ] );
+	useEffect( () => setConn( { ...NO_CONNECTION, ...info.connection } ), [ info.connection ] );
 
 	const connChanged = id === 'compatible' && ( Object.keys( NO_CONNECTION ) as ( keyof Connection )[] ).some( ( f ) => ( conn[ f ] ?? '' ) !== ( saved[ f ] ?? '' ) );
 	const dirty = key.trim() !== '' || connChanged;
-	const ready = info.configured ?? info.ready ?? status.set;
+	useEffect( () => {
+		onDirty( dirty );
+	}, [ dirty ] ); // eslint-disable-line react-hooks/exhaustive-deps
 	const preset = info.presets?.find( ( x ) => x.id === conn.preset );
 	const needsKey = id !== 'compatible' || preset?.needs_key !== false;
 	const uses = info.used_by ?? [];
@@ -130,7 +408,6 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 	const testable = id === 'compatible' && conn.preset !== 'azure' ? info.models ?? [] : [];
 	const [ testModel, setTestModel ] = useState( '' );
 	const pickedModel = [ testModel, saved.test_model ?? '' ].find( ( m ) => m && testable.some( ( x ) => x.id === m ) ) ?? testable[ 0 ]?.id ?? '';
-
 	const save = async ( body: Record< string, unknown >, text: string ): Promise< boolean > => {
 		setBusy( true );
 		setError( '' );
@@ -168,24 +445,22 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 
 	return (
 		<div className="stack provider" data-provider={ id }>
-			<div className="provider__head">
-				<h3 className="card__section-title" id={ `flareo-provider-${ id }` }>
-					{ label }
-				</h3>
-				{ status.source === 'unreadable' ? (
-					<span className="badge badge--danger">{ __( 'Key unreadable', 'flareo' ) }</span>
-				) : ready ? (
-					<span className="badge badge--success">{ __( 'Set up', 'flareo' ) }</span>
-				) : (
-					<span className="badge">{ __( 'Not set up', 'flareo' ) }</span>
-				) }
-			</div>
+			{ isNew && (
+				<div className="provider__head">
+					<h3 className="card__section-title" id={ `flareo-provider-${ id }` } tabIndex={ -1 }>
+						{ label }
+					</h3>
+					<span className="badge">{ __( 'Not saved yet', 'flareo' ) }</span>
+				</div>
+			) }
 			<div className="settings">
 				{ id === 'compatible' && <ConnectionRows info={ info } conn={ conn } setConn={ setConn } /> }
 				<KeyRow id={ id } status={ status } value={ key } onChange={ setKey } needsKey={ needsKey } hostChange={ id === 'compatible' && hostOf( conn.base_url ) !== hostOf( saved.base_url ) } onRemove={ remove } busy={ busy } />
-				<Row label={ __( 'Used by', 'flareo' ) }>
-					<UsedBy uses={ uses } />
-				</Row>
+				{ uses.length > 0 && (
+					<Row label={ __( 'Used by', 'flareo' ) }>
+						<UsedBy uses={ uses } />
+					</Row>
+				) }
 				{ testable.length > 0 && (
 					<Row label={ __( 'Model to test with', 'flareo' ) } htmlFor="flareo-test-model" hint={ __( 'Only for Test connection. Each feature picks its own model.', 'flareo' ) }>
 						<Select id="flareo-test-model" width="wide" label={ __( 'Model to test with', 'flareo' ) } searchPlaceholder={ __( 'Search models…', 'flareo' ) } value={ pickedModel } onChange={ setTestModel } options={ modelOptions( testable.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) } />
@@ -196,23 +471,31 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 						<button type="button" className="button button--primary" disabled={ ! dirty || busy } onClick={ submit } aria-describedby={ `flareo-provider-${ id }` }>
 							{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save', 'flareo' ) }
 						</button>
-						{ dirty && ! busy && (
-							<button
-								type="button"
-								className="button"
-								onClick={ () => {
-									setKey( '' );
-									setConn( saved );
-									setError( '' );
-								} }
-							>
-								{ __( 'Discard', 'flareo' ) }
+						{ isNew ? (
+							<button type="button" className="button" onClick={ onCancel } disabled={ busy }>
+								{ __( 'Cancel', 'flareo' ) }
 							</button>
+						) : (
+							dirty &&
+							! busy && (
+								<button
+									type="button"
+									className="button"
+									onClick={ () => {
+										setKey( '' );
+										setConn( saved );
+										setError( '' );
+									} }
+								>
+									{ __( 'Discard', 'flareo' ) }
+								</button>
+							)
 						) }
 						{ id === 'compatible' && <LoadModels info={ info } dirty={ dirty } azure={ conn.preset === 'azure' } onLoaded={ ( models ) => onSaved( { ...info, models }, sprintf( /* translators: %s: number of models. */ __( '%s models loaded.', 'flareo' ), String( models.length ) ) ) } /> }
-						<TestButton id={ id } dirty={ dirty } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel && ! saved.test_model } />
+						<TestButton id={ id } dirty={ dirty } onResult={ onTested } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel && ! saved.test_model } />
 					</div>
 					<div role="status" aria-live="polite">
+						{ savedNote && ! dirty && <Notice kind="info">{ __( 'Saved. Test the connection to finish.', 'flareo' ) }</Notice> }
 						{ error && <Notice kind="danger">{ error }</Notice> }
 						{ blocked && <InUse label={ label } uses={ blocked } /> }
 					</div>
@@ -434,12 +717,15 @@ const TEST_CODES: Record< string, string > = {
  * One tiny request (≤ 16 tokens) with the saved key. OpenAI-compatible sends the model picked to test with (no feature
  * has to use the provider yet, D8); the built-ins test their default model. Unsaved changes must be saved first.
  */
-function TestButton( { id, dirty, model, needsModel }: { id: ProviderId; dirty: boolean; model: string; needsModel: boolean } ) {
+function TestButton( { id, dirty, model, needsModel, onResult }: { id: ProviderId; dirty: boolean; model: string; needsModel: boolean; onResult: ( r: ProviderTest ) => void } ) {
 	const [ state, setState ] = useState< { busy: boolean; result: ProviderTest | null; error: string } >( { busy: false, result: null, error: '' } );
 	const run = async () => {
 		setState( { busy: true, result: null, error: '' } );
 		try {
-			setState( { busy: false, result: await post< ProviderTest >( `/admin/providers/${ id }/test`, id === 'compatible' && model ? { model } : undefined ), error: '' } );
+			const r = await post< ProviderTest >( `/admin/providers/${ id }/test`, id === 'compatible' && model ? { model } : undefined );
+			setState( { busy: false, result: r, error: '' } );
+			// Only a request that was made counts (no key, no address: nothing recorded, as on the server).
+			if ( r.ok || ! ( TEST_CODES[ r.code ] || r.code === 'bad_model' ) ) onResult( r );
 		} catch ( e ) {
 			setState( { busy: false, result: null, error: errorText( e ) } );
 		}
@@ -496,12 +782,12 @@ function LoadModels( { info, dirty, azure, onLoaded }: { info: ProviderInfo; dir
 	);
 }
 
-/* ------------------------------------------------- budget and plugin data */
+/* ------------------------------------------------------------ the budget */
 
-/** The site's monthly budget (every feature that calls a provider), saved to /admin/plugin (Core). Plugin data moved to Settings (D15). */
-function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
+/** D28: the site's monthly budget in the aside, with its own Save (it saves only the budget, to /admin/plugin, Core). */
+function BudgetCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 	const [ data, setData ] = useState< PluginData | null >( null );
-	const [ draft, setDraft ] = useState< Partial< Pick< PluginData, 'budget_month_usd' > > >( {} );
+	const [ draft, setDraft ] = useState< number | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -509,14 +795,13 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 	useEffect( () => {
 		get< PluginData >( '/admin/plugin' ).then( setData, ( e ) => setLoadError( errorText( e ) ) );
 	}, [ attempt ] );
-	const v = data ? { ...data, ...draft } : null;
-	const dirty = Object.keys( draft ).length > 0;
+	const budget = draft ?? data?.budget_month_usd ?? 0;
 	const save = async () => {
 		setBusy( true );
 		setError( '' );
 		try {
-			setData( await post< PluginData >( '/admin/plugin', draft ) );
-			setDraft( {} );
+			setData( await post< PluginData >( '/admin/plugin', { budget_month_usd: budget } ) );
+			setDraft( null );
 			onSaved( __( 'Changes saved.', 'flareo' ) );
 		} catch ( e ) {
 			setError( errorText( e ) );
@@ -525,65 +810,54 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 		}
 	};
 	return (
-		<section className="card card--flush" aria-labelledby="flareo-plugin-title">
-			<div className="card__header">
-				<h3 className="card__title" id="flareo-plugin-title">
-					{ __( 'Monthly budget', 'flareo' ) }
-				</h3>
-			</div>
-			<div className="card__body card__body--sections">
-				{ loadError ? (
-					<LoadError
-						message={ loadError }
-						onRetry={ () => {
-							setLoadError( '' );
-							setAttempt( ( n ) => n + 1 );
-						} }
-					/>
-				) : ! v ? (
-					<SkeletonRows rows={ 3 } label={ __( 'Loading', 'flareo' ) } />
-				) : (
-					<Sections>
-						<div className="stack">
-							<div className="settings">
-								<Row
-									label={ __( 'Budget', 'flareo' ) }
-									htmlFor="flareo-budget"
-									hint={ __( 'For every Flareo AI feature that calls your provider. When this month\'s estimate reaches it, AI answers stop until the 1st (UTC); visitors can still email the team. 0 = no cap. Apps connected over MCP run on their own subscription and never count here.', 'flareo' ) }
-								>
-									<div className="setting__inline">
-										<span aria-hidden="true">$</span>
-										<input
-											id="flareo-budget"
-											className="field__input field__input--narrow"
-											type="number"
-											inputMode="decimal"
-											min={ 0 }
-											step={ 1 }
-											value={ v.budget_month_usd }
-											onChange={ ( e ) => setDraft( ( d ) => ( { ...d, budget_month_usd: Math.max( 0, Number( e.target.value ) || 0 ) } ) ) }
-											aria-describedby="flareo-budget-state"
-										/>
-										<span className="setting__note">{ __( 'USD per month', 'flareo' ) }</span>
-									</div>
-									<BudgetMeter budget={ v.budget_month_usd } spent={ v.spent_month_usd } />
-								</Row>
-							</div>
-						</div>
+		<section className="card budget" aria-labelledby="flareo-plugin-title">
+			<h3 className="card__title" id="flareo-plugin-title">
+				{ __( 'Monthly budget', 'flareo' ) }
+			</h3>
+			{ loadError ? (
+				<LoadError
+					message={ loadError }
+					onRetry={ () => {
+						setLoadError( '' );
+						setAttempt( ( n ) => n + 1 );
+					} }
+				/>
+			) : ! data ? (
+				<SkeletonRows rows={ 3 } label={ __( 'Loading', 'flareo' ) } />
+			) : (
+				<>
+					<div className="stack stack--tight">
+						<label className="screen-reader-text" htmlFor="flareo-budget">
+							{ __( 'Budget', 'flareo' ) }
+						</label>
 						<div className="setting__inline">
-							<button type="button" className="button button--primary" disabled={ ! dirty || busy } onClick={ () => void save() }>
-								{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save changes', 'flareo' ) }
-							</button>
-							{ dirty && ! busy && (
-								<button type="button" className="button" onClick={ () => setDraft( {} ) }>
-									{ __( 'Discard', 'flareo' ) }
-								</button>
-							) }
-							{ error && <Notice kind="danger">{ error }</Notice> }
+							<span aria-hidden="true">$</span>
+							<input
+								id="flareo-budget"
+								className="field__input field__input--narrow"
+								type="number"
+								inputMode="decimal"
+								min={ 0 }
+								step={ 1 }
+								value={ budget }
+								onChange={ ( e ) => setDraft( Math.max( 0, Number( e.target.value ) || 0 ) ) }
+								aria-describedby="flareo-budget-state flareo-budget-help"
+							/>
+							<span className="setting__note">{ __( 'USD per month', 'flareo' ) }</span>
 						</div>
-					</Sections>
-				) }
-			</div>
+						<BudgetMeter budget={ budget } spent={ data.spent_month_usd } />
+						<p className="setting__note" id="flareo-budget-help">
+							{ __( 'For every Flareo AI feature that calls your provider. When this month\'s estimate reaches it, AI answers stop until the 1st (UTC); visitors can still email the team. 0 = no cap. Apps connected over MCP run on their own subscription and never count here.', 'flareo' ) }
+						</p>
+					</div>
+					<div className="card__footer">
+						<button type="button" className="button button--primary" disabled={ draft === null || draft === data.budget_month_usd || busy } onClick={ () => void save() }>
+							{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save', 'flareo' ) }
+						</button>
+					</div>
+					{ error && <Notice kind="danger">{ error }</Notice> }
+				</>
+			) }
 		</section>
 	);
 }

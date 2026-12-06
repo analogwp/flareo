@@ -61,7 +61,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 						<p className="provider-empty__title">{ __( 'No AI provider is set up yet.', 'flareo' ) }</p>
 						<p className="setting__note">{ __( 'Add a key for Anthropic, OpenAI, Google or an OpenAI-compatible service in Connections → API Providers, then pick it here.', 'flareo' ) }</p>
 						<div className="setting__inline">
-							<a className="button button--primary" href={ providersUrl() }>
+							<a className="button button--primary" href={ providersUrl( { add: 1 } ) }>
 								{ __( 'Add a provider →', 'flareo' ) }
 							</a>
 							<a className="button button--link" href={ adminPage( 'flareo-setup' ) }>

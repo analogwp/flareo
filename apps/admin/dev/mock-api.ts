@@ -178,13 +178,19 @@ const usedBy = ( id: string ) => {
 	if ( embed === id && [ 'openai', 'google', 'compatible' ].includes( id ) ) out.push( { feature: 'chatbot', use: 'search', model: id === 'openai' ? 'text-embedding-3-small' : id === 'google' ? 'gemini-embedding-001' : st.compatible.embed_model || '', on: chatbotOn } );
 	return out;
 };
+// D27 (WPD #111): each provider's last test, null after a new key or address. ?tested=ok|fail: every set-up provider
+// passed 5 minutes ago (Google 2 days ago) or failed.
+const tests: Record< string, { ok: boolean; at: string; code: string } | null > = {};
+if ( q.get( 'tested' ) ) {
+	for ( const id of [ 'anthropic', 'openai', 'google', 'compatible' ] ) tests[ id ] = { ok: q.get( 'tested' ) === 'ok', at: new Date( Date.now() - ( id === 'google' ? 2 * 86400e3 : 300e3 ) ).toISOString(), code: q.get( 'tested' ) === 'ok' ? 'ok' : 'status_401' };
+}
 const providersList = () => ( {
 	providers: [
 		{ id: 'anthropic', label: 'Anthropic', can: { stream: true, embed: false }, key: st.anthropic_key, models: REGISTRY.anthropic },
 		{ id: 'openai', label: 'OpenAI', can: { stream: true, embed: true }, key: st.openai_key, models: REGISTRY.openai },
 		{ id: 'google', label: 'Google', can: { stream: true, embed: true }, key: st.google_key, models: REGISTRY.google },
 		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady(), configured: compatibleConfigured(), connection: { preset: st.compatible.preset, base_url: st.compatible.base_url, api_version: st.compatible.api_version ?? '', deployment: st.compatible.deployment ?? '', test_model: st.compatible.test_model ?? '' } },
-	].map( ( p ) => ( { ...p, used_by: usedBy( p.id ), ...( p.id === 'compatible' ? {} : { ready: !! p.key.set, configured: !! p.key.set } ) } ) ),
+	].map( ( p ) => ( { ...p, test: tests[ p.id ] ?? null, used_by: usedBy( p.id ), ...( p.id === 'compatible' ? {} : { ready: !! p.key.set, configured: !! p.key.set } ) } ) ),
 } );
 const providerItem = ( id: string ) => providersList().providers.find( ( p ) => p.id === id );
 const hostOfUrl = ( u = '' ) => {
@@ -322,7 +328,8 @@ const setupState = {
 	modules: { mcp: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'mcp' ) : true, chatbot: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'chatbot' ) : true },
 	progress: { step: 'features', skipped: [] as string[] },
 	done: false,
-	user: { login: 'rio', display_name: 'Rio Admin', email: 'rio@example.com' },
+	// ?login=…: another login (WP-CLI quotes one with spaces or quotes).
+	user: { login: q.get( 'login' ) ?? 'rio', display_name: 'Rio Admin', email: 'rio@example.com' },
 	post_types: [ { name: 'page', label: 'Pages' }, { name: 'post', label: 'Posts' }, { name: 'product', label: 'Products' } ],
 	home_url: 'https://example.com/',
 };
@@ -509,6 +516,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 				st[ id + '_key' ] = { set: false, source: 'none', last4: '' };
 			}
 		}
+		if ( typeof body.key === 'string' || ( id === 'compatible' && Object.keys( conn ).length ) ) tests[ id ] = null;
 		return providerItem( id );
 	}
 	if ( p === '/admin/plugin' && method === 'GET' ) {
@@ -545,8 +553,12 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 				}
 			}
 			if ( id !== 'compatible' && ! st[ id + '_key' ].set ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
-			if ( q.get( 'test' ) === 'fail' ) return { ok: false, code: 'status_401', message: 'Invalid API key.', latency_ms: 312 };
+			if ( q.get( 'test' ) === 'fail' ) {
+				tests[ id ] = { ok: false, at: new Date().toISOString(), code: 'status_401' };
+				return { ok: false, code: 'status_401', message: 'Invalid API key.', latency_ms: 312 };
+			}
 			if ( q.get( 'test' ) === 'unreachable' ) return { ok: false, code: 'http_request_failed', message: 'cURL error 28: Connection timed out.', latency_ms: 10000 };
+			tests[ id ] = { ok: true, at: new Date().toISOString(), code: 'ok' };
 			return { ok: true, code: 'ok', message: '', latency_ms: 640 };
 		}
 		if ( id !== 'compatible' ) return { models: REGISTRY[ id ] };

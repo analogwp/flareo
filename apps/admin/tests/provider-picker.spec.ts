@@ -37,7 +37,7 @@ test( 'with no provider set up: the empty state links to AI API Provider and Set
 	await open( page, '&provider=none&mock=0' );
 	const empty = page.locator( '[data-empty="providers"]' );
 	await expect( empty ).toContainText( 'No AI provider is set up yet.' );
-	await expect( empty.getByRole( 'link', { name: 'Add a provider →' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers$/ );
+	await expect( empty.getByRole( 'link', { name: 'Add a provider →' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers&add=1$/ ); // D27: opens Add provider
 	await expect( empty.getByRole( 'link', { name: 'Run setup' } ) ).toHaveAttribute( 'href', /page=flareo-setup$/ );
 	await expect( page.locator( '#flareo-provider' ) ).toHaveCount( 0 );
 	await expect( page.locator( '#flareo-model' ) ).toHaveCount( 0 );

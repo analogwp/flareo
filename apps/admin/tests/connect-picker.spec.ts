@@ -14,7 +14,7 @@ const TILES = [
 	[ 'VS Code', 'editor' ],
 	[ 'WP-CLI', 'local sites' ],
 ];
-const group = ( p: Page ) => p.getByRole( 'radiogroup', { name: 'Pick your app' } );
+const group = ( p: Page ) => p.getByRole( 'group', { name: 'Pick your app' } );
 
 for ( const [ screen, url ] of Object.entries( SCREENS ) ) {
 	test( `D26 ${ screen }: the same 8 tiles, names on one line, nothing from outside the site @mobile`, async ( { page } ) => {
@@ -28,7 +28,7 @@ for ( const [ screen, url ] of Object.entries( SCREENS ) ) {
 		await expect( group( page ).locator( '.platform small' ) ).toHaveText( TILES.flatMap( ( t ) => t.slice( 1 ) ) );
 		// Every name and subtitle line on one line, uncut; "formerly …" on its own line under the kind.
 		const cut = await group( page ).locator( '.platform__name, .platform small' ).evaluateAll( ( els ) => els.filter( ( e ) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height > 24 ).map( ( e ) => e.textContent ) );
-		const fs = await group( page ).locator( 'xpath=ancestor::fieldset[1]' ).evaluate( ( f ) => { const c = getComputedStyle( f ); return [ c.borderTopWidth, c.paddingLeft, c.marginLeft ].join( ' ' ); } );
+		const fs = await group( page ).evaluate( ( f ) => { const c = getComputedStyle( f ); return [ c.borderTopWidth, c.paddingLeft, c.marginLeft ].join( ' ' ); } );
 		expect( fs ).toBe( '0px 0px 0px' ); // no default fieldset frame
 		expect( cut ).toEqual( [] );
 		expect( outside ).toEqual( [] );
@@ -137,3 +137,13 @@ for ( const look of [ 'light', 'dark', 'forced' ] as const ) {
 		}
 	} );
 }
+
+// WPD #112 review: a login with a space or a quote is quoted for the shell, so the copied command works.
+test( 'D26 WP-CLI: an unusual login is quoted in the command', async ( { page } ) => {
+	await page.goto( `${ SCREENS.setup }&login=${ encodeURIComponent( "rio o'neil" ) }` );
+	await group( page ).getByRole( 'radio', { name: 'WP-CLI' } ).check();
+	await expect( page.locator( '.code-block__pre' ) ).toHaveText( "wp mcp-adapter serve --server=flareo --user='rio o'\\''neil'" );
+	await page.goto( SCREENS.setup );
+	await group( page ).getByRole( 'radio', { name: 'WP-CLI' } ).check();
+	await expect( page.locator( '.code-block__pre' ) ).toHaveText( 'wp mcp-adapter serve --server=flareo --user=rio' );
+} );
