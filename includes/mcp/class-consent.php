@@ -68,10 +68,11 @@ final class Consent {
 				self::page(
 					'ask',
 					array(
-						'req'   => $req,
-						'q'     => $q,
-						'bind'  => $bind,
-						'error' => __( 'Tick Read, Edit or both, then approve.', 'flareo' ),
+						'req'    => $req,
+						'q'      => $q,
+						'bind'   => $bind,
+						'error'  => __( 'Tick Read, Edit or both.', 'flareo' ),
+						'ticked' => array(),
 					),
 					400
 				);
@@ -250,20 +251,23 @@ final class Consent {
 		/* translators: %s: an app name. */
 		echo '<p class="m">' . esc_html( sprintf( __( 'Only approve if you just asked %s to connect to this site.', 'flareo' ), $name ) ) . '</p>';
 		echo '<p><strong>' . esc_html__( 'It will act as', 'flareo' ) . '</strong><br>' . esc_html( $user->display_name . ' (' . $user->user_login . ')' ) . ' · <a href="' . esc_url( wp_logout_url( add_query_arg( array_map( 'rawurlencode', $data['q'] ), OAuth::authorize_url() ) ) ) . '">' . esc_html__( 'Not you? Log out', 'flareo' ) . '</a><br><span class="m">' . esc_html__( 'It can never do more than this account can.', 'flareo' ) . '</span></p>';
-		echo '<form method="post" action="' . esc_url( OAuth::authorize_url() ) . '" id="f"><fieldset><legend class="m">' . esc_html__( 'What it can do (tick one or both)', 'flareo' ) . '</legend>';
+		echo '<form method="post" action="' . esc_url( OAuth::authorize_url() ) . '" id="f"><fieldset><legend class="m">' . esc_html__( 'What can this app do?', 'flareo' ) . '</legend>';
 		if ( isset( $data['error'] ) ) {
 			echo '<p class="n" role="alert">' . esc_html( (string) $data['error'] ) . '</p>';
 		}
 		// D22: two independent boxes, both ticked by default (SMM 18 §8).
-		echo '<label><input type="checkbox" name="read" value="1" checked> <strong>' . esc_html__( 'Read', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Can look but not change anything. Passwords and keys stay hidden.', 'flareo' ) . '</span></label>';
-		echo '<label><input type="checkbox" name="edit" value="1" checked> <strong>' . esc_html__( 'Edit', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Can do anything you can do on this site. Every change is logged, and most can be undone.', 'flareo' ) . '</span></label>';
+		// SMM 18 §8. After a refused submit, the boxes show what was posted (none), not the defaults.
+		$ticked = (array) ( $data['ticked'] ?? array( 'read', 'edit' ) );
+		echo '<label><input type="checkbox" name="read" value="1"' . checked( in_array( 'read', $ticked, true ), true, false ) . '> ' . esc_html__( 'Read: can look at this site, but not change anything.', 'flareo' ) . '</label>';
+		echo '<label><input type="checkbox" name="edit" value="1"' . checked( in_array( 'edit', $ticked, true ), true, false ) . '> ' . esc_html__( 'Edit: can change anything you can change on this site.', 'flareo' ) . '</label>';
+		echo '<p class="m">' . esc_html__( 'This app can do anything you can do on this site.', 'flareo' ) . '</p>';
 		echo '</fieldset>';
 		wp_nonce_field( $data['bind'] );
 		foreach ( $data['q'] as $k => $v ) {
 			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
 		echo '</div><div class="f"><button type="submit" name="cancel" value="1">' . esc_html__( 'Cancel', 'flareo' ) . '</button><button type="submit" name="approve" value="1" class="p" id="a">' . esc_html__( 'Approve', 'flareo' ) . '</button></div>';
-		echo '<p class="m" style="padding:0 24px 16px">' . esc_html__( 'You can change its access or revoke it any time in Flareo AI → Connections → MCP Server.', 'flareo' ) . '</p></form></div>';
+		echo '<p class="m" style="padding:0 24px 16px">' . esc_html__( 'Every change is logged, and most can be undone. You can revoke it any time in Flareo AI → Connections → MCP Server.', 'flareo' ) . '</p></form></div>';
 		// Focus the title, not Approve (a stray Enter can't approve), and ignore Approve for the first 500 ms.
 		wp_print_inline_script_tag( '(function(){var t=document.getElementById("t"),a=document.getElementById("a"),s=Date.now();t&&t.focus();a&&a.addEventListener("click",function(e){if(Date.now()-s<500){e.preventDefault();}});})();' );
 		echo '</body></html>';
