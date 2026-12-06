@@ -26,6 +26,14 @@ final class Approvals {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function hold( array $row ) {
+		// What is stored is what runs once approved: input the log would mask or cut can't be held.
+		$args = $row['args'] ?? null;
+		if ( null !== $args && ( Mask::value( $args ) !== $args || strlen( (string) wp_json_encode( $args ) ) > Changes::BODY_MAX ) ) {
+			return new \WP_Error( 'cannot_hold', __( 'This request can\'t wait for approval: its input has a field that looks like a secret (a key, token or password) or is too large to keep. Ask the user to do it in wp-admin.', 'flareo' ), array( 'status' => 400 ) );
+		}
+		if ( strlen( (string) ( $row['ability'] ?? '' ) ) > 100 ) {
+			return new \WP_Error( 'cannot_hold', __( 'This ability\'s name is too long to keep in the change log.', 'flareo' ), array( 'status' => 400 ) );
+		}
 		$id = Changes::add( array( 'status' => Changes::PENDING ) + $row );
 		if ( 0 === $id ) {
 			return new \WP_Error( 'failed', __( 'The request could not be saved for approval.', 'flareo' ) );

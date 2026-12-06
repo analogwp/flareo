@@ -280,7 +280,12 @@ final class Rest_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function save_others( \WP_REST_Request $request ) {
-		$input   = array_intersect_key( (array) $request->get_json_params(), array_flip( array( 'enabled', 'sources' ) ) );
+		$input = array();
+		foreach ( array( 'enabled', 'sources' ) as $field ) {
+			if ( $request->has_param( $field ) ) {
+				$input[ $field ] = $request->get_param( $field ); // Validated and cast by the route's args ("false" is false).
+			}
+		}
 		$updated = Others::update( $input );
 		return is_wp_error( $updated ) ? $updated : new \WP_REST_Response( Others::state() );
 	}

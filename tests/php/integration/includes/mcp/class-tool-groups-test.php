@@ -123,8 +123,8 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 			if ( 'edit' === $def['class'] ) {
 				$this->assertNotNull( $def['undo'], $name . ': every edit can be undone' );
 			}
-			if ( 'permanent' === $def['class'] ) {
-				$this->assertNull( $def['undo'], $name . ': permanent means no undo' );
+			if ( 'permanent' === $def['class'] && ! in_array( $name, array( 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-activate' ), true ) ) {
+				$this->assertNull( $def['undo'], $name . ': permanent means no undo (switches are held, and still undoable)' );
 			}
 			$this->assertLessThanOrEqual( Tools::PAGE_MAX, $def['properties']['per_page']['maximum'] ?? Tools::PAGE_MAX, $name . ': lists cap at 50 (§8)' );
 		}
@@ -278,9 +278,23 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 			)
 		);
 		$this->assertCount( 2, $set['terms'] );
+		$this->assertSame( array( 'alpha', 'beta' ), self::last()['after_data']['created'] === array() ? array() : wp_list_pluck( array_map( 'get_term', self::last()['after_data']['created'] ), 'name' ), 'the new tags are recorded' );
 		$this->assertSame( 'unknown_term', self::ability( 'flareo/post-terms-set', array( 'id' => $post, 'terms' => array( 'Nope' ) ) )->get_error_code(), 'categories by name must exist' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$created = self::last()['after_data']['created'];
 		Tools::undo( self::last()['id'] );
 		$this->assertSame( array(), wp_get_object_terms( $post, 'post_tag', array( 'fields' => 'ids' ) ) );
+		foreach ( $created as $tag ) {
+			$this->assertNull( get_term( $tag, 'post_tag' ), 'undo removes the tags it made, unused now' );
+		}
+		self::ability(
+			'flareo/post-terms-set',
+			array(
+				'id'       => $post,
+				'taxonomy' => 'post_tag',
+				'terms'    => array( '2024' ),
+			)
+		);
+		$this->assertSame( array( '2024' ), wp_get_object_terms( $post, 'post_tag', array( 'fields' => 'names' ) ), '"2024" is a name, not term 2024' );
 		$this->assertSame( 'bad_taxonomy', self::ability( 'flareo/terms-list', array( 'taxonomy' => 'nav_menu' ) )->get_error_code(), 'private taxonomies are out of reach' );
 
 		$held = self::ability( 'flareo/term-delete', array( 'id' => $made['id'] ) );
@@ -326,6 +340,80 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertCount( 1, $back, 'removal undone: the item is back' );
 		$this->assertSame( $page, (int) $back[0]->object_id );
 		$this->assertSame( 'gone', Tools::undo( $add['id'] )->get_error_code(), 'the original item no longer exists' );
+	}
+
+	public function test_a_menu_update_keeps_the_fields_it_was_not_given_and_undo_puts_them_back(): void {
+		$menu = wp_create_nav_menu( 'Kept' );
+		$page = self::factory()->post->create(
+			array(
+				'post_type'  => 'page',
+				'post_title' => 'Shop',
+			)
+		);
+		$id   = wp_update_nav_menu_item(
+			$menu,
+			0,
+			array(
+				'menu-item-type'        => 'post_type',
+				'menu-item-object'      => 'page',
+				'menu-item-object-id'   => $page,
+				'menu-item-classes'     => 'cta highlight',
+				'menu-item-target'      => '_blank',
+				'menu-item-attr-title'  => 'Our shop',
+				'menu-item-description' => 'Everything we sell',
+				'menu-item-xfn'         => 'nofollow',
+				'menu-item-status'      => 'publish',
+			)
+		);
+		$kept = static fn(): array => array(
+			implode( ' ', (array) get_post_meta( $id, '_menu_item_classes', true ) ),
+			get_post_meta( $id, '_menu_item_target', true ),
+			get_post( $id )->post_excerpt,
+			get_post( $id )->post_content,
+			get_post_meta( $id, '_menu_item_xfn', true ),
+		);
+		$set  = array( 'cta highlight', '_blank', 'Our shop', 'Everything we sell', 'nofollow' );
+
+		$shown = self::ability(
+			'flareo/menu-item-update',
+			array(
+				'id'       => $id,
+				'position' => 3,
+			)
+		);
+		$this->assertSame( $set, $kept(), 'classes, target, attr title, description and XFN survive' );
+		$this->assertSame( 'cta highlight', $shown['classes'] );
+		$this->assertTrue( $shown['new_tab'] );
+		$this->assertSame( '', get_post( $id )->post_title, 'still follows the page title' );
+		wp_update_post(
+			array(
+				'ID'         => $page,
+				'post_title' => 'Store',
+			)
+		);
+		$this->assertSame( 'Store', self::ability( 'flareo/menus-list', array( 'menu' => $menu ) )['menus'][0]['items'][0]['title'], 'a rename shows in the menu' );
+
+		self::ability(
+			'flareo/menu-item-update',
+			array(
+				'id'      => $id,
+				'title'   => 'Buy',
+				'classes' => 'plain',
+				'new_tab' => false,
+			)
+		);
+		$this->assertSame( array( 'plain', '', 'Our shop', 'Everything we sell', 'nofollow' ), $kept() );
+		$this->assertSame( 'conflict', Tools::undo( self::last()['id'] - 1 )->get_error_code(), 'the first update was changed again' );
+		Tools::undo( self::last()['id'] );
+		clean_post_cache( $id );
+		$this->assertSame( $set, $kept(), 'undo puts every field back' );
+		$this->assertSame( '', get_post( $id )->post_title );
+
+		self::ability( 'flareo/menu-item-remove', array( 'id' => $id ) );
+		Tools::undo( self::last()['id'] );
+		$back = (array) wp_get_nav_menu_items( $menu );
+		$this->assertSame( array( 'cta', 'highlight' ), array_values( array_filter( (array) $back[0]->classes ) ), 'a removal undone keeps the fields too' );
+		$this->assertSame( '_blank', $back[0]->target );
 	}
 
 	public function test_comments(): void {
@@ -409,17 +497,47 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		file_put_contents( $this->dummy, "<?php\n/**\n * Plugin Name: Flareo Test Dummy\n * Version: 1.0\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		wp_clean_plugins_cache();
 		$this->assertContains( 'flareo-test-dummy.php', array_column( self::ability( 'flareo/plugins-list' )['items'], 'plugin' ) );
-		$this->assertTrue( self::ability( 'flareo/plugin-activate', array( 'plugin' => 'flareo-test-dummy' ) )['active'] );
+		$ran = 0;
+		add_action(
+			'activate_flareo-test-dummy.php',
+			static function () use ( &$ran ): void {
+				++$ran;
+			}
+		);
+		$held = self::ability( 'flareo/plugin-activate', array( 'plugin' => 'flareo-test-dummy' ) );
+		$this->assertSame( 'waiting_for_approval', $held['status'], 'activating loads code: held' );
+		$this->assertFalse( is_plugin_active( 'flareo-test-dummy.php' ) );
+		OAuth::set_grant( null );
+		$this->assertSame( Changes::APPLIED, Approvals::approve( $held['approval_id'] )['status'] );
 		$this->assertTrue( is_plugin_active( 'flareo-test-dummy.php' ) );
-		Tools::undo( self::last()['id'] );
+		$this->assertSame( 1, $ran, 'its activation step ran (not silent)' );
+		Tools::undo( $held['approval_id'] );
 		$this->assertFalse( is_plugin_active( 'flareo-test-dummy.php' ), 'undo deactivates' );
+		$this->as( $this->admin );
 		$this->assertSame( 'protected', self::ability( 'flareo/plugin-deactivate', array( 'plugin' => plugin_basename( P21_FLAREO_FILE ) ) )->get_error_code(), 'never cuts its own connection' );
 		$this->assertSame( 'not_found', self::ability( 'flareo/plugin-activate', array( 'plugin' => 'nope' ) )->get_error_code() );
+		activate_plugin( 'flareo-test-dummy.php' );
+		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/plugin-deactivate', array( 'plugin' => 'flareo-test-dummy' ) )['status'], 'deactivating runs its deactivation step: held' );
+		$this->assertTrue( is_plugin_active( 'flareo-test-dummy.php' ) );
+		deactivate_plugins( 'flareo-test-dummy.php' );
 
 		add_filter( 'filesystem_method', static fn() => 'direct' ); // CI's checkout may be owned by another user.
 		$held = self::ability( 'flareo/plugin-install', array( 'slug' => 'akismet' ) );
 		$this->assertSame( 'waiting_for_approval', $held['status'], 'installs wait for approval' );
+		$this->assertSame( 'up_to_date', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )->get_error_code(), 'nothing to update: nothing held' );
+		$updates                                         = (object) array( 'response' => array() );
+		$updates->response['flareo-test-dummy.php']      = (object) array(
+			'new_version' => '2.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/flareo-test-dummy.2.0.zip',
+		);
+		$updates->response[ plugin_basename( P21_FLAREO_FILE ) ] = (object) array( 'new_version' => '9.9' );
+		set_site_transient( 'update_plugins', $updates );
 		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )['status'] );
+		$this->assertSame( 'protected', self::ability( 'flareo/plugin-update', array( 'plugin' => plugin_basename( P21_FLAREO_FILE ) ) )->get_error_code(), 'never updates its own connection mid-request' );
+		$updates->response['flareo-test-dummy.php']->package = 'https://evil.example/x.zip';
+		set_site_transient( 'update_plugins', $updates );
+		$this->assertSame( 'not_wporg', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )->get_error_code(), 'packages only from downloads.wordpress.org' );
+		delete_site_transient( 'update_plugins' );
 		add_filter( 'file_mod_allowed', '__return_false' );
 		$this->assertSame( 'file_mods_disabled', self::ability( 'flareo/theme-install', array( 'slug' => 'x' ) )->get_error_code(), 'DISALLOW_FILE_MODS' );
 		remove_filter( 'file_mod_allowed', '__return_false' );
@@ -435,9 +553,13 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		if ( '' === $other ) {
 			$this->markTestIncomplete( 'No second theme installed.' );
 		}
-		self::ability( 'flareo/theme-activate', array( 'theme' => $other ) );
+		$held = self::ability( 'flareo/theme-activate', array( 'theme' => $other ) );
+		$this->assertSame( 'waiting_for_approval', $held['status'], 'a theme switch is held' );
+		$this->assertSame( $current, get_stylesheet() );
+		OAuth::set_grant( null );
+		Approvals::approve( $held['approval_id'] );
 		$this->assertSame( $other, get_stylesheet() );
-		Tools::undo( self::last()['id'] );
+		Tools::undo( $held['approval_id'] );
 		$this->assertSame( $current, get_stylesheet(), 'undo switches back' );
 	}
 
@@ -460,6 +582,11 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 			}
 		}
 		$this->assertTrue( Tools::drafts_allow( 'flareo/media-upload', array() ), 'drafts need images' );
+		$this->assertTrue( Tools::drafts_allow( 'flareo/media-upload', array( 'post' => $draft ) ), 'attached to a draft' );
+		$this->assertFalse( Tools::drafts_allow( 'flareo/media-upload', array( 'post' => $published ) ), 'not attached to a live post (its galleries change)' );
+		$tag = self::factory()->tag->create( array( 'name' => 'Known' ) );
+		$this->assertTrue( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $draft, 'taxonomy' => 'post_tag', 'terms' => array( 'Known', $tag ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertFalse( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $draft, 'taxonomy' => 'post_tag', 'terms' => array( 'Brand new' ) ) ), 'no new site-wide tags under Drafts only' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		foreach ( array( 'flareo/media-update', 'flareo/media-delete', 'flareo/term-create', 'flareo/menu-item-add', 'flareo/comment-moderate', 'flareo/options-update', 'flareo/plugin-activate', 'flareo/theme-activate' ) as $ability ) {
 			$this->assertFalse( Tools::drafts_allow( $ability, array( 'id' => $draft ) ), $ability . ': outside posts counts as live' );
 		}

@@ -364,9 +364,9 @@ final class Tools {
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
 					'execute_callback'    => $def['callback'],
-					'permission_callback' => null === $def['cap']
-						? array( self::class, 'can_' . ( 'view' === $class ? 'view' : 'edit' ) )
-						: static fn(): bool => current_user_can( Caps::CONNECT ) && current_user_can( (string) $def['cap'] ),
+					// The app's access for this class (read, write or permanent: each on its own, as consent grants
+					// them), the connect capability, and the ability's own capability when it has one.
+					'permission_callback' => static fn(): bool => self::can( $class ) && ( null === $def['cap'] || current_user_can( (string) $def['cap'] ) ),
 					'meta'                => array(
 						'annotations'  => array(
 							'readonly'    => 'view' === $class,
@@ -379,6 +379,16 @@ final class Tools {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Whether this connection may use a class: a connecting user, and the app's scope for that class
+	 * (Permanent without Edit is a valid grant: it reaches only the permanent abilities).
+	 *
+	 * @param string $kind view|edit|permanent.
+	 */
+	public static function can( string $kind ): bool {
+		return isset( self::SCOPE[ $kind ] ) && current_user_can( Caps::CONNECT ) && in_array( self::SCOPE[ $kind ], Context::scopes(), true );
 	}
 
 	/**
@@ -545,7 +555,8 @@ final class Tools {
 	 */
 	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
-			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array( 'after' => $row['after'] ?? null ) );
+			// The approved run's own before (what undo needs), over what the request saw when it was held.
+			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after' ) ) ) + array( 'after' => null ) );
 			return self::$approving;
 		}
 		return Changes::add( $row );
@@ -805,6 +816,9 @@ final class Tools {
 	 * @return mixed The tool's result.
 	 */
 	public static function run_approved( int $row_id, string $ability, array $args ) {
+		if ( Mask::carries_placeholder( $args ) || isset( $args['_too_large'] ) ) {
+			return new \WP_Error( 'cannot_run', __( 'The stored request is incomplete (a hidden or cut value), so it can\'t run.', 'flareo' ) );
+		}
 		$def = self::defs()[ $ability ] ?? null;
 		if ( null === $def && Others::is_other( $ability ) ) {
 			$run = static fn( array $a ) => Others::run( $ability, $a );
@@ -839,6 +853,9 @@ final class Tools {
 		$def = self::defs()[ $row['ability'] ] ?? null;
 		if ( null === $def || null === $def['undo'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Permanent: can\'t undo.', 'flareo' ), array( 'status' => 400 ) );
+		}
+		if ( is_array( $row['before_data'] ) && isset( $row['before_data']['_too_large'] ) ) {
+			return new \WP_Error( 'not_undoable', __( 'The earlier version was too large to keep in the change log, so it can\'t be put back from here. Use the post\'s revisions.', 'flareo' ), array( 'status' => 400 ) );
 		}
 		$done = call_user_func( $def['undo'], $row, $force );
 		if ( is_wp_error( $done ) ) {

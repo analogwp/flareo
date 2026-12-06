@@ -83,9 +83,10 @@ final class Term_Tools extends Group {
 					'id'       => self::id( 'The post ID.' ),
 					'taxonomy' => $taxonomy,
 					'terms'    => array(
-						'type'     => 'array',
-						'items'    => array( 'type' => array( 'integer', 'string' ) ),
-						'maxItems' => 100,
+						'type'        => 'array',
+						'items'       => array( 'type' => array( 'integer', 'string' ) ),
+						'maxItems'    => 100,
+						'description' => 'Term IDs (numbers) or names (strings; "2024" is a name). New tag names are created; category names must exist.',
 					),
 					'append'   => array(
 						'type'    => 'boolean',
@@ -95,7 +96,7 @@ final class Term_Tools extends Group {
 				array( 'id', 'terms' ),
 				array( self::class, 'set_post_terms' ),
 				self::undoer( 'undo' ),
-				array( Tools::class, 'draft_post' )
+				array( self::class, 'drafts_terms' )
 			),
 			'flareo/term-delete'    => self::needs(
 				'manage_categories',
@@ -313,9 +314,10 @@ final class Term_Tools extends Group {
 			return self::forbidden( __( 'set terms on this post', 'flareo' ) );
 		}
 		$terms = array();
+		$new   = array();
 		foreach ( (array) $input['terms'] as $t ) {
-			if ( is_int( $t ) || ctype_digit( (string) $t ) ) {
-				$terms[] = (int) $t;
+			if ( is_int( $t ) ) { // A number is an ID; "2024" (a string) is a name.
+				$terms[] = $t;
 			} elseif ( $tax->hierarchical ) {
 				$found = get_term_by( 'name', (string) $t, $tax->name );
 				if ( ! $found ) {
@@ -324,10 +326,14 @@ final class Term_Tools extends Group {
 				}
 				$terms[] = (int) $found->term_id;
 			} else {
-				if ( ! get_term_by( 'name', (string) $t, $tax->name ) && ! current_user_can( $tax->cap->edit_terms ) ) {
-					return self::forbidden( __( 'create new terms', 'flareo' ) );
+				$name = sanitize_text_field( (string) $t );
+				if ( ! get_term_by( 'name', $name, $tax->name ) ) {
+					if ( ! current_user_can( $tax->cap->edit_terms ) ) {
+						return self::forbidden( __( 'create new terms', 'flareo' ) );
+					}
+					$new[] = $name;
 				}
-				$terms[] = sanitize_text_field( (string) $t );
+				$terms[] = $name;
 			}
 		}
 		$before = wp_get_object_terms( $post->ID, $tax->name, array( 'fields' => 'ids' ) );
@@ -335,7 +341,14 @@ final class Term_Tools extends Group {
 		if ( is_wp_error( $done ) || false === $done ) {
 			return is_wp_error( $done ) ? $done : new \WP_Error( 'failed', __( 'The terms could not be set.', 'flareo' ) );
 		}
-		$after = wp_get_object_terms( $post->ID, $tax->name, array( 'fields' => 'ids' ) );
+		$after   = wp_get_object_terms( $post->ID, $tax->name, array( 'fields' => 'ids' ) );
+		$created = array();
+		foreach ( $new as $name ) {
+			$made = get_term_by( 'name', $name, $tax->name );
+			if ( $made instanceof \WP_Term ) {
+				$created[] = (int) $made->term_id;
+			}
+		}
 		Tools::log(
 			array(
 				'ability'     => 'flareo/post-terms-set',
@@ -351,6 +364,7 @@ final class Term_Tools extends Group {
 				'after'       => array(
 					'taxonomy' => $tax->name,
 					'terms'    => array_map( 'intval', is_array( $after ) ? $after : array() ),
+					'created'  => $created, // New tags this made; undo deletes the ones no post uses then.
 				),
 			)
 		);
@@ -359,6 +373,28 @@ final class Term_Tools extends Group {
 			'taxonomy' => $tax->name,
 			'terms'    => array_map( 'intval', is_array( $after ) ? $after : array() ),
 		);
+	}
+
+	/**
+	 * Under "Drafts only": a draft post, and only terms that exist (no new site-wide tags).
+	 *
+	 * @param array<string, mixed> $input Input.
+	 */
+	public static function drafts_terms( $input ): bool {
+		$input = (array) $input;
+		if ( ! Tools::draft_post( $input ) ) {
+			return false;
+		}
+		$tax = get_taxonomy( sanitize_key( (string) ( $input['taxonomy'] ?? 'category' ) ) );
+		if ( ! $tax ) {
+			return false;
+		}
+		foreach ( (array) ( $input['terms'] ?? array() ) as $t ) {
+			if ( ! is_int( $t ) && ! get_term_by( 'name', sanitize_text_field( (string) $t ), $tax->name ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -423,8 +459,9 @@ final class Term_Tools extends Group {
 			if ( ! $post instanceof \WP_Post ) {
 				return new \WP_Error( 'gone', __( 'Couldn\'t undo: the post was deleted.', 'flareo' ), array( 'status' => 410 ) );
 			}
-			$tax = (string) $before['taxonomy'];
-			if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+			$tax    = (string) $before['taxonomy'];
+			$object = get_taxonomy( $tax );
+			if ( ! $object || ! current_user_can( 'edit_post', $post->ID ) || ! current_user_can( $object->cap->assign_terms ) ) {
 				return self::forbidden( __( 'set terms on this post', 'flareo' ) );
 			}
 			$now = wp_get_object_terms( $post->ID, $tax, array( 'fields' => 'ids' ) );
@@ -436,8 +473,17 @@ final class Term_Tools extends Group {
 			if ( is_wp_error( $ok ) ) {
 				return $ok;
 			}
-			$done = wp_set_post_terms( $post->ID, array_map( 'intval', (array) $before['terms'] ), $tax );
-			return is_wp_error( $done ) ? $done : true;
+			$done = wp_set_object_terms( $post->ID, array_map( 'intval', (array) $before['terms'] ), $tax );
+			if ( is_wp_error( $done ) ) {
+				return $done;
+			}
+			foreach ( array_map( 'intval', (array) ( $after['created'] ?? array() ) ) as $made ) {
+				$term = get_term( $made, $tax );
+				if ( $term instanceof \WP_Term && 0 === (int) $term->count && current_user_can( $object->cap->delete_terms ) ) {
+					wp_delete_term( $made, $tax );
+				}
+			}
+			return true;
 		}
 		$term = get_term( (int) $row['object_id'] );
 		if ( ! $term instanceof \WP_Term ) {

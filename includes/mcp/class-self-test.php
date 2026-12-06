@@ -208,7 +208,18 @@ final class Self_Test {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
 		$file = get_home_path() . '.htaccess';
-		return file_exists( $file ) && wp_is_writable( $file ) && ! str_contains( (string) file_get_contents( $file ), 'E=HTTP_AUTHORIZATION' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return file_exists( $file ) && wp_is_writable( $file ) && self::needs_block( (string) file_get_contents( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+	}
+
+	/**
+	 * Whether the file needs Flareo's block added or moved: nobody else passes the header on, and the block
+	 * isn't already where it works (an older Flareo put it below WordPress's block, where it never runs).
+	 *
+	 * @param string $contents The file now.
+	 */
+	public static function needs_block( string $contents ): bool {
+		$others = (string) preg_replace( '/^' . preg_quote( '# BEGIN ' . self::MARKER, '/' ) . '$.*?^' . preg_quote( '# END ' . self::MARKER, '/' ) . '$/ms', '', $contents );
+		return ! str_contains( $others, 'E=HTTP_AUTHORIZATION' ) && self::place_block( $contents ) !== $contents;
 	}
 
 	/**

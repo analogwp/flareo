@@ -79,8 +79,9 @@ final class Changes {
 		if ( null === $data ) {
 			return null;
 		}
-		$data = Mask::value( $data );
-		$json = (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		$data  = Mask::value( $data );
+		$flags = self::flags();
+		$json  = (string) wp_json_encode( $data, $flags );
 		if ( strlen( $json ) <= self::BODY_MAX ) {
 			return $json;
 		}
@@ -89,7 +90,21 @@ final class Changes {
 		if ( is_array( $data ) ) {
 			$marker += array_intersect_key( $data, array_flip( array( 'modified_gmt', 'status', 'title' ) ) );
 		}
-		return (string) wp_json_encode( $marker, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		return (string) wp_json_encode( $marker, $flags );
+	}
+
+	/**
+	 * JSON flags for stored bodies: unescaped unicode only where the table stores 4-byte characters (utf8mb4);
+	 * an older utf8 (3-byte) table would refuse an emoji, so there it stays escaped.
+	 */
+	private static function flags(): int {
+		static $flags = null;
+		if ( null === $flags ) {
+			global $wpdb;
+			$charset = $wpdb->get_col_charset( Schema::changes(), 'args' );
+			$flags   = JSON_UNESCAPED_SLASHES | ( 'utf8mb4' === $charset ? JSON_UNESCAPED_UNICODE : 0 );
+		}
+		return $flags;
 	}
 
 	/**
@@ -135,7 +150,7 @@ final class Changes {
 	 * @param int                  $id    Row ID.
 	 * @param string               $from  Expected status.
 	 * @param string               $to    New status.
-	 * @param array<string, mixed> $extra note, after, object_id.
+	 * @param array<string, mixed> $extra note, before, after, object_id.
 	 */
 	public static function transition( int $id, string $from, string $to, array $extra = array() ): bool {
 		global $wpdb;
@@ -146,6 +161,9 @@ final class Changes {
 		);
 		if ( isset( $extra['note'] ) ) {
 			$set['note'] = mb_substr( (string) $extra['note'], 0, 255 );
+		}
+		if ( array_key_exists( 'before', $extra ) ) {
+			$set['before_data'] = self::body( $extra['before'] );
 		}
 		if ( array_key_exists( 'after', $extra ) ) {
 			$set['after_data'] = self::body( $extra['after'] );
@@ -277,6 +295,8 @@ final class Changes {
 	public static function expire(): int {
 		global $wpdb;
 		$table = Schema::changes();
+		// An approval that never finished (a fatal error mid-run) leaves its row running: failed after an hour.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s WHERE status = %s AND updated_at < %s", self::FAILED, 'Stopped before it finished.', self::RUNNING, gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s AND created_at < %s", self::EXPIRED, 'No answer within 1 hour.', current_time( 'mysql', true ), self::PENDING, gmdate( 'Y-m-d H:i:s', time() - self::PENDING_TTL ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 	}
 
