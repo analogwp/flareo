@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createInterpolateElement } from '@wordpress/element';
 import { chatbotUrl, del, errorText, get, post, type ApiError } from './api';
-import { isNative, labelOf, priceNote } from './Providers';
+import { ADD_HINT, ADD_LABEL, isNative, labelOf, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import { Select, modelOptions } from './Select';
 import type { KeyStatus, PluginData, ProviderConnection, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
@@ -29,27 +29,6 @@ const LOCAL = [ 'ollama', 'lmstudio' ];
 /** D30: wp-config constants. Custom entries have none of their own; the migrated one keeps P21_FLAREO_COMPATIBLE_KEY. */
 const constantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_KEY' : `P21_FLAREO_${ id.toUpperCase() }_KEY` );
 const hostConstantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_HOST' : `P21_FLAREO_${ id.toUpperCase() }_HOST` );
-
-/** D30 Add list (SMM 18 §14): label · muted hint. */
-const ADD_LABEL: Record< string, string > = {
-	anthropic: __( 'Anthropic', 'flareo' ),
-	openai: __( 'OpenAI', 'flareo' ),
-	google: __( 'Google', 'flareo' ),
-	[ NEW_CUSTOM ]: __( 'Custom (OpenAI-compatible)', 'flareo' ),
-};
-const ADD_HINT: Record< string, string > = {
-	anthropic: __( 'Claude models', 'flareo' ),
-	openai: __( 'GPT models', 'flareo' ),
-	google: __( 'Gemini models', 'flareo' ),
-	openrouter: __( 'Many providers\' models with one key', 'flareo' ),
-	mistral: __( 'Mistral models', 'flareo' ),
-	xai: __( 'Grok models', 'flareo' ),
-	perplexity: __( 'Sonar models, with web search', 'flareo' ),
-	azure: __( 'Your own Azure deployment', 'flareo' ),
-	ollama: __( 'Local models, no key needed', 'flareo' ),
-	lmstudio: __( 'Local models, no key needed', 'flareo' ),
-	[ NEW_CUSTOM ]: __( 'Any service with an OpenAI-style API. You can add more than one.', 'flareo' ),
-};
 
 /** D30: where to get each key (SMM 18 §14). Links open in a new tab. */
 const KEY_LINK: Record< string, [ string, string ] > = {

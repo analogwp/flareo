@@ -11,7 +11,7 @@ import { adminPage, chatbotUrl, errorText, get, post, providersUrl } from './api
 import { AdapterCard, adapterBlocks } from './AdapterCard';
 import { ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { mcpUrl } from './McpScreen';
-import { PROVIDER_LABELS, labelOf, modelOf, pickable } from './Providers';
+import { ADD_HINT, ADD_LABEL, PROVIDER_LABELS, PROVIDER_ORDER, isNative, labelOf, modelOf, pickable } from './Providers';
 import type { McpApp, McpState, ProviderId, ProviderInfo, ProviderTest, SettingsResponse } from './types';
 import { Icon, LoadError, Modal, Notice, Shell, SkeletonRows } from './ui';
 
@@ -471,16 +471,20 @@ function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurned
 
 /* ------------------------------------------------------------------ 3 · AI provider */
 
-// D30: OpenRouter is the fourth choice here (one key, many providers' models). Every other service, Ollama and
-// Custom included, is added in Connections → API Providers.
-type SetupId = 'anthropic' | 'openai' | 'google' | 'openrouter';
-const PROVIDER_LINE: Record< SetupId, string > = {
-	anthropic: __( 'Claude models', 'flareo' ),
-	openai: __( 'GPT models', 'flareo' ),
-	google: __( 'Gemini models', 'flareo' ),
-	openrouter: __( 'Many providers\' models with one key', 'flareo' ),
+// D30: the same providers as Connections → API Providers' Add list, each on its own tile (SMM 18 §14). The tile
+// shows only the fields its provider needs: a key; a model for a service (it tests with it, D8); an address for
+// Azure, Ollama, LM Studio and Custom; Azure's deployment; Custom's name.
+type SetupId = ( typeof PROVIDER_ORDER )[ number ];
+const PROVIDER_HOST: Partial< Record< SetupId, string > > = { anthropic: 'api.anthropic.com', openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', openrouter: 'openrouter.ai', mistral: 'api.mistral.ai', xai: 'api.x.ai', perplexity: 'api.perplexity.ai' };
+const DEFAULT_URL: Partial< Record< SetupId, string > > = { ollama: 'http://localhost:11434/v1', lmstudio: 'http://localhost:1234/v1' };
+const TILE_HINT: Partial< Record< SetupId, string > > = { custom: __( 'Any OpenAI-style API', 'flareo' ) };
+const hostOf = ( url: string ) => {
+	try {
+		return new URL( url.trim() ).hostname.toLowerCase();
+	} catch {
+		return '';
+	}
 };
-const PROVIDER_HOST: Record< SetupId, string > = { anthropic: 'api.anthropic.com', openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', openrouter: 'openrouter.ai' };
 type TestState = { phase: 'idle' | 'testing' | 'ok' | 'refused' | 'unreachable'; message?: string };
 
 function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRef; stepOf: [ number, number ]; onBack: () => void; onNext: ( how: 'done' | 'skip' ) => void } ) {
@@ -491,25 +495,51 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 	const [ key, setKey ] = useState( '' );
 	const [ show, setShow ] = useState( false );
 	const [ model, setModel ] = useState( '' );
+	const [ baseUrl, setBaseUrl ] = useState( '' );
+	const [ deployment, setDeployment ] = useState( '' );
+	const [ apiVersion, setApiVersion ] = useState( '' );
+	const [ customName, setCustomName ] = useState( '' );
+	// A Custom entry made by an earlier Test here: retries update it rather than add another.
+	const [ customId, setCustomId ] = useState( '' );
 	const [ test, setTest ] = useState< TestState >( { phase: 'idle' } );
 	const [ using, setUsing ] = useState( false );
 	useEffect( () => {
 		get< { providers: ProviderInfo[] } >( '/admin/providers' ).then( ( r ) => setList( r?.providers ?? [] ), ( e ) => setLoadError( errorText( e ) ) );
 	}, [] );
 	const configured = ( list ?? [] ).filter( pickable );
-	const info = list?.find( ( p ) => p.id === provider );
-	const name = PROVIDER_LABELS[ provider ] ?? provider;
-	const service = provider === 'openrouter';
+	const native = isNative( provider );
+	const custom = provider === 'custom';
+	const azure = provider === 'azure';
+	const local = provider === 'ollama' || provider === 'lmstudio';
+	const needsKey = ! local && ! custom;
+	const needsModel = ! native && ! azure;
+	const hasUrl = azure || local || custom;
+	const name = custom ? customName.trim() || ADD_LABEL.custom : PROVIDER_LABELS[ provider ] ?? provider;
+	const pick = ( id: SetupId ) => {
+		setProvider( id );
+		setBaseUrl( DEFAULT_URL[ id ] ?? '' );
+		setTest( { phase: 'idle' } );
+	};
 
 	const runTest = async () => {
 		setTest( { phase: 'testing' } );
 		try {
-			await post( `/admin/providers/${ provider }`, { key: key.trim() } );
+			let id: string = provider;
+			const k = key.trim() ? { key: key.trim() } : {};
+			if ( custom && ! customId ) {
+				const made = await post< ProviderInfo >( '/admin/providers/custom', { name: customName.trim() || hostOf( baseUrl ), base_url: baseUrl.trim(), ...k } );
+				id = made.id;
+				setCustomId( id );
+			} else {
+				if ( custom ) id = customId;
+				const conn = hasUrl ? { base_url: baseUrl.trim(), ...( azure ? { deployment: deployment.trim(), api_version: apiVersion.trim() } : {} ), ...( custom && customName.trim() ? { name: customName.trim() } : {} ) } : {};
+				await post( `/admin/providers/${ id }`, { ...k, ...conn } );
+			}
 			// A service tests with a model from its own list (D8), so load the list first.
-			if ( service ) await post( `/admin/providers/${ provider }/models/refresh` ).catch( () => undefined );
-			const r = await post< ProviderTest >( `/admin/providers/${ provider }/test`, service ? { model: model.trim() } : undefined );
+			if ( needsModel ) await post( `/admin/providers/${ id }/models/refresh` ).catch( () => undefined );
+			const r = await post< ProviderTest >( `/admin/providers/${ id }/test`, needsModel ? { model: model.trim() } : undefined );
 			if ( r.ok ) {
-				await post( '/admin/settings', service ? { provider, provider_models: { [ provider ]: model.trim() } } : { provider } );
+				await post( '/admin/settings', needsModel ? { provider: id, provider_models: { [ id ]: model.trim() } } : { provider: id } );
 				setKey( '' );
 				setTest( { phase: 'ok' } );
 			} else if ( /^status_40[13]$/.test( r.code ) ) {
@@ -532,10 +562,24 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 			setUsing( false );
 		}
 	};
-	const canTest = !! key.trim() && ( ! service || !! model.trim() );
-	const modelLabel = info?.models?.[ 0 ]?.label ?? model;
-	const host = PROVIDER_HOST[ provider ];
+	const canTest = ( ! needsKey || !! key.trim() ) && ( ! needsModel || !! model.trim() ) && ( ! hasUrl || !! baseUrl.trim() ) && ( ! azure || ( !! deployment.trim() && !! apiVersion.trim() ) );
+	const info = list?.find( ( p ) => p.id === provider );
+	const modelLabel = needsModel ? model.trim() : info?.models?.[ 0 ]?.label ?? '';
+	const host = PROVIDER_HOST[ provider ] ?? hostOf( baseUrl );
 	const summary = !! list && configured.length > 0 && ! adding;
+	const field = ( id: string, label: string, value: string, set: ( v: string ) => void, extra: { hint?: string; placeholder?: string; type?: string } = {} ) => (
+		<div className="field">
+			<label className="field__label" htmlFor={ id }>
+				{ label }
+			</label>
+			<input id={ id } className="field__input field__input--wide" type={ extra.type ?? 'text' } spellCheck={ false } placeholder={ extra.placeholder } value={ value } onChange={ ( e ) => set( e.target.value ) } aria-describedby={ extra.hint ? `${ id }-hint` : undefined } />
+			{ extra.hint && (
+				<p className="field__hint" id={ `${ id }-hint` }>
+					{ extra.hint }
+				</p>
+			) }
+		</div>
+	);
 
 	return (
 		<StepFrame
@@ -582,67 +626,67 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 				<>
 					<fieldset className="field">
 						<legend className="field__label">{ __( 'Provider', 'flareo' ) }</legend>
-						<div className="choices choices--4" role="radiogroup" aria-label={ __( 'Provider', 'flareo' ) }>
-							{ ( [ 'anthropic', 'openai', 'google', 'openrouter' ] as SetupId[] ).map( ( id ) => (
+						<div className="choices choices--4">
+							{ PROVIDER_ORDER.map( ( id ) => (
 								<label key={ id } className={ `choice choice--compact${ provider === id ? ' is-on' : '' }` }>
-									<input
-										className="platform__input"
-										type="radio"
-										name="flareo-setup-provider"
-										checked={ provider === id }
-										onChange={ () => {
-											setProvider( id );
-											setTest( { phase: 'idle' } );
-										} }
-									/>
+									<input className="platform__input" type="radio" name="flareo-setup-provider" checked={ provider === id } onChange={ () => pick( id ) } />
 									<span className="client__avatar" aria-hidden="true">
-										{ ( PROVIDER_LABELS[ id ] ?? id ).charAt( 0 ) }
+										{ ( ADD_LABEL[ id ] ?? PROVIDER_LABELS[ id ] ?? id ).charAt( 0 ) }
 									</span>
 									<span>
-										<span className="choice__title">{ PROVIDER_LABELS[ id ] }</span>
-										<span className="choice__desc">{ PROVIDER_LINE[ id ] }</span>
+										<span className="choice__title">{ ADD_LABEL[ id ] ?? PROVIDER_LABELS[ id ] }</span>
+										<span className="choice__desc">{ TILE_HINT[ id ] ?? ADD_HINT[ id ] }</span>
 									</span>
 								</label>
 							) ) }
 						</div>
 					</fieldset>
-					{ service && (
+					{ custom && field( 'flareo-setup-name', __( 'Name', 'flareo' ), customName, setCustomName, { placeholder: __( 'e.g. Company server', 'flareo' ), hint: __( 'Shown in this list and in each feature\'s provider choice.', 'flareo' ) } ) }
+					{ hasUrl &&
+						field( 'flareo-setup-base-url', __( 'Base URL', 'flareo' ), baseUrl, setBaseUrl, {
+							type: 'url',
+							placeholder: 'https://',
+							hint: azure ? __( 'Your Azure resource, for example https://NAME.openai.azure.com', 'flareo' ) : __( 'https only; http only for a server on this machine (Ollama, LM Studio).', 'flareo' ),
+						} ) }
+					{ azure && (
+						<>
+							{ field( 'flareo-setup-deployment', __( 'Deployment', 'flareo' ), deployment, setDeployment, { hint: __( 'The deployment name in Azure AI Foundry. Azure lists no models, so type it.', 'flareo' ) } ) }
+							{ field( 'flareo-setup-api-version', __( 'API version', 'flareo' ), apiVersion, setApiVersion, { placeholder: '2024-10-21' } ) }
+						</>
+					) }
+					{ needsModel && field( 'flareo-setup-model', __( 'Model', 'flareo' ), model, setModel, { hint: __( 'The model ID as the service lists it. You can change it later in the chatbot\'s settings.', 'flareo' ) } ) }
+					{ local ? (
+						<p className="field__hint">{ provider === 'ollama' ? __( 'Runs on this server, so no key is needed. Ollama must be running on port 11434.', 'flareo' ) : __( 'Runs on this server, so no key is needed. Start LM Studio\'s local server on port 1234.', 'flareo' ) }</p>
+					) : (
 						<div className="field">
-							<label className="field__label" htmlFor="flareo-setup-model">
-								{ __( 'Model', 'flareo' ) }
+							<label className="field__label" htmlFor="flareo-setup-key">
+								{ needsKey ? __( 'API key', 'flareo' ) : __( 'API key (optional)', 'flareo' ) }
 							</label>
-							<input id="flareo-setup-model" className="field__input" type="text" spellCheck={ false } placeholder="openai/gpt-5-mini" value={ model } onChange={ ( e ) => setModel( e.target.value ) } />
-							<p className="field__hint">{ __( 'The model ID as OpenRouter lists it, for example openai/gpt-5-mini. Running a model on your own server, or another service? Add it later in Connections → API Providers.', 'flareo' ) }</p>
+							<div className="secret">
+								<input
+									id="flareo-setup-key"
+									className={ `field__input${ test.phase === 'refused' ? ' field__input--error' : test.phase === 'ok' ? ' field__input--success' : '' }` }
+									type={ show ? 'text' : 'password' }
+									autoComplete="off"
+									spellCheck={ false }
+									placeholder={ test.phase === 'ok' ? __( 'Saved', 'flareo' ) : __( 'Paste your key', 'flareo' ) }
+									value={ key }
+									aria-invalid={ test.phase === 'refused' || undefined }
+									aria-describedby="flareo-setup-key-hint"
+									onChange={ ( e ) => {
+										setKey( e.target.value );
+										if ( test.phase !== 'testing' ) setTest( { phase: 'idle' } );
+									} }
+								/>
+								<button type="button" className="button" aria-pressed={ show } onClick={ () => setShow( ! show ) }>
+									{ show ? __( 'Hide', 'flareo' ) : __( 'Show', 'flareo' ) }
+								</button>
+							</div>
+							<p className="field__hint" id="flareo-setup-key-hint">
+								{ custom ? __( 'Only if your server asks for one.', 'flareo' ) : __( 'Get a key in your provider\'s console. You pay your provider directly for what you use.', 'flareo' ) }
+							</p>
 						</div>
 					) }
-					<div className="field">
-						<label className="field__label" htmlFor="flareo-setup-key">
-							{ __( 'API key', 'flareo' ) }
-						</label>
-						<div className="secret">
-							<input
-								id="flareo-setup-key"
-								className={ `field__input${ test.phase === 'refused' ? ' field__input--error' : test.phase === 'ok' ? ' field__input--success' : '' }` }
-								type={ show ? 'text' : 'password' }
-								autoComplete="off"
-								spellCheck={ false }
-								placeholder={ test.phase === 'ok' ? __( 'Saved', 'flareo' ) : __( 'Paste your key', 'flareo' ) }
-								value={ key }
-								aria-invalid={ test.phase === 'refused' || undefined }
-								aria-describedby="flareo-setup-key-hint"
-								onChange={ ( e ) => {
-									setKey( e.target.value );
-									if ( test.phase !== 'testing' ) setTest( { phase: 'idle' } );
-								} }
-							/>
-							<button type="button" className="button" aria-pressed={ show } onClick={ () => setShow( ! show ) }>
-								{ show ? __( 'Hide', 'flareo' ) : __( 'Show', 'flareo' ) }
-							</button>
-						</div>
-						<p className="field__hint" id="flareo-setup-key-hint">
-							{ __( 'Get a key in your provider\'s console. You pay your provider directly for what you use.', 'flareo' ) }
-						</p>
-					</div>
 					<div>
 						<button type="button" className="button button--primary" disabled={ ! canTest || test.phase === 'testing' } onClick={ () => void runTest() }>
 							{ test.phase === 'testing' && <span className="spinner spinner--sm" aria-hidden="true" /> }
@@ -658,7 +702,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 						) }
 						{ test.phase === 'refused' && (
 							<Notice kind="danger">
-								<strong>{ /* translators: %s: provider name. */ sprintf( __( '%s didn\'t accept this key.', 'flareo' ), name ) }</strong> { __( 'Check it and try again.', 'flareo' ) }
+								<strong>{ /* translators: %s: provider name. */ sprintf( __( '%s didn\'t accept this key.', 'flareo' ), name ) }</strong> { test.message && ! needsKey ? test.message : __( 'Check it and try again.', 'flareo' ) }
 							</Notice>
 						) }
 						{ test.phase === 'unreachable' && (

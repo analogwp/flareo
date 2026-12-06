@@ -622,7 +622,8 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 					if ( ! e.deployment || ! e.api_version ) return { ok: false, code: 'not_configured', message: 'Fill in the Azure deployment and API version first.', latency_ms: 0 };
 				} else {
 					const asked = typeof body.model === 'string' ? body.model : '';
-					if ( asked && ! e.models.some( ( m ) => ( m as { id: string } ).id === asked ) ) return { ok: false, code: 'bad_model', message: 'That model isn\'t in the loaded list. Load models again.', latency_ms: 0 };
+					// WPD (D30): any valid model id is accepted and saved as the test model.
+					if ( asked && ! /^[\w.:/@-]{1,200}$/.test( asked ) ) return { ok: false, code: 'bad_model', message: 'That isn\'t a model ID.', latency_ms: 0 };
 					if ( asked ) e.test_model = asked;
 					if ( ! e.test_model ) return { ok: false, code: 'needs_model', message: 'Load models, then pick one to test with.', latency_ms: 0 };
 				}

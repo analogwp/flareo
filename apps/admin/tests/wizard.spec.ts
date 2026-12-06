@@ -121,6 +121,40 @@ test( 'Provider: OpenRouter takes a key and a model; the chatbot points at it wi
 	expect( await posts( page, '/admin/settings' ) ).toEqual( [ { provider: 'openrouter', provider_models: { openrouter: 'openai/gpt-5-mini' } } ] );
 } );
 
+// D30 (owner via SMM): every provider is its own tile, as in API Providers' Add list.
+test( 'Provider: one tile per provider (D30); each shows only the fields it needs @mobile', async ( { page } ) => {
+	await open( page, '&step=provider&provider=none' );
+	const group = page.getByRole( 'group', { name: 'Provider' } );
+	await expect( group.getByRole( 'radio' ) ).toHaveCount( 11 );
+	await expect( group.locator( '.choice__title' ) ).toHaveText( [ 'Anthropic', 'OpenAI', 'Google', 'OpenRouter', 'Mistral', 'xAI', 'Perplexity', 'Azure OpenAI', 'Ollama (this server)', 'LM Studio (this server)', 'Custom (OpenAI-compatible)' ] );
+	await expect( page.getByText( 'OpenAI-compatible', { exact: true } ) ).toHaveCount( 0 );
+	await page.getByRole( 'radio', { name: /^Azure OpenAI/ } ).check();
+	await expect( page.locator( '#flareo-setup-deployment' ) ).toBeVisible();
+	await expect( page.locator( '#flareo-setup-model' ) ).toHaveCount( 0 );
+	await page.getByRole( 'radio', { name: /^Ollama/ } ).check();
+	await expect( page.locator( '#flareo-setup-base-url' ) ).toHaveValue( 'http://localhost:11434/v1' );
+	await expect( page.locator( '#flareo-setup-key' ) ).toHaveCount( 0 );
+	await page.locator( '#flareo-setup-model' ).fill( 'llama3.3' );
+	await page.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( page.locator( '.notice--success' ) ).toContainText( 'Connected. Ollama (this server) answered.' );
+	expect( await posts( page, '/admin/providers/ollama' ) ).toEqual( [ { base_url: 'http://localhost:11434/v1' } ] );
+	expect( await posts( page, '/admin/settings' ) ).toEqual( [ { provider: 'ollama', provider_models: { ollama: 'llama3.3' } } ] );
+} );
+
+test( 'Provider: Custom makes one entry (named after its host when no name), and a retry updates it', async ( { page } ) => {
+	await open( page, '&step=provider&provider=none&test=fail' );
+	await page.getByRole( 'radio', { name: /^Custom/ } ).check();
+	await page.locator( '#flareo-setup-base-url' ).fill( 'https://llm.example.com/v1' );
+	await page.locator( '#flareo-setup-model' ).fill( 'my-model' );
+	await page.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( page.locator( '.notice--danger' ) ).toBeVisible();
+	await page.locator( '#flareo-setup-name' ).fill( 'Company server' );
+	await page.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( page.locator( '.notice--danger' ) ).toContainText( 'Company server' );
+	expect( await posts( page, '/admin/providers/custom' ) ).toEqual( [ { name: 'llm.example.com', base_url: 'https://llm.example.com/v1' } ] );
+	expect( await posts( page, '/admin/providers/custom-1' ) ).toEqual( [ { base_url: 'https://llm.example.com/v1', name: 'Company server' } ] );
+} );
+
 test( 'Provider: a refused key and an unreachable provider each say what to do', async ( { page } ) => {
 	await open( page, '&step=provider&provider=none&test=fail' );
 	await page.locator( '#flareo-setup-key' ).fill( 'sk-bad' );

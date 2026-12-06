@@ -27,6 +27,30 @@ export const PROVIDER_LABELS: Partial< Record< string, string > > = {
 	ollama: __( 'Ollama (this server)', 'flareo' ),
 	lmstudio: __( 'LM Studio (this server)', 'flareo' ),
 };
+/** D30 Add list (SMM 18 §14): label · muted hint. */
+export const ADD_LABEL: Record< string, string > = {
+	anthropic: __( 'Anthropic', 'flareo' ),
+	openai: __( 'OpenAI', 'flareo' ),
+	google: __( 'Google', 'flareo' ),
+	custom: __( 'Custom (OpenAI-compatible)', 'flareo' ),
+};
+export const ADD_HINT: Record< string, string > = {
+	anthropic: __( 'Claude models', 'flareo' ),
+	openai: __( 'GPT models', 'flareo' ),
+	google: __( 'Gemini models', 'flareo' ),
+	openrouter: __( 'Many providers\' models with one key', 'flareo' ),
+	mistral: __( 'Mistral models', 'flareo' ),
+	xai: __( 'Grok models', 'flareo' ),
+	perplexity: __( 'Sonar models, with web search', 'flareo' ),
+	azure: __( 'Your own Azure deployment', 'flareo' ),
+	ollama: __( 'Local models, no key needed', 'flareo' ),
+	lmstudio: __( 'Local models, no key needed', 'flareo' ),
+	custom: __( 'Any service with an OpenAI-style API. You can add more than one.', 'flareo' ),
+};
+
+/** D30: every provider in the server's order, then Custom (the Add list and the setup wizard). */
+export const PROVIDER_ORDER = [ 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ] as const;
+
 export const labelOf = ( p: Pick< ProviderInfo, 'id' | 'label' > ) => ( p.id.startsWith( 'custom-' ) ? p.label : PROVIDER_LABELS[ p.id ] ?? p.label );
 
 /** The model a feature answers with: natives keep {id}_model, the rest provider_models[id] (D30). */
