@@ -70,3 +70,14 @@ export function adminPage( page: string, extra: Record< string, string | number 
 	const q = new URLSearchParams( { page, ...Object.fromEntries( Object.entries( extra ).map( ( [ k, v ] ) => [ k, String( v ) ] ) ) } );
 	return `${ php }?${ q.toString() }`;
 }
+
+/** The AI Chatbot page's screens (D10): Settings (no `tab`), Knowledge and Conversations (`&tab=`). */
+export type ChatbotTab = 'settings' | 'knowledge' | 'conversations';
+
+/**
+ * An AI Chatbot page URL, in the order Admin_Page::path() builds it (page, tab, then the rest). Every link to
+ * the chatbot's screens goes through here or adminPage(): no hand-written `?page=` (D10, CI grep).
+ */
+export function chatbotUrl( tab: ChatbotTab = 'settings', extra: Record< string, string | number > = {} ): string {
+	return adminPage( 'flareo-chatbot', tab === 'settings' ? extra : { tab, ...extra } );
+}

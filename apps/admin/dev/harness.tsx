@@ -42,9 +42,9 @@ if ( q0.get( 'notices' ) === 'review' ) {
 if ( q0.get( 'notices' ) === 'all' ) {
 	( w.FlareoAdmin as { notices: unknown[] } ).notices = [
 		{ id: 'build-stale', tone: 'danger', title: 'The plugin\'s built files are out of date.', text: 'If you installed Flareo AI from git, run `npm run build` in the plugin folder.', dismissible: true },
-		{ id: 'turnstile-outage', tone: 'warning', text: 'Cloudflare Turnstile can\'t be reached, so messages to your team go through with stricter limits.', dismissible: true, action: { label: 'Spam protection', url: '/wp-admin/admin.php?page=flareo#human' } },
-		{ id: 'handoffs-failed', tone: 'warning', text: '2 handoff emails were not sent.', dismissible: true, action: { label: 'Conversations', url: '/wp-admin/admin.php?page=flareo-conversations' } },
-		{ id: 'mail-failing', tone: 'danger', text: 'The last 3 emails failed.', dismissible: true, action: { label: 'Mail settings', url: '/wp-admin/admin.php?page=flareo#human' } },
+		{ id: 'turnstile-outage', tone: 'warning', text: 'Cloudflare Turnstile can\'t be reached, so messages to your team go through with stricter limits.', dismissible: true, action: { label: 'Spam protection', url: '/wp-admin/admin.php?page=flareo-chatbot#human' } },
+		{ id: 'handoffs-failed', tone: 'warning', text: '2 handoff emails were not sent.', dismissible: true, action: { label: 'Conversations', url: '/wp-admin/admin.php?page=flareo-chatbot&tab=conversations' } },
+		{ id: 'mail-failing', tone: 'danger', text: 'The last 3 emails failed.', dismissible: true, action: { label: 'Mail settings', url: '/wp-admin/admin.php?page=flareo-chatbot#human' } },
 	];
 }
 

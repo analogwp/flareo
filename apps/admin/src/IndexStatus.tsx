@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { errorText, get, post } from './api';
+import { chatbotUrl, errorText, get, post } from './api';
 import type { IndexStatus, Settings } from './types';
 import { Notice, Row } from './ui';
 import type { Draft } from './SettingsScreen';
@@ -241,7 +241,7 @@ export function LeftOutNotice( { ix, onEdit }: { ix: IndexStatus | null; onEdit:
 				{ left.map( ( e ) => (
 					<li key={ e.id }>
 						<a
-							href={ `?page=flareo-knowledge&edit=${ e.id }` }
+							href={ chatbotUrl( 'knowledge', { edit: e.id } ) }
 							onClick={ ( ev ) => {
 								ev.preventDefault();
 								onEdit( e.id );

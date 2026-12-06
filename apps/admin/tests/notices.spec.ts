@@ -41,7 +41,7 @@ test( 'text: `code` marks render as code, the rest as plain text; an action is a
 	const stale = page.locator( '[data-notice="build-stale"]' );
 	await expect( stale.locator( 'code' ) ).toHaveText( 'npm run build' );
 	await expect( stale.locator( 'strong' ) ).toContainText( 'out of date' );
-	await expect( page.locator( '[data-notice="handoffs-failed"]' ).getByRole( 'link', { name: 'Conversations' } ) ).toHaveAttribute( 'href', /page=flareo-conversations/ );
+	await expect( page.locator( '[data-notice="handoffs-failed"]' ).getByRole( 'link', { name: 'Conversations' } ) ).toHaveAttribute( 'href', /page=flareo-chatbot&tab=conversations$/ );
 } );
 
 test( 'dismiss hides the notice at once and tells the server @mobile', async ( { page } ) => {

@@ -95,10 +95,12 @@
 .flareo-admin.flareo-admin .plugin__body { display: flex; flex-direction: column; gap: 24px; align-items: flex-start; max-width: 1180px; padding: 24px 28px 32px; }
 .flareo-admin.flareo-admin .plugin__body > * { align-self: stretch; }
 .flareo-admin.flareo-admin .plugin__body--full { max-width: none; }
+/* The AI Chatbot page's tabs (D10), between the top bar and the body, lined up with the body's padding. */
+.flareo-admin.flareo-admin .plugin__pagenav { padding: 16px 28px 0; }
 .flareo-admin.flareo-admin .columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .flareo-admin.flareo-admin .columns__main, .flareo-admin.flareo-admin .columns__aside { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (max-width: 960px) { .flareo-admin.flareo-admin .columns { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } .flareo-admin.flareo-admin .plugin__pagenav { padding: 12px 12px 0; } }
 .flareo-admin.flareo-admin .page-header { display: flex; flex-direction: column; gap: 4px; }
 .flareo-admin.flareo-admin .page-header__title { margin: 0; font-size: var(--flareo-a-text-xl); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 .flareo-admin.flareo-admin .page-header__lead { margin: 0; max-width: 640px; color: var(--flareo-a-ink-muted); text-wrap: pretty; }
