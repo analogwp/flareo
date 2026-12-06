@@ -93,15 +93,15 @@ test( 'a failed save stays dirty; the danger toast sits 16 px or more above the 
 	await saveBtn( page ).click();
 	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save. Your changes are still here, so try again.' } );
 	await expect( t ).toBeVisible();
+	await expect( t.locator( '.toast__detail' ) ).toHaveCount( 0 ); // a server error: the title only (SMM 18 §16)
 	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 	await expect( saveBtn( page ) ).toHaveAttribute( 'aria-disabled', 'false' );
-	const b = ( await bar( page ).boundingBox() )!;
-	const r = ( await t.boundingBox() )!;
-	expect( b.y - ( r.y + r.height ) ).toBeGreaterThanOrEqual( 16 );
-	// It stacks above the preview launcher, not under it.
+	// Above the bar by 16 px or more, and above the preview launcher (polled: the toast and launcher animate in).
 	await expect.poll( async () => {
+		const b = ( await bar( page ).boundingBox() )!;
+		const r = ( await t.boundingBox() )!;
 		const l = await page.locator( 'flareo-chat .flareo-launcher' ).boundingBox();
-		return ! l || r.y + r.height <= l.y;
+		return b.y - ( r.y + r.height ) >= 16 && ( ! l || r.y + r.height <= l.y );
 	} ).toBe( true );
 } );
 
@@ -188,14 +188,13 @@ for ( const [ w, cls, start, width ] of [ [ 1280, '', 184, 360 ], [ 800, 'auto-f
 		await panelOpen( page );
 		const t = await failSave( page );
 		await t.evaluate( ( el ) => Promise.all( el.getAnimations().map( ( a ) => a.finished ) ) );
-		await expect.poll( async () => Math.round( ( await t.boundingBox() )!.x ) ).toBe( start ); // after the re-measure
-		const r = ( await t.boundingBox() )!;
-		const b = ( await bar( page ).boundingBox() )!;
-		const panel = ( await page.locator( 'flareo-chat #flareo-panel' ).boundingBox() )!;
-		expect( Math.round( r.x ) ).toBe( start );
-		expect( Math.round( r.width ) ).toBe( width );
-		expect( Math.round( b.y - ( r.y + r.height ) ) ).toBe( 16 );
-		expect( r.x + r.width ).toBeLessThanOrEqual( panel.x - 24 );
+		// Re-measured after the panel's animation and the toast's: poll the whole placement.
+		await expect.poll( async () => {
+			const r = ( await t.boundingBox() )!;
+			const b = ( await bar( page ).boundingBox() )!;
+			const panel = ( await page.locator( 'flareo-chat #flareo-panel' ).boundingBox() )!;
+			return { x: Math.round( r.x ), width: Math.round( r.width ), gap: Math.round( b.y - ( r.y + r.height ) ), clear: r.x + r.width <= panel.x - 24 };
+		} ).toEqual( { x: start, width, gap: 16, clear: true } );
 		await expect( page.locator( 'body > flareo-chat' ) ).toHaveAttribute( 'data-open', '' ); // the panel stays open
 	} );
 }
@@ -211,4 +210,16 @@ test( 'panel open at 700 (no room): a danger toast closes the panel; focus stays
 	await expect( page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } ) ).toBeVisible();
 	await expect( page.locator( 'body > flareo-chat' ) ).not.toHaveAttribute( 'data-open', /.*/ );
 	await expect( saveBtn( page ) ).toBeFocused();
+} );
+
+// WPD #127: a refusal (4xx) keeps the server's reason under the title, so the owner knows what to fix.
+test( 'a refused save (4xx) shows the server\'s reason under the title', async ( { page } ) => {
+	await page.goto( '/?screen=settings&settings=refuse#chat-box' );
+	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
+	await saveBtn( page ).click();
+	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } );
+	await expect( t.locator( '.toast__title' ) ).toHaveText( 'Couldn\'t save. Your changes are still here.' ); // no "so try again"
+	await expect( t.locator( '.toast__detail' ) ).toHaveText( 'Add a key for this provider first.' ); // plain text
+	await expect( t.locator( '.toast__detail strong' ) ).toHaveCount( 0 );
+	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 } );

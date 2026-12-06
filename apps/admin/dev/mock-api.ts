@@ -512,6 +512,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	if ( dismissed && method === 'POST' ) return { dismissed: true };
 	if ( p === '/admin/settings' && method === 'POST' ) {
 		if ( q.get( 'settings' ) === 'fail' ) throw fail( 500, 'internal_server_error', 'The server answered 500.' ); // D34: a failed save
+		if ( q.get( 'settings' ) === 'refuse' ) throw fail( 400, 'provider_not_ready', 'Add a key for <strong>this provider</strong> first.', 'provider' ); // D34: a refusal (HTML is stripped)
 		// D6 (WPD #30): whole mode can't be chosen above its limit.
 		if ( body.retrieval === 'whole' && settingsState.index?.whole_allowed === false ) throw fail( 400, 'invalid_setting', 'Your content is too large to send whole.', 'retrieval' );
 		if ( typeof body.instructions === 'string' ) {
