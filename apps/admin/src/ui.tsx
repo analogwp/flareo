@@ -33,8 +33,19 @@ const CHATBOT_TABS: { id: ChatbotTab; label: string }[] = [
 ];
 
 export function ChatbotNav( { current }: { current: ChatbotTab } ) {
+	// On a narrow screen the row scrolls sideways (it never wraps): bring the current tab into view, moving only
+	// the row, never the page.
+	const ref = useRef< HTMLElement >( null );
+	useEffect( () => {
+		const nav = ref.current;
+		const tab = nav?.querySelector< HTMLElement >( '[aria-current="page"]' );
+		if ( ! nav || ! tab || nav.scrollWidth <= nav.clientWidth ) return;
+		const n = nav.getBoundingClientRect();
+		const t = tab.getBoundingClientRect();
+		if ( t.left < n.left || t.right > n.right ) nav.scrollLeft += t.left < n.left ? t.left - n.left - 28 : t.right - n.right + 28;
+	}, [ current ] );
 	return (
-		<nav className="tabs tabs--nav plugin__pagenav" aria-label={ __( 'AI Chatbot', 'flareo' ) }>
+		<nav ref={ ref } className="tabs tabs--nav plugin__pagenav" aria-label={ __( 'AI Chatbot', 'flareo' ) }>
 			{ CHATBOT_TABS.map( ( t ) => (
 				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ chatbotUrl( t.id ) } aria-current={ t.id === current ? 'page' : undefined }>
 					{ t.label }

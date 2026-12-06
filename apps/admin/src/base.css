@@ -96,11 +96,33 @@
 .flareo-admin.flareo-admin .plugin__body > * { align-self: stretch; }
 .flareo-admin.flareo-admin .plugin__body--full { max-width: none; }
 /* The AI Chatbot page's tabs (D10), between the top bar and the body, lined up with the body's padding. */
-.flareo-admin.flareo-admin .plugin__pagenav { padding: 16px 28px 0; }
+/* 1.1 (DSGN pagenav-spec): a feature page's own tabs (real links) are an underline row in the dark band, under the
+   topbar; sections inside a page keep the yellow pill, so a screen has one pill. The label text lines up with the
+   page title (28 px = 16 px row padding + 12 px tab padding). The PHP skeleton draws the same markup. */
+.flareo-admin.flareo-admin .tabs.plugin__pagenav { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; padding: 0 16px; background: var(--flareo-a-band); overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 28px; }
+.flareo-admin.flareo-admin .plugin__pagenav::-webkit-scrollbar { display: none; }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { flex: none; height: 44px; padding: 3px 12px 0; border-radius: 10px 10px 0 0; border-bottom: 3px solid transparent; background: transparent; box-shadow: none; color: var(--flareo-a-on-band-muted); font-size: var(--flareo-a-text-md); font-weight: 600; white-space: nowrap; }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:hover { background: var(--flareo-a-band-hover); color: var(--flareo-a-on-band); }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current, .flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current:hover { background: transparent; box-shadow: none; color: var(--flareo-a-on-band); border-bottom-color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:focus-visible { outline: 2px solid var(--flareo-a-focus-on-band); outline-offset: -4px; box-shadow: none; }
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .tabs.plugin__pagenav { padding: 0 20px; scroll-padding-inline: 28px; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { padding: 3px 8px 0; }
+	/* Sections wrap instead of scrolling, so every one stays visible ("Human support" was cut off). */
+	.flareo-admin.flareo-admin .plugin__body .tabs--nav:not(.plugin__pagenav) { flex-wrap: wrap; overflow: visible; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin .tabs.plugin__pagenav { border-bottom: 1px solid CanvasText; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { color: LinkText; border-bottom-color: Canvas; outline: 0; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:hover { text-decoration: underline; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current { color: CanvasText; border-bottom-color: Highlight; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:focus-visible { outline: 2px solid Highlight; outline-offset: -4px; }
+	.flareo-admin.flareo-admin .plugin__body .tabs__tab--current { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 .flareo-admin.flareo-admin .columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .flareo-admin.flareo-admin .columns__main, .flareo-admin.flareo-admin .columns__aside { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (max-width: 960px) { .flareo-admin.flareo-admin .columns { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } .flareo-admin.flareo-admin .plugin__pagenav { padding: 12px 12px 0; } }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } .flareo-admin.flareo-admin .tabs.plugin__pagenav { padding: 0 4px; } }
 .flareo-admin.flareo-admin .page-header { display: flex; flex-direction: column; gap: 4px; }
 .flareo-admin.flareo-admin .page-header__title { margin: 0; font-size: var(--flareo-a-text-xl); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 .flareo-admin.flareo-admin .page-header__lead { margin: 0; max-width: 640px; color: var(--flareo-a-ink-muted); text-wrap: pretty; }
@@ -416,3 +438,14 @@
 	.flareo-admin.flareo-admin :is(.card, .card__body--sections > .stack, .list-table, .tabs__tab--current, .views__view--current, .segmented__option--current, .toggle__track, .notice, .toast, .badge, .stat) { outline: 1px solid CanvasText; }
 	.flareo-admin.flareo-admin .notice::before { background: CanvasText; }
 }
+
+/* 1.1 (D8, D10): AI API Provider. Each provider is a section: name and status, its key and connection, "Used by". */
+.flareo-admin.flareo-admin .provider__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.flareo-admin.flareo-admin .provider__result { flex-basis: 100%; }
+.flareo-admin.flareo-admin .provider__result:empty { display: none; }
+.flareo-admin.flareo-admin .used-by { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flareo-admin.flareo-admin .used-by__item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.flareo-admin.flareo-admin .used-by__meta { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .used-by__item--off { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .used-by--notice { margin-top: 6px; padding-inline-start: 18px; list-style: disc; }
+.flareo-admin.flareo-admin .provider-empty__title { margin: 0; font-weight: 600; }

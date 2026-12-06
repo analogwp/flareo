@@ -81,3 +81,6 @@ export type ChatbotTab = 'settings' | 'knowledge' | 'conversations';
 export function chatbotUrl( tab: ChatbotTab = 'settings', extra: Record< string, string | number > = {} ): string {
 	return adminPage( 'flareo-chatbot', tab === 'settings' ? extra : { tab, ...extra } );
 }
+
+/** The AI API Provider page (D10, Core): every key and connection lives there. */
+export const providersUrl = (): string => adminPage( 'flareo-providers' );
