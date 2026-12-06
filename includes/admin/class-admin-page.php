@@ -400,6 +400,8 @@ final class Admin_Page {
 			. '<span class="theme-toggle__icon theme-toggle__icon--sun"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></g></svg></span>'
 			. '</span></div></header>';
 		$title = static fn( string $text, string $lead ): string => '<div class="card__header"><header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header></div>';
+		// D25: a tab's own heading above its cards, as McpScreen and ContextScreen draw it.
+		$head = static fn( string $text, string $lead ): string => '<header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header>';
 
 		if ( 'settings' === $screen ) {
 			$tabs = '';
@@ -436,7 +438,12 @@ final class Admin_Page {
 					. '<div class="card__body">' . $rows( 8, __( 'Loading abilities', 'flareo' ) ) . '</div></section>'
 					. ( $aside ? '<aside class="ab-aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside>' : '' ) . '</div>'
 				: '<section class="card"><div class="card__body">' . $rows( 2, __( 'Loading abilities', 'flareo' ) ) . '</div></section>';
-			$body      = '<div class="plugin__body plugin__body--full">'
+			$heads     = array(
+				'abilities' => array( __( 'Abilities', 'flareo' ), __( 'Everything AI apps can do on this site, limited by each app\'s Read and Edit access and its user\'s role.', 'flareo' ) ),
+				'skills'    => array( __( 'Skills', 'flareo' ), __( 'Coming soon: show your AI how a job is done here once, and it repeats it the same way.', 'flareo' ) ),
+				'rules'     => array( __( 'Rules', 'flareo' ), __( 'Coming soon: house rules every AI app follows on this site, from your tone of voice to what\'s off-limits.', 'flareo' ) ),
+			);
+			$body      = '<div class="plugin__body plugin__body--full">' . $head( ...$heads[ $tab ] )
 				. ( 'abilities' === $tab ? $abilities : '<section class="card"><div class="card__body">' . $rows( 2, __( 'Loading', 'flareo' ) ) . '</div></section>' )
 				. '</div>';
 			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
@@ -469,9 +476,11 @@ final class Admin_Page {
 					. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
 					. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			} else {
-				$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
-					. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. It can do what you allow, Read, Edit or both; every change is logged, and most can be undone.', 'flareo' ) )
-					. '<div class="card__body">' . $rows( 6, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
+				$body = '<div class="plugin__body plugin__body--full">'
+					. ( 'changes' === $tab
+						? $head( __( 'Change log', 'flareo' ), __( 'Every change your AI apps made on this site, before and after, with Undo for most of them.', 'flareo' ) )
+						: $head( __( 'MCP Server', 'flareo' ), __( 'Approve the AI apps that can work on this site, choose Read, Edit or both, and revoke any time.', 'flareo' ) ) )
+					. '<section class="card"><div class="card__body">' . $rows( 6, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
 			}
 			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
 		} else {

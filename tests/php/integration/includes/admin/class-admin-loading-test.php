@@ -186,7 +186,7 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( '<aside class="ab-aside" aria-hidden="true">', $html );
 		$this->assertStringContainsString( 'aria-label="Loading abilities"', $html );
 		$this->assertStringContainsString( 'tabs__tab--current">Abilities<', $html );
-		$this->assertStringNotContainsStringIgnoringCase( 'access', $html, 'D21: no access per ability' );
+		$this->assertStringNotContainsStringIgnoringCase( 'access each ability', $html, 'D21: no access per ability' );
 		$this->assertStringNotContainsString( 'ab-layout', Admin_Page::skeleton( 'context', 'skills' ) );
 
 		// Without manage_options the app draws no aside (ab-layout--solo), so neither does the frame.
@@ -195,5 +195,28 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( '<div class="ab-layout ab-layout--solo"><div class="ab-nav" aria-hidden="true">', $solo );
 		$this->assertStringContainsString( '<section class="card ab-main">', $solo );
 		$this->assertStringNotContainsString( 'ab-aside', $solo );
+	}
+
+	/**
+	 * D25: each Connections and Context tab's frame has one h2, the tab's own heading (as the app draws it).
+	 */
+	public function test_each_tab_frame_has_its_own_heading(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$want = array(
+			array( 'mcp', 'mcp', 'MCP Server', 'Approve the AI apps that can work on this site' ),
+			array( 'mcp', 'changes', 'Change log', 'Every change your AI apps made on this site' ),
+			array( 'mcp', 'providers', 'API Providers', 'Your AI keys, in one place.' ),
+			array( 'context', 'abilities', 'Abilities', 'Everything AI apps can do on this site' ),
+			array( 'context', 'skills', 'Skills', 'Coming soon: show your AI how a job is done' ),
+			array( 'context', 'rules', 'Rules', 'Coming soon: house rules every AI app follows' ),
+		);
+		foreach ( $want as list( $screen, $tab, $title, $lead ) ) {
+			$html = Admin_Page::skeleton( $screen, $tab );
+			$this->assertSame( 1, preg_match_all( '#<h2[ >]#', $html ), "$screen/$tab: one h2" );
+			$this->assertStringContainsString( '<h2 class="page-header__title">' . $title . '</h2>', $html, "$screen/$tab" );
+			$this->assertStringContainsString( '<p class="page-header__lead">' . esc_html( $lead ), $html, "$screen/$tab" );
+			$this->assertStringNotContainsString( '>Connections</h2>', $html );
+			$this->assertStringNotContainsString( '>Context</h2>', $html );
+		}
 	}
 }
