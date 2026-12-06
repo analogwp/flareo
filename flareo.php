@@ -3,7 +3,7 @@
  * Plugin Name:       Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models
  * Plugin URI:        https://analogwp.com/flareo/
  * Description:       A chat box for your site: AI answers drawn only from your own content and knowledge base, with links, and a "talk to a person" path that emails your support address.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            AnalogWP
@@ -33,7 +33,7 @@ if ( defined( 'P21_FLAREO_VERSION' ) ) {
 	return;
 }
 
-define( 'P21_FLAREO_VERSION', '1.0.0' );
+define( 'P21_FLAREO_VERSION', '1.0.1' );
 define( 'P21_FLAREO_FILE', __FILE__ );
 define( 'P21_FLAREO_DIR', __DIR__ );
 
