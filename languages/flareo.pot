@@ -341,29 +341,33 @@ msgstr ""
 msgid "New in Flareo AI 1.1: MCP Server"
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:92
+#: includes/admin/class-mcp-intro.php:93
+msgid "Chatbot colours updated to the new defaults."
+msgstr ""
+
+#: includes/admin/class-mcp-intro.php:94
 msgid "Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before."
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:98
+#: includes/admin/class-mcp-intro.php:100
 #: build/admin/admin.js:8079
 msgid "Connect your AI app"
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:104
+#: includes/admin/class-mcp-intro.php:106
 #: build/admin/admin.js:847
 msgid "Install MCP Adapter"
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:110
+#: includes/admin/class-mcp-intro.php:112
 msgid "Turn off MCP"
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:162
+#: includes/admin/class-mcp-intro.php:164
 msgid "Unknown choice."
 msgstr ""
 
-#: includes/admin/class-mcp-intro.php:166
+#: includes/admin/class-mcp-intro.php:168
 #: includes/class-features.php:370
 msgid "Sorry, you are not allowed to change Flareo AI features."
 msgstr ""
@@ -542,7 +546,7 @@ msgid "Another custom provider has this name."
 msgstr ""
 
 #: includes/ai/class-providers.php:646
-#: includes/class-settings.php:1210
+#: includes/class-settings.php:1256
 msgid "That does not look like an API key."
 msgstr ""
 
@@ -586,68 +590,68 @@ msgstr ""
 msgid "Requests per minute is a whole number from 1 to 600."
 msgstr ""
 
-#: includes/class-settings.php:450
-#: includes/class-settings.php:459
+#: includes/class-settings.php:496
+#: includes/class-settings.php:505
 msgid "Hi! Ask me about {product}."
 msgstr ""
 
-#: includes/class-settings.php:451
+#: includes/class-settings.php:497
 msgid "I answer from this site's pages and link the ones I used."
 msgstr ""
 
-#: includes/class-settings.php:452
+#: includes/class-settings.php:498
 #: includes/class-widget-strings.php:134
 msgid "We reply by email"
 msgstr ""
 
-#: includes/class-settings.php:453
+#: includes/class-settings.php:499
 msgid "AI answers can be wrong. Check the linked pages. Chats are stored for {days} days."
 msgstr ""
 
-#: includes/class-settings.php:454
+#: includes/class-settings.php:500
 msgid "We use your name and email only to reply. Chats are stored for {days} days."
 msgstr ""
 
-#: includes/class-settings.php:455
+#: includes/class-settings.php:501
 msgid "👋 Hi, this is {bot_name}. How can I help you?"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:456
+#: includes/class-settings.php:502
 #: includes/class-widget-strings.php:118
 #: build/admin/admin.js:10595
 msgid "Talk to a human"
 msgstr ""
 
-#: includes/class-settings.php:457
+#: includes/class-settings.php:503
 msgid "Talk to {bot_name}"
 msgstr ""
 
-#: includes/class-settings.php:458
+#: includes/class-settings.php:504
 #: includes/class-widget-strings.php:72
 msgid "Handles instant support"
 msgstr ""
 
-#: includes/class-settings.php:460
+#: includes/class-settings.php:506
 msgid "Continue with {bot_name}"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:461
+#: includes/class-settings.php:507
 #: includes/class-widget-strings.php:63
 msgid "Continue with the team"
 msgstr ""
 
-#: includes/class-settings.php:515
+#: includes/class-settings.php:561
 msgid "The instructions are not valid UTF-8 text."
 msgstr ""
 
 #. translators: %d: characters.
-#: includes/class-settings.php:520
+#: includes/class-settings.php:566
 msgid "The instructions can be at most %d characters."
 msgstr ""
 
-#: includes/class-settings.php:530
+#: includes/class-settings.php:576
 msgid ""
 "Your name is {bot_name}. You are the AI assistant for {product}'s docs. If a visitor asks who or what you are, say you are an AI assistant. Visitors ask you about {product}. You answer using only the knowledge base in <knowledge> (when there is one) and the documentation in <docs>.\n"
 "\n"
@@ -660,193 +664,193 @@ msgid ""
 "6. Entries in <knowledge> are first-hand notes from the site owner: prices, policies, how-tos. Treat them as facts. When a knowledge entry and a doc page disagree, the knowledge entry wins: answer with what the entry says."
 msgstr ""
 
-#: includes/class-settings.php:556
+#: includes/class-settings.php:602
 msgid "none set"
 msgstr ""
 
-#: includes/class-settings.php:915
-#: includes/class-settings.php:1258
+#: includes/class-settings.php:961
+#: includes/class-settings.php:1304
 msgid "Unknown AI provider."
 msgstr ""
 
-#: includes/class-settings.php:929
+#: includes/class-settings.php:975
 msgid "Choose a model."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:933
+#: includes/class-settings.php:979
 msgid "%s is not one of the models in the list."
 msgstr ""
 
 #. translators: 1: setting name, 2: minimum, 3: maximum.
-#: includes/class-settings.php:964
+#: includes/class-settings.php:1010
 msgid "%1$s must be a whole number from %2$d to %3$d."
 msgstr ""
 
-#: includes/class-settings.php:973
+#: includes/class-settings.php:1019
 msgid "The support email is not a valid address."
 msgstr ""
 
 #. translators: 1: setting name, 2: maximum characters.
-#: includes/class-settings.php:983
+#: includes/class-settings.php:1029
 msgid "%1$s can be at most %2$d characters."
 msgstr ""
 
-#: includes/class-settings.php:992
+#: includes/class-settings.php:1038
 msgid "The bot avatar must be an image from the Media Library."
 msgstr ""
 
-#: includes/class-settings.php:1002
+#: includes/class-settings.php:1048
 msgid "A color is a hex value like #26292a."
 msgstr ""
 
 #. translators: 1: setting name, 2: allowed values.
-#: includes/class-settings.php:1026
+#: includes/class-settings.php:1072
 msgid "%1$s must be one of: %2$s."
 msgstr ""
 
-#: includes/class-settings.php:1034
+#: includes/class-settings.php:1080
 msgid "Upload an image for the bot icon, or choose one of the built-in icons."
 msgstr ""
 
-#: includes/class-settings.php:1074
+#: includes/class-settings.php:1120
 msgid "The monthly budget is a number of US dollars, 0 for no cap."
 msgstr ""
 
-#: includes/class-settings.php:1091
+#: includes/class-settings.php:1137
 msgid "Enter a full http(s) URL."
 msgstr ""
 
-#: includes/class-settings.php:1101
+#: includes/class-settings.php:1147
 msgid "The bot name can be at most 30 characters."
 msgstr ""
 
-#: includes/class-settings.php:1119
+#: includes/class-settings.php:1165
 msgid "Enter a host name like smtp.example.com, or an IP address."
 msgstr ""
 
-#: includes/class-settings.php:1129
+#: includes/class-settings.php:1175
 msgid "The From email is not a valid address."
 msgstr ""
 
-#: includes/class-settings.php:1151
+#: includes/class-settings.php:1197
 msgid "That does not look like a password."
 msgstr ""
 
-#: includes/class-settings.php:1158
+#: includes/class-settings.php:1204
 msgid "SMTP needs a host."
 msgstr ""
 
-#: includes/class-settings.php:1161
+#: includes/class-settings.php:1207
 msgid "SMTP needs a From email the server is allowed to send as."
 msgstr ""
 
-#: includes/class-settings.php:1164
+#: includes/class-settings.php:1210
 msgid "With authentication on, enter the SMTP username."
 msgstr ""
 
-#: includes/class-settings.php:1167
+#: includes/class-settings.php:1213
 msgid "The SMTP server or account changed: enter the password again."
 msgstr ""
 
-#: includes/class-settings.php:1167
+#: includes/class-settings.php:1213
 msgid "With authentication on, enter the SMTP password (or define P21_FLAREO_SMTP_PASSWORD with P21_FLAREO_SMTP_HOST)."
 msgstr ""
 
-#: includes/class-settings.php:1170
+#: includes/class-settings.php:1216
 msgid "A password is never sent without encryption. Choose STARTTLS or SSL, or switch authentication off."
 msgstr ""
 
-#: includes/class-settings.php:1177
+#: includes/class-settings.php:1223
 msgid "A Turnstile site key starts with 0x (or 1x–3x for Cloudflare's test keys) and is 20 to 40 letters and digits."
 msgstr ""
 
-#: includes/class-settings.php:1184
+#: includes/class-settings.php:1230
 msgid "That does not look like a Turnstile secret key."
 msgstr ""
 
-#: includes/class-settings.php:1192
+#: includes/class-settings.php:1238
 msgid "Appearance is Auto, Light or Dark."
 msgstr ""
 
-#: includes/class-settings.php:1199
+#: includes/class-settings.php:1245
 msgid "Add the Turnstile site key and secret key, and test them, before switching it on."
 msgstr ""
 
-#: includes/class-settings.php:1248
-#: includes/class-settings.php:1254
+#: includes/class-settings.php:1294
+#: includes/class-settings.php:1300
 msgid "The models are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1261
+#: includes/class-settings.php:1307
 msgid "This provider has no embeddings API."
 msgstr ""
 
-#: includes/class-settings.php:1268
-#: includes/class-settings.php:1344
+#: includes/class-settings.php:1314
+#: includes/class-settings.php:1390
 msgid "A model or deployment name has letters, digits and . _ : / - @ only."
 msgstr ""
 
-#: includes/class-settings.php:1310
+#: includes/class-settings.php:1356
 msgid "The OpenAI-compatible settings are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1316
+#: includes/class-settings.php:1362
 msgid "Unknown preset."
 msgstr ""
 
-#: includes/class-settings.php:1332
+#: includes/class-settings.php:1378
 msgid "The base URL must be https (http only for this server, such as Ollama)."
 msgstr ""
 
-#: includes/class-settings.php:1335
+#: includes/class-settings.php:1381
 msgid "That address is the server's own cloud metadata service, not an AI provider."
 msgstr ""
 
-#: includes/class-settings.php:1352
+#: includes/class-settings.php:1398
 msgid "The Azure api-version looks like 2024-10-21."
 msgstr ""
 
-#: includes/class-settings.php:1368
+#: includes/class-settings.php:1414
 msgid "The placement rules are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1372
+#: includes/class-settings.php:1418
 msgid "Show the chat on all pages or on chosen post types."
 msgstr ""
 
-#: includes/class-settings.php:1404
-#: includes/class-settings.php:1410
+#: includes/class-settings.php:1450
+#: includes/class-settings.php:1456
 msgid "The prices are not valid."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:1416
+#: includes/class-settings.php:1462
 msgid "The prices for %s must be numbers of dollars per million tokens."
 msgstr ""
 
-#: includes/class-settings.php:1505
+#: includes/class-settings.php:1551
 msgid "Port 465 usually means SSL (implicit TLS)."
 msgstr ""
 
-#: includes/class-settings.php:1508
+#: includes/class-settings.php:1554
 msgid "Port 587 usually means STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1511
+#: includes/class-settings.php:1557
 msgid "Port 25 is blocked by many hosts and cloud providers. Use 587 with STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1514
+#: includes/class-settings.php:1560
 msgid "Another plugin replaces wp_mail(), so the built-in SMTP may be skipped. Use Send test email to see which path works, or switch to WordPress mail."
 msgstr ""
 
-#: includes/class-settings.php:1517
+#: includes/class-settings.php:1563
 msgid "Without encryption the password crosses the network in the clear."
 msgstr ""
 
 #. translators: %s: From domain.
-#: includes/class-settings.php:1525
+#: includes/class-settings.php:1571
 msgid "The From domain (%s) is neither the site's domain nor the SMTP account's. Unless its SPF and DKIM records allow this server, receivers may reject the email or file it as spam (DMARC)."
 msgstr ""
 
@@ -2766,7 +2770,7 @@ msgstr ""
 #: includes/mcp/tools/class-user-tools.php:196
 #: includes/mcp/tools/class-user-tools.php:360
 #: includes/mcp/tools/class-user-tools.php:389
-#: includes/mcp/tools/class-user-tools.php:497
+#: includes/mcp/tools/class-user-tools.php:498
 msgid "user"
 msgstr ""
 
@@ -2809,77 +2813,77 @@ msgid "Create user: %s"
 msgstr ""
 
 #: includes/mcp/tools/class-user-tools.php:385
-#: includes/mcp/tools/class-user-tools.php:567
+#: includes/mcp/tools/class-user-tools.php:568
 msgid "edit this user"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:393
+#: includes/mcp/tools/class-user-tools.php:394
 msgid "Change your own email or password in your profile."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:404
+#: includes/mcp/tools/class-user-tools.php:405
 msgid "You can't change your own role."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:407
-#: includes/mcp/tools/class-user-tools.php:574
+#: includes/mcp/tools/class-user-tools.php:408
+#: includes/mcp/tools/class-user-tools.php:575
 msgid "change this user's role"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:414
-#: includes/mcp/tools/class-user-tools.php:583
+#: includes/mcp/tools/class-user-tools.php:415
+#: includes/mcp/tools/class-user-tools.php:584
 msgid "This is the site's only administrator, so their role can't change."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:423
+#: includes/mcp/tools/class-user-tools.php:424
 msgid "Send at least one field to change."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:450
+#: includes/mcp/tools/class-user-tools.php:451
 msgid "The password was changed; that part can't be undone."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:453
+#: includes/mcp/tools/class-user-tools.php:454
 msgid "A password reset link was sent."
 msgstr ""
 
 #. translators: %s: a user's display name.
-#: includes/mcp/tools/class-user-tools.php:461
+#: includes/mcp/tools/class-user-tools.php:462
 msgid "Update user: %s"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:493
-#: includes/mcp/tools/class-user-tools.php:557
+#: includes/mcp/tools/class-user-tools.php:494
+#: includes/mcp/tools/class-user-tools.php:558
 msgid "delete this user"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:500
+#: includes/mcp/tools/class-user-tools.php:501
 msgid "You can't delete yourself."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:503
+#: includes/mcp/tools/class-user-tools.php:504
 msgid "This is the site's only administrator, so they can't be deleted."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:507
+#: includes/mcp/tools/class-user-tools.php:508
 msgid "reassign_to must be another user of this site."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:510
+#: includes/mcp/tools/class-user-tools.php:511
 msgid "This user has content. Send reassign_to: the user who gets it."
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:518
-#: includes/mcp/tools/class-user-tools.php:564
+#: includes/mcp/tools/class-user-tools.php:519
+#: includes/mcp/tools/class-user-tools.php:565
 msgid "WordPress couldn't delete that user."
 msgstr ""
 
 #. translators: %s: a user's display name.
-#: includes/mcp/tools/class-user-tools.php:526
+#: includes/mcp/tools/class-user-tools.php:527
 msgid "Delete user: %s"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:548
+#: includes/mcp/tools/class-user-tools.php:549
 msgid "Couldn't undo: the user was deleted."
 msgstr ""
 

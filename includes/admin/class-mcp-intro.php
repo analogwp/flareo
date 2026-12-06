@@ -89,6 +89,8 @@ final class Mcp_Intro {
 				'id'          => self::ID,
 				'tone'        => 'info',
 				'title'       => __( 'New in Flareo AI 1.1: MCP Server', 'flareo' ),
+				// D33: one more line when the upgrade moved saved 1.0 default colours to the new ones.
+				'details'     => '1' === (string) get_option( \P21\Flareo\Settings::D33_COLOURS, '' ) ? array( __( 'Chatbot colours updated to the new defaults.', 'flareo' ) ) : array(),
 				'text'        => __( 'Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', 'flareo' ),
 				'dismissible' => true,
 				'choices'     => array(
