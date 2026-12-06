@@ -343,7 +343,7 @@ msgid "New in Flareo AI 1.1: MCP Server"
 msgstr ""
 
 #: includes/admin/class-mcp-intro.php:92
-msgid "Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before."
+msgid "Let Claude, ChatGPT, Grok Build and other AI apps work on this site, with undo, once you approve them; your chatbot works as before."
 msgstr ""
 
 #: includes/admin/class-mcp-intro.php:98

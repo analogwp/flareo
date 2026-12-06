@@ -8,25 +8,25 @@ Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-MCP server for WordPress: connect Claude, Cursor or other AI apps you approve, with undo. Plus an AI chatbot. Free forever; you pay your AI provider.
+MCP server for WordPress: connect Claude, ChatGPT or other AI apps you approve, with undo. Plus an AI chatbot. Free forever; you pay your AI provider.
 
 == Description ==
 
-MCP server for WordPress: connect Claude, Cursor and other AI apps straight to your site.
+MCP server for WordPress: connect Claude, ChatGPT and other AI apps straight to your site.
 
 Tell your AI app what to change, and it does it on your site: write and publish posts, fix SEO, update products, change settings. It can do anything you can do on your site. Every change is logged, and most can be undone. It runs on the AI subscription you already have. There's no Flareo cloud, no relay, no account with us and no daily limit from us.
 
 Flareo AI also includes an AI chatbot for your visitors. It answers from your own pages and links its sources.
 
-= Connect Claude, ChatGPT, Cursor and other AI apps over MCP =
+= Connect Claude, ChatGPT, Grok Build and other AI apps over MCP =
 
 MCP (Model Context Protocol) is the open standard AI apps use to work with other tools. Flareo AI turns your site into an MCP server, so the AI app you already pay for can work on it.
 
-* **Works with:** Claude (Claude.ai, Claude Desktop, Claude Code), ChatGPT, Cursor, Windsurf, VS Code and other MCP clients.
+* **Works with:** Claude (Claude.ai, Claude Desktop, Claude Code), ChatGPT, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf), VS Code and other MCP clients.
 * **Straight to your site:** your AI app connects to your own site's address. Nothing passes through AnalogWP.
 * **One-click approve:** paste your site's address into your AI app, then approve it on your own WordPress screen. No password is typed into the AI app. Desktop apps can also use an Application Password.
 * **Local and dev sites:** use the WP-CLI command (`wp mcp-adapter serve --server=flareo`) when your site isn't on public HTTPS.
-* **ChatGPT plans:** in ChatGPT, only Business, Enterprise and Edu plans can make changes through MCP. Other plans can read your site.
+* **ChatGPT plans:** in ChatGPT, only Business, Enterprise and Edu plans can make changes through MCP. On Pro, it can only read your site.
 
 MCP Server uses the free MCP Adapter plugin from WordPress.org (installed with one click). Flareo AI turns off the adapter's own open server, so apps connect through Flareo AI's server, with its change log and undo.
 
@@ -131,15 +131,15 @@ Please report security issues privately to hello@analogwp.com, not in the suppor
 
 = What is MCP? =
 
-MCP (Model Context Protocol) is an open standard that lets AI apps such as Claude, ChatGPT and Cursor use tools outside the app. With Flareo AI, your WordPress site becomes one of those tools, so you can ask your AI app to work on your site.
+MCP (Model Context Protocol) is an open standard that lets AI apps such as Claude, ChatGPT and Grok Build use tools outside the app. With Flareo AI, your WordPress site becomes one of those tools, so you can ask your AI app to work on your site.
 
 = Does it work with ChatGPT? =
 
-Yes, two ways. With MCP Server, add your site as a custom connector in ChatGPT. Only ChatGPT Business, Enterprise and Edu plans can make changes through MCP; other plans can read your site. For the chatbot, ChatGPT's maker OpenAI works through its API: add an OpenAI API key in Flareo AI → Connections → API Providers, then pick the model in Flareo AI → AI Chatbot. A ChatGPT Plus or Pro subscription is not an API key.
+Yes, two ways. With MCP Server, add your site as a custom MCP server in ChatGPT. Only ChatGPT Business, Enterprise and Edu plans can make changes through MCP; on Pro, it can only read your site. For the chatbot, ChatGPT's maker OpenAI works through its API: add an OpenAI API key in Flareo AI → Connections → API Providers, then pick the model in Flareo AI → AI Chatbot. A ChatGPT Plus or Pro subscription is not an API key.
 
-= Does it work with Claude, Cursor or Claude Code? =
+= Does it work with Claude, Claude Code, Grok Build (Cursor) or Devin Desktop (Windsurf)? =
 
-Yes. Claude.ai and Claude Desktop connect with your site's address and a one-click approval. Claude Code, Cursor, Windsurf and VS Code use the same address, or an Application Password. Flareo AI shows copy-paste setup for each app.
+Yes. Claude.ai and Claude Desktop connect with your site's address and a one-click approval. Claude Code, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf) and VS Code use the same address, or an Application Password. Flareo AI shows copy-paste setup for each app.
 
 = Do I need another plugin for MCP? =
 
@@ -167,7 +167,7 @@ No. Your AI app connects straight to your site. AnalogWP has no server in betwee
 
 = Does it work on localhost? =
 
-Web apps such as Claude.ai and ChatGPT need your site on public HTTPS. For local and dev sites, use the WP-CLI command with Claude Code, Cursor or another desktop app.
+Web apps such as Claude.ai and ChatGPT need your site on public HTTPS. For local and dev sites, use the WP-CLI command with Claude Code, Grok Build or another desktop app.
 
 = Can I connect with an Application Password? =
 
@@ -310,7 +310,7 @@ Uninstalling always removes the saved API keys, the connected AI apps with their
 
 == Screenshots ==
 
-1. Connect your AI app: copy-paste setup for Claude, ChatGPT, Cursor and more.
+1. Connect your AI app: copy-paste setup for Claude, ChatGPT, Grok Build and more.
 2. Approve an AI app on your own WordPress screen.
 3. Connected apps: see each app's access and revoke it.
 4. The change log: undo a change in one click.
@@ -322,7 +322,7 @@ Uninstalling always removes the saved API keys, the connected AI apps with their
 == Changelog ==
 
 = 1.1.0 =
-* New: MCP Server. Connect Claude, ChatGPT, Cursor and other AI apps straight to your site, with no Flareo cloud. Works with the free MCP Adapter plugin from WordPress.org, installed with one click when you ask.
+* New: MCP Server. Connect Claude, ChatGPT, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf) and other AI apps straight to your site, with no Flareo cloud. Works with the free MCP Adapter plugin from WordPress.org, installed with one click when you ask.
 * New: 4 MCP tools that reach every Flareo ability (and other plugins' abilities you allow): posts and pages, SEO (with Yoast SEO, Rank Math or All in One SEO 4.0 or later), WooCommerce products, media, categories, tags, menus, comments, settings, plugins and themes, plus other plugins' abilities.
 * New: you approve every AI app before it connects and choose its access: Read, Edit or both. It acts as the WordPress user who connected it, every change is logged and most can be undone, and secrets are masked.
 * New: a connection check in Connections → MCP Server and in Site Health.
@@ -369,7 +369,7 @@ Uninstalling always removes the saved API keys, the connected AI apps with their
 == Upgrade Notice ==
 
 = 1.1.0 =
-Adds MCP Server: connect Claude, ChatGPT, Cursor and other AI apps to your site, with a change log and undo. It's on, but no app can do anything until you approve it. Your chatbot keeps working, and your keys move to Connections → API Providers.
+Adds MCP Server: connect Claude, ChatGPT, Grok Build and other AI apps to your site, with a change log and undo. It's on, but no app can do anything until you approve it. Your chatbot keeps working, and your keys move to Connections → API Providers.
 
 = 1.0.1 =
 Fixes and polish: Freemius's standard opt-in screen, italics in answers, a tidier email hand-off form and a quieter error log.
