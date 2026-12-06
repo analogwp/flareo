@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- The plugin with WooCommerce loaded (FLAREO_TESTS_WOO=1): the product abilities. Run with `npm run test:adapter`. -->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="php/bootstrap-integration.php"
+	cacheResultFile=".results/woo.cache"
+	colors="true"
+	executionOrder="random"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
+	convertDeprecationsToExceptions="true"
+>
+	<testsuites>
+		<testsuite name="woo">
+			<directory suffix="-test.php">php/woo</directory>
+		</testsuite>
+	</testsuites>
+	<groups>
+		<exclude>
+			<group>uninstall</group>
+		</exclude>
+	</groups>
+	<logging>
+		<junit outputFile=".results/woo.xml"/>
+	</logging>
+</phpunit>

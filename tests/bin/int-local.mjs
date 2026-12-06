@@ -20,7 +20,7 @@
  * `npm run test:int` (wp-env, Docker) stays the house way and what CI runs.
  * --modules-off and --mcp-off (npm run test:int:off:local) run tests/php/modules-off and tests/php/mcp-off
  * with that module off (D11); --adapter (npm run test:adapter:local) runs tests/php/adapter with the real
- * MCP Adapter.
+ * MCP Adapter, then --woo tests/php/woo with WooCommerce.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,7 @@ const SUITES = {
 	'--modules-off': { config: 'tests/phpunit.modules-off.xml', env: { FLAREO_TESTS_MODULES_OFF: 'chatbot' } },
 	'--mcp-off': { config: 'tests/phpunit.mcp-off.xml', env: { FLAREO_TESTS_MODULES_OFF: 'mcp', FLAREO_TESTS_MCP_ADAPTER: '1' } },
 	'--adapter': { config: 'tests/phpunit.adapter.xml', env: { FLAREO_TESTS_MCP_ADAPTER: '1' } },
+	'--woo': { config: 'tests/phpunit.woo.xml', env: { FLAREO_TESTS_WOO: '1' } },
 };
 const suite = Object.keys( SUITES ).find( ( flag ) => process.argv.includes( flag ) );
 const config = suite ? SUITES[ suite ].config : 'tests/phpunit.integration.xml';

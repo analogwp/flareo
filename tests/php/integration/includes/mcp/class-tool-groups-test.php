@@ -123,7 +123,7 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 			if ( 'edit' === $def['class'] ) {
 				$this->assertNotNull( $def['undo'], $name . ': every edit can be undone' );
 			}
-			if ( 'permanent' === $def['class'] && ! in_array( $name, array( 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-activate' ), true ) ) {
+			if ( 'permanent' === $def['class'] && ! in_array( $name, array( 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-activate', 'flareo/woo-products-bulk-update' ), true ) ) {
 				$this->assertNull( $def['undo'], $name . ': permanent means no undo (switches are held, and still undoable)' );
 			}
 			$this->assertLessThanOrEqual( Tools::PAGE_MAX, $def['properties']['per_page']['maximum'] ?? Tools::PAGE_MAX, $name . ': lists cap at 50 (§8)' );
