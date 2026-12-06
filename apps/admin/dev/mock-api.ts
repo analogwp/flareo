@@ -137,7 +137,7 @@ type Ent = { id: string; kind: 'preset' | 'custom'; label: string; base_url: str
 const NO_KEY = (): Key => ( { set: false, source: 'none', last4: '' } );
 const PRESET_DEFS: [ string, string, string, boolean, boolean, boolean ][] = [
 	// id, label, base URL, editable, needs a key, can embed
-	[ 'openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', false, true, false ],
+	[ 'openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', false, true, true ], // embeds (models.json)
 	[ 'mistral', 'Mistral', 'https://api.mistral.ai/v1', false, true, true ],
 	[ 'xai', 'xAI', 'https://api.x.ai/v1', false, true, false ],
 	[ 'perplexity', 'Perplexity', 'https://api.perplexity.ai', false, true, false ],
