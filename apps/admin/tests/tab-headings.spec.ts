@@ -104,3 +104,31 @@ for ( const w of [ 1280, 1440, 1920 ] ) {
 		} );
 	}
 }
+
+// D25 (owner): a code snippet is one box, not a box per line (the inline-code chip stops at <pre>); Copy sits on line 1.
+test( 'D25 code blocks: no per-line box; 13 px mono; Copy aligned with the first line and clear of the text', async ( { page } ) => {
+	await page.setViewportSize( { width: 1280, height: 900 } );
+	await page.goto( '/?screen=mcp&tab=mcp' );
+	await page.getByRole( 'radio', { name: 'Claude Desktop or Cursor' } ).check();
+	const pre = page.locator( '.code-block__pre' ).first();
+	await expect( pre ).toBeVisible();
+	const code = pre.locator( 'code' );
+	await expect( code ).toHaveCSS( 'background-color', 'rgba(0, 0, 0, 0)' );
+	await expect( code ).toHaveCSS( 'border-top-width', '0px' );
+	await expect( code ).toHaveCSS( 'padding-left', '0px' );
+	await expect( pre ).toHaveCSS( 'font-size', '13px' );
+	const copy = ( await pre.locator( 'xpath=..' ).locator( '.code-block__copy button' ).first().boundingBox() )!;
+	const p = ( await pre.boundingBox() )!;
+	const pad = await pre.evaluate( ( el ) => ( { top: parseFloat( getComputedStyle( el ).paddingTop ), right: parseFloat( getComputedStyle( el ).paddingRight ), line: parseFloat( getComputedStyle( el ).lineHeight ) } ) );
+	expect( Math.abs( copy.y + copy.height / 2 - ( p.y + pad.top + pad.line / 2 ) ) ).toBeLessThanOrEqual( 2 ); // centred on line 1
+	expect( p.x + p.width - pad.right ).toBeLessThanOrEqual( copy.x ); // the text area ends before Copy
+} );
+
+test( 'D25 forced colours: buttons keep a visible edge (they have no border of their own)', async ( { page, browserName } ) => {
+	test.skip( browserName !== 'chromium', 'forced-colors emulation is Chromium only' );
+	await page.emulateMedia( { forcedColors: 'active' } );
+	await page.goto( '/?screen=mcp&tab=mcp' );
+	const copy = page.locator( '.copy-field button, .code-block__copy button' ).first();
+	await expect( copy ).toHaveCSS( 'outline-style', 'solid' );
+	await expect( copy ).toHaveCSS( 'outline-width', '1px' );
+} );
