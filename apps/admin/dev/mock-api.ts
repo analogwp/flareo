@@ -235,9 +235,9 @@ function usageReport( from: string, to: string ) {
 }
 
 /* 1.1 (PR 4a): MCP Server, as WPD's /admin/mcp routes answer. Scenarios:
- * ?adapter=absent|inactive|old|newer|nofilemods|noperm · ?install=fail · ?apps=0 · ?approvals=0 · ?changes=0
- * ?undo=conflict · ?selftest=fallback|unreachable · ?http=1 · ?subfolder=1 · ?approve=gone
- * D14 (4b-2): ?others=0 (no plugin shares abilities) · ?others=off · ?others=rows (a held and a logged other-plugin change) */
+ * ?adapter=absent|inactive|old|newer|nofilemods|noperm · ?install=fail · ?apps=0 · ?changes=0
+ * ?undo=conflict · ?selftest=fallback|unreachable · ?http=1 · ?subfolder=1 (D18: no approvals)
+ * D14 (4b-2): ?others=0 (no plugin shares abilities) · ?others=off · ?others=rows (a logged other-plugin change) */
 const nowSec = () => Math.floor( Date.now() / 1000 );
 const utc = ( agoMin: number ) => new Date( Date.now() - agoMin * 60e3 ).toISOString().slice( 0, 19 ).replace( 'T', ' ' );
 const ADAPTER: Record< string, Record< string, unknown > > = {
@@ -253,8 +253,7 @@ const mcpState = {
 	adapter: { status: 'ok', version: '0.7.2', tested: '0.7.2', can_install: true, can_activate: true, file_mods: true, update_url: '/wp-admin/update-core.php', ...( ADAPTER[ q.get( 'adapter' ) || '' ] || {} ) },
 	https: q.get( 'http' ) !== '1',
 	oauth: q.get( 'subfolder' ) !== '1',
-	settings: { default_server: false, bypass_approvals: false, retention_days: 90, rate_per_minute: 60 },
-	pending: 0,
+	settings: { default_server: false, retention_days: 90, rate_per_minute: 60 },
 	can: { approve: true, connect: true },
 	// D14: the abilities behind the 4 MCP tools, as Tools::CLASSES names them.
 	tools: { 'flareo/site-info': 'view', 'flareo/posts-list': 'view', 'flareo/post-get': 'view', 'flareo/post-create': 'edit', 'flareo/post-update': 'edit', 'flareo/post-find-replace': 'edit', 'flareo/post-trash': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
@@ -268,18 +267,12 @@ let mcpChanges = q.get( 'changes' ) === '0' ? [] : [
 	change( 1, {} ),
 	change( 2, { ability: 'flareo/post-create', summary: 'Created the draft "Hello again"', object_title: 'Hello again', before_data: null, after_data: { title: 'Hello again', status: 'draft' } } ),
 	change( 3, { status: 'undone', summary: 'Updated the post "About us"', object_title: 'About us' } ),
-	change( 4, { ability: 'flareo/post-delete', status: 'declined', summary: 'Delete the post "Old news"', object_title: 'Old news', client_id: '0f1e2d3c4b5a6978', client_name: 'Cursor', user: 'Sam Editor' } ),
-];
-let mcpPending = q.get( 'approvals' ) === '0' ? [] : [
-	change( 50, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the post "Winter sale"', object_title: 'Winter sale', created_at: utc( 5 ), before_data: { title: 'Winter sale', status: 'publish' }, after_data: null } ),
-	change( 51, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the page "Old pricing"', object_title: 'Old pricing', created_at: utc( 20 ), client_name: 'Cursor', client_id: '0f1e2d3c4b5a6978', user: 'Sam Editor' } ),
+	change( 4, { ability: 'flareo/post-delete', summary: 'Deleted the post "Old news"', object_title: 'Old news', client_id: '0f1e2d3c4b5a6978', client_name: 'Cursor', user: 'Sam Editor' } ),
 ];
 const otherRow = ( id: number, o: Record< string, unknown > ) => change( id, { ability: 'acme-forms/entry-delete', object_type: 'ability', object_id: 0, object_title: '', object_url: '', summary: 'Run “Delete entry” (acme-forms/entry-delete)', args: { entry: 7 }, before_data: { plugin: 'acme-forms', kind: 'destructive' }, after_data: null, ...o } );
 if ( q.get( 'others' ) === 'rows' ) {
-	mcpPending.unshift( otherRow( 52, { status: 'pending', created_at: utc( 2 ) } ) );
 	mcpChanges.unshift( otherRow( 5, { ability: 'acme-forms/form-update', summary: 'Run “Update form” (acme-forms/form-update)', before_data: { plugin: 'acme-forms', kind: 'write' }, created_at: utc( 1 ) } ) );
 }
-mcpState.pending = mcpPending.length;
 
 // D14 (4b-2): GET/POST /admin/mcp/others, as WPD's #88 answers.
 const othersState = {
@@ -309,7 +302,7 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		Object.assign( setupState, body );
 		return JSON.parse( JSON.stringify( setupState ) );
 	}
-	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( { ...mcpState, pending: mcpPending.length } ) );
+	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( mcpState ) );
 	if ( p === '/admin/mcp/settings' && method === 'POST' ) {
 		Object.assign( mcpState.settings, body );
 		return { ...mcpState.settings };
@@ -337,15 +330,6 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		for ( const x of othersState.sources ) if ( x.id in src ) x.on = !! src[ x.id ];
 		return JSON.parse( JSON.stringify( othersState ) );
 	}
-	if ( p === '/admin/mcp/approvals' && method === 'GET' ) return mcpPending.map( ( r ) => ( { ...r } ) );
-	const appr = p.match( /^\/admin\/mcp\/approvals\/(\d+)$/ );
-	if ( appr && method === 'POST' ) {
-		const row = mcpPending.find( ( r ) => r.id === Number( appr[ 1 ] ) );
-		if ( ! row || q.get( 'approve' ) === 'gone' ) throw { code: 'not_pending', message: 'This request was already answered.', data: { status: 409 } };
-		mcpPending = mcpPending.filter( ( r ) => r !== row );
-		mcpChanges.unshift( { ...row, status: body.decision === 'approve' ? 'applied' : 'declined' } );
-		return { status: body.decision === 'approve' ? 'applied' : 'declined' };
-	}
 	if ( p === '/admin/mcp/changes' && method === 'GET' ) {
 		const st = url.searchParams.get( 'status' ) || '';
 		const client = url.searchParams.get( 'client' ) || '';
@@ -354,7 +338,7 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		const per = Number( url.searchParams.get( 'per_page' ) ) || 20;
 		const base = mcpChanges.filter( ( r ) => ( ! client || r.client_id === client ) && ( ! search || String( r.summary ).toLowerCase().includes( search ) ) );
 		const items = base.filter( ( r ) => ! st || r.status === st );
-		const counts: Record< string, number > = { applied: 0, undone: 0, declined: 0 };
+		const counts: Record< string, number > = { applied: 0, undone: 0 };
 		for ( const r of base ) if ( String( r.status ) in counts ) counts[ String( r.status ) ]++;
 		return { items: items.slice( ( page - 1 ) * per, page * per ), total: items.length, counts };
 	}

@@ -18,7 +18,7 @@ const row = ( p: Page, id: string ) => p.locator( `[data-row="${ id }"]` );
 test( 'four cards in order; each feature row says how it is, its switch named by the feature; preloaded @mobile', async ( { page } ) => {
 	await open( page );
 	await expect( page.locator( '.plugin-settings__cards > .card .card__title' ) ).toHaveText( [ 'Features', 'Setup', 'Usage data', 'Plugin data' ] );
-	await expect( row( page, 'mcp' ) ).toContainText( 'On · 2 apps connected · 2 requests waiting' );
+	await expect( row( page, 'mcp' ) ).toContainText( 'On · 2 apps connected' );
 	await expect( row( page, 'chatbot' ) ).toContainText( /On for (everyone|admins only)|On · hidden until you add a provider/ );
 	await expect( page.getByRole( 'checkbox', { name: 'MCP Server', exact: true } ) ).toBeChecked();
 	await expect( page.getByRole( 'checkbox', { name: 'AI Chatbot', exact: true } ) ).toBeChecked();
@@ -30,13 +30,13 @@ test( 'four cards in order; each feature row says how it is, its switch named by
 	expect( gets.some( ( g ) => g.endsWith( '/features' ) || g.endsWith( '/admin/plugin' ) ) ).toBe( false );
 } );
 
-test( 'turning MCP Server off asks first with the waiting requests, then reloads with "MCP Server is off."', async ( { page } ) => {
+test( 'turning MCP Server off asks first, then reloads with "MCP Server is off."', async ( { page } ) => {
 	await open( page );
 	await keepCalls( page );
 	await row( page, 'mcp' ).locator( 'label.toggle' ).click();
 	const dialog = page.getByRole( 'dialog', { name: 'Turn off MCP Server?' } );
 	await expect( dialog ).toContainText( 'Every connected app loses access right away' );
-	await expect( dialog ).toContainText( '2 requests waiting for approval will be declined.' );
+	await expect( dialog ).not.toContainText( /approval|waiting/ );
 	await expect( dialog.getByRole( 'button', { name: 'Cancel' } ) ).toBeFocused();
 	await dialog.getByRole( 'button', { name: 'Turn off' } ).click();
 	await expect( page.locator( '.toast' ) ).toContainText( 'MCP Server is off.' );

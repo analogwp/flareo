@@ -5,7 +5,7 @@
 import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SPRITE, type IconName } from './icons';
 import { chatbotUrl, post, type ChatbotTab } from './api';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 
 export function Icon( { name, size = 'sm' }: { name: IconName; size?: 'sm' | 'md' | 'lg' } ) {
 	return (
@@ -37,8 +37,6 @@ export interface PageTab {
 	id: string;
 	label: string;
 	href: string;
-	/** A count after the label (MCP Server → Approvals); 0 or none shows nothing. */
-	count?: number;
 }
 
 export function PageNav( { label, current, tabs }: { label: string; current: string; tabs: PageTab[] } ) {
@@ -58,12 +56,6 @@ export function PageNav( { label, current, tabs }: { label: string; current: str
 			{ tabs.map( ( t ) => (
 				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ t.href } aria-current={ t.id === current ? 'page' : undefined }>
 					{ t.label }
-					{ !! t.count && (
-						<span className="tabs__count">
-							{ t.count > 99 ? '99+' : t.count }
-							<span className="screen-reader-text">{ /* translators: %s: number of requests. */ sprintf( __( '(%s waiting)', 'flareo' ), String( t.count ) ) }</span>
-						</span>
-					) }
 				</a>
 			) ) }
 		</nav>

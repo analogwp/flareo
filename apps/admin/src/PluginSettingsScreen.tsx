@@ -11,7 +11,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { errorText, get, post } from './api';
 import { PROVIDER_LABELS } from './Providers';
-import type { McpApp, McpState, PluginData, ProviderId, ProviderInfo, SettingsResponse } from './types';
+import type { McpApp, PluginData, ProviderId, ProviderInfo, SettingsResponse } from './types';
 import { AppNotices, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Toast } from './ui';
 import { setupUrl } from './WizardScreen';
 
@@ -29,7 +29,7 @@ const NAMES: Record< Module, string > = {
 const ICONS: Record< Module, 'sparkles-2' | 'message-circle' | 'assistant' > = { mcp: 'sparkles-2', chatbot: 'message-circle', assistant: 'assistant' };
 /** The feature pages' own turn-off confirms (onboarding-spec §5), word for word. */
 const OFF_BODY: Record< Module, string > = {
-	mcp: __( 'Every connected app loses access right away, and requests waiting for approval are declined. Connections and the change log are kept.', 'flareo' ),
+	mcp: __( 'Every connected app loses access right away. Connections and the change log are kept.', 'flareo' ),
 	chatbot: __( 'The chat disappears from your site for every visitor. Settings, knowledge and conversations are kept.', 'flareo' ),
 	assistant: __( 'No one can use the assistant until it\'s back on. Its settings and the change log are kept.', 'flareo' ),
 };
@@ -205,11 +205,6 @@ function FeaturesCard( { features, onFail }: { features: Features; onFail: ( tex
 					}
 				>
 					<p>{ OFF_BODY[ confirm ] }</p>
-					{ confirm === 'mcp' && !! status.pending && (
-						<p className="text-danger-strong">
-							{ /* translators: %s: number of requests. */ sprintf( _n( '%s request waiting for approval will be declined.', '%s requests waiting for approval will be declined.', status.pending, 'flareo' ), String( status.pending ) ) }
-						</p>
-					) }
 				</Modal>
 			) }
 		</Card>
@@ -217,13 +212,13 @@ function FeaturesCard( { features, onFail }: { features: Features; onFail: ( tex
 }
 
 /** Each row's status line, as Setup words it; "…" until it loads, plain "On" if it can't. */
-function useStatus( features: Features ): Record< Module, string > & { pending: number } {
-	const [ mcp, setMcp ] = useState< { apps: number; pending: number } | null | false >( null );
+function useStatus( features: Features ): Record< Module, string > {
+	const [ mcp, setMcp ] = useState< { apps: number } | null | false >( null );
 	const [ chat, setChat ] = useState< { everyone: boolean; provider: string; model: string } | null | false >( null );
 	useEffect( () => {
 		if ( features.mcp ) {
-			Promise.all( [ get< McpState >( '/admin/mcp' ), get< McpApp[] >( '/admin/mcp/apps' ) ] ).then(
-				( [ s, a ] ) => setMcp( { apps: Array.isArray( a ) ? a.length : 0, pending: Number( s?.pending ) || 0 } ),
+			get< McpApp[] >( '/admin/mcp/apps' ).then(
+				( a ) => setMcp( { apps: Array.isArray( a ) ? a.length : 0 } ),
 				() => setMcp( false )
 			);
 		}
@@ -249,7 +244,6 @@ function useStatus( features: Features ): Record< Module, string > & { pending: 
 		: [
 				on,
 				mcp.apps ? /* translators: %s: number of apps. */ sprintf( _n( '%s app connected', '%s apps connected', mcp.apps, 'flareo' ), String( mcp.apps ) ) : __( 'no app connected yet', 'flareo' ),
-				...( mcp.pending ? [ /* translators: %s: number of requests. */ sprintf( _n( '%s request waiting', '%s requests waiting', mcp.pending, 'flareo' ), String( mcp.pending ) ) ] : [] ),
 		  ].join( ' · ' );
 	const chatLine = ! features.chatbot
 		? __( 'Off · settings, knowledge and conversations are kept', 'flareo' )
@@ -260,7 +254,7 @@ function useStatus( features: Features ): Record< Module, string > & { pending: 
 		: ! chat.provider
 		? __( 'On · hidden until you add a provider', 'flareo' )
 		: /* translators: 1: provider name, 2: model name. */ sprintf( chat.everyone ? __( 'On for everyone · %1$s, %2$s', 'flareo' ) : __( 'On for admins only · %1$s, %2$s', 'flareo' ), chat.provider, chat.model );
-	return { mcp: mcpLine, chatbot: chatLine, assistant: features.assistant ? on : __( 'Off by default', 'flareo' ), pending: mcp ? mcp.pending : 0 };
+	return { mcp: mcpLine, chatbot: chatLine, assistant: features.assistant ? on : __( 'Off by default', 'flareo' ) };
 }
 
 /* ------------------------------------------------------------------ Setup, Usage data */

@@ -72,9 +72,9 @@ const PRELOAD: Record< string, string[] > = {
 	// 1.1 (PR 4a): MCP Server, per tab, as WPD's Admin_Page::preload_paths( 'mcp', $tab ).
 	mcp: [
 		'/p21-flareo/v1/admin/mcp',
-		q.get( 'tab' ) === 'approvals' ? '/p21-flareo/v1/admin/mcp/approvals' : q.get( 'tab' ) === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps',
+		q.get( 'tab' ) === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps',
 		// D14 (4b-2): the Safety card's other plugins, on Connect only (asked of WPD for preload_paths).
-		...( [ 'approvals', 'changes' ].includes( q.get( 'tab' ) || '' ) ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ),
+		...( q.get( 'tab' ) === 'changes' ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ),
 	],
 };
 ( async () => {

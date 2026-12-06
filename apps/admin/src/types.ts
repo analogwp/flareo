@@ -402,7 +402,6 @@ export interface AdapterState {
 
 export interface McpSettings {
 	default_server: boolean;
-	bypass_approvals: boolean;
 	retention_days: number;
 	rate_per_minute: number;
 }
@@ -414,7 +413,7 @@ export interface McpState {
 	/** False in a subfolder install: web apps can't sign in (OAuth discovery lives at the domain root). */
 	oauth: boolean;
 	settings?: McpSettings;
-	pending?: number;
+	/** approve: an admin (MCP settings, the module switch); the name predates D18. */
 	can: { approve: boolean; connect: boolean };
 	/** D14: ability name → view | edit | permanent (`tools` until the server renames it). */
 	abilities?: Record< string, 'view' | 'edit' | 'permanent' >;
@@ -449,7 +448,7 @@ export interface McpChange {
 	args?: unknown;
 	before_data?: unknown;
 	after_data?: unknown;
-	status: 'applied' | 'pending' | 'declined' | 'expired' | 'failed' | 'undone';
+	status: 'applied' | 'failed' | 'undone';
 	note?: string;
 	decided_by?: number;
 	created_at: string;
