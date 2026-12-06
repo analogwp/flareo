@@ -196,4 +196,17 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 		$this->assertNotContains( 'mcp-intro', array_column( \P21\Flareo\Admin\Notices::for_screen( 'mcp' ), 'id' ) );
 		delete_option( \P21\Flareo\Admin\Mcp_Intro::OPTION );
 	}
+
+	/**
+	 * D25 with MCP Server off: the MCP tabs' frames keep their heading (the app draws it above the off card), and
+	 * Abilities keeps its heading over the one off card.
+	 */
+	public function test_off_tab_frames_keep_their_heading(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( array( 'mcp', 'mcp', 'MCP Server' ), array( 'mcp', 'changes', 'Change log' ), array( 'context', 'abilities', 'Abilities' ) ) as list( $screen, $tab, $title ) ) {
+			$html = Admin_Page::skeleton( $screen, $tab );
+			$this->assertSame( 1, preg_match_all( '#<h2[ >]#', $html ), "$screen/$tab: one h2" );
+			$this->assertStringContainsString( '<h2 class="page-header__title">' . $title . '</h2>', $html, "$screen/$tab" );
+		}
+	}
 }
