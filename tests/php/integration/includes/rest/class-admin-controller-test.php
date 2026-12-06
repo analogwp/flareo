@@ -132,7 +132,16 @@ final class Admin_Controller_Test extends Integration_Test_Case {
 
 	public function test_a_transcript_reads_back_without_the_token_hash(): void {
 		[ $uuid, $token ] = $this->conversation();
-		$this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => 'ann@example.test', 'text' => 'Hello' ), array( 'X-Flareo-Token' => $token ) );
+		$this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => 'ann@example.test',
+				'text'  => 'Hello',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		$data = $this->rest( 'GET', "/admin/conversations/{$uuid}" )->get_data();
 		$this->assertArrayNotHasKey( 'token_hash', $data['conversation'] );
 		$this->assertSame( 'Hello', $data['messages'][0]['body'] );

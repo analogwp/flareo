@@ -115,7 +115,7 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 				$title       = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$_GET        = array( 'page' => $hidden );
 				$this->assertIsString( get_admin_page_title(), $hidden );
-				$to = '';
+				$to    = '';
 				$catch = static function ( string $location ) use ( &$to ): string {
 					$to = $location;
 					throw new \RuntimeException( 'redirected' );
@@ -168,7 +168,14 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 	 */
 	public function test_connections_tabs_and_old_links(): void {
 		try {
-			foreach ( array( '' => 'mcp', 'connect' => 'mcp', 'mcp' => 'mcp', 'providers' => 'providers', 'changes' => 'changes', 'nope' => 'mcp' ) as $asked => $tab ) {
+			foreach ( array(
+				''          => 'mcp',
+				'connect'   => 'mcp',
+				'mcp'       => 'mcp',
+				'providers' => 'providers',
+				'changes'   => 'changes',
+				'nope'      => 'mcp',
+			) as $asked => $tab ) {
 				$_GET['tab'] = $asked;
 				$this->assertSame( $tab, Admin_Page::mcp_tab(), "tab={$asked}" );
 			}
@@ -200,7 +207,13 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 	public function test_context_page_and_its_tabs(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		try {
-			foreach ( array( '' => 'abilities', 'abilities' => 'abilities', 'skills' => 'skills', 'rules' => 'rules', 'nope' => 'abilities' ) as $asked => $tab ) {
+			foreach ( array(
+				''          => 'abilities',
+				'abilities' => 'abilities',
+				'skills'    => 'skills',
+				'rules'     => 'rules',
+				'nope'      => 'abilities',
+			) as $asked => $tab ) {
 				$_GET['tab'] = $asked;
 				$this->assertSame( $tab, Admin_Page::context_tab(), "tab={$asked}" );
 			}

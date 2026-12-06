@@ -60,6 +60,7 @@ final class Tools {
 		Tools\Menu_Tools::class,
 		Tools\Comment_Tools::class,
 		Tools\User_Tools::class,
+		Tools\Post_Meta_Tools::class,
 		Tools\Option_Tools::class,
 		Tools\Extension_Tools::class,
 		Tools\Woo_Tools::class,
@@ -838,6 +839,9 @@ final class Tools {
 		$def = self::defs()[ $row['ability'] ] ?? null;
 		if ( null === $def || null === $def['undo'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Permanent: can\'t undo.', 'flareo' ), array( 'status' => 400 ) );
+		}
+		if ( isset( $row['before_data']['_erased'] ) || isset( $row['after_data']['_erased'] ) ) {
+			return new \WP_Error( 'not_undoable', __( 'This change\'s personal data was erased on request, so it can\'t be undone.', 'flareo' ), array( 'status' => 400 ) );
 		}
 		if ( is_array( $row['before_data'] ) && isset( $row['before_data']['_too_large'] ) ) {
 			return new \WP_Error( 'not_undoable', __( 'The earlier version was too large to keep in the change log, so it can\'t be put back from here. Use the post\'s revisions.', 'flareo' ), array( 'status' => 400 ) );

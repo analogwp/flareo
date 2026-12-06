@@ -299,7 +299,7 @@ final class OAuth_Test extends Integration_Test_Case {
 		$_SERVER['REQUEST_URI'] = '/wp-json/wp/v2/posts';
 		$this->assertFalse( OAuth::bearer_user( false ), 'never on other routes' );
 
-		$_SERVER['REQUEST_URI']        = (string) wp_parse_url( OAuth::resource(), PHP_URL_PATH );
+		$_SERVER['REQUEST_URI'] = (string) wp_parse_url( OAuth::resource(), PHP_URL_PATH );
 		// Change the last hex digit (always: a token that already ends in 0 stayed valid, 1 run in 16).
 		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . substr( $t['access_token'], 0, -1 ) . ( '0' === substr( $t['access_token'], -1 ) ? '1' : '0' );
 		$this->assertFalse( OAuth::bearer_user( 7 ), 'a bad bearer never falls back to the cookie user' );
@@ -362,7 +362,7 @@ final class OAuth_Test extends Integration_Test_Case {
 			'code_challenge'        => $challenge,
 			'code_challenge_method' => 'S256',
 		);
-		$redirected = '';
+		$redirected                = '';
 		add_filter(
 			'wp_redirect',
 			static function ( $to ) use ( &$redirected ) {

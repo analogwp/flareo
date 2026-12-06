@@ -43,8 +43,8 @@ msgstr ""
 #: includes/admin/class-admin-page.php:135
 #: includes/admin/class-admin-page.php:395
 #: includes/mcp/class-self-test.php:320
-#: includes/mcp/class-tools.php:101
-#: includes/privacy/class-privacy.php:283
+#: includes/mcp/class-tools.php:102
+#: includes/privacy/class-privacy.php:417
 #: includes/team/class-profile.php:67
 #: build/admin/admin.js:226
 #: build/admin/admin.js:2395
@@ -364,7 +364,7 @@ msgid "Unknown choice."
 msgstr ""
 
 #: includes/admin/class-mcp-intro.php:166
-#: includes/class-features.php:369
+#: includes/class-features.php:370
 msgid "Sorry, you are not allowed to change Flareo AI features."
 msgstr ""
 
@@ -558,15 +558,15 @@ msgstr ""
 msgid "Turned-off features use this provider. Their provider choice will be cleared."
 msgstr ""
 
-#: includes/class-features.php:245
+#: includes/class-features.php:246
 msgid "There is no such feature."
 msgstr ""
 
-#: includes/class-features.php:248
+#: includes/class-features.php:249
 msgid "This feature is not in this version of Flareo AI yet."
 msgstr ""
 
-#: includes/class-features.php:251
+#: includes/class-features.php:252
 msgid "This site's configuration keeps this feature off (the p21_flareo_features filter or the P21_FLAREO_DISABLE_MODULES constant)."
 msgstr ""
 
@@ -1027,7 +1027,7 @@ msgid "Microphone access is blocked. Allow it in your browser to dictate."
 msgstr ""
 
 #: includes/class-widget-strings.php:87
-#: includes/privacy/class-privacy.php:132
+#: includes/privacy/class-privacy.php:140
 #: build/admin/admin.js:2798
 #: build/admin/admin.js:8441
 #: build/admin/admin.js:9829
@@ -1810,164 +1810,169 @@ msgstr ""
 msgid "This server has four tools: get-started, discover-abilities, get-ability-info and execute-ability."
 msgstr ""
 
-#: includes/mcp/class-tools.php:102
+#: includes/mcp/class-tools.php:103
 msgid "Site tools that Flareo AI offers to AI apps."
 msgstr ""
 
-#: includes/mcp/class-tools.php:220
+#: includes/mcp/class-tools.php:221
 msgid "Site info"
 msgstr ""
 
-#: includes/mcp/class-tools.php:227
+#: includes/mcp/class-tools.php:228
 msgid "List posts"
 msgstr ""
 
-#: includes/mcp/class-tools.php:257
+#: includes/mcp/class-tools.php:258
 msgid "Read a post"
 msgstr ""
 
-#: includes/mcp/class-tools.php:264
+#: includes/mcp/class-tools.php:265
 msgid "Create a post"
 msgstr ""
 
-#: includes/mcp/class-tools.php:282
+#: includes/mcp/class-tools.php:283
 msgid "Update a post"
 msgstr ""
 
-#: includes/mcp/class-tools.php:296
+#: includes/mcp/class-tools.php:297
 msgid "Find and replace in a post"
 msgstr ""
 
-#: includes/mcp/class-tools.php:311
+#: includes/mcp/class-tools.php:312
 msgid "Move a post to the trash"
 msgstr ""
 
-#: includes/mcp/class-tools.php:318
+#: includes/mcp/class-tools.php:319
 msgid "Delete a post permanently"
 msgstr ""
 
-#: includes/mcp/class-tools.php:436
+#: includes/mcp/class-tools.php:437
 msgid "You can't list that content type."
 msgstr ""
 
-#: includes/mcp/class-tools.php:512
+#: includes/mcp/class-tools.php:513
 msgid "No post with that ID."
 msgstr ""
 
-#: includes/mcp/class-tools.php:516
+#: includes/mcp/class-tools.php:517
 msgid "You can't do that to this post."
 msgstr ""
 
-#: includes/mcp/class-tools.php:554
+#: includes/mcp/class-tools.php:555
 msgid "status must be draft, publish, future, pending or private."
 msgstr ""
 
-#: includes/mcp/class-tools.php:557
+#: includes/mcp/class-tools.php:558
 msgid "Your account on this site can't publish this content type. Use status draft or pending."
 msgstr ""
 
-#: includes/mcp/class-tools.php:564
+#: includes/mcp/class-tools.php:565
 msgid "date must be a date and time like 2026-12-24T09:00:00."
 msgstr ""
 
-#: includes/mcp/class-tools.php:571
+#: includes/mcp/class-tools.php:572
 msgid "Scheduling (status future) needs a date in the future."
 msgstr ""
 
-#: includes/mcp/class-tools.php:606
+#: includes/mcp/class-tools.php:607
 msgid "You can't create that content type."
 msgstr ""
 
 #. translators: 1: a post title, 2: its status, e.g. Published.
-#: includes/mcp/class-tools.php:635
+#: includes/mcp/class-tools.php:636
 msgid "Created “%1$s” (%2$s)"
 msgstr ""
 
-#: includes/mcp/class-tools.php:656
+#: includes/mcp/class-tools.php:657
 msgid "Send a title, content, excerpt, status or date."
 msgstr ""
 
 #. translators: 1: a post title, 2: its new status, e.g. Published.
-#: includes/mcp/class-tools.php:669
+#: includes/mcp/class-tools.php:670
 msgid "Edited “%1$s” (now %2$s)"
 msgstr ""
 
 #. translators: %s: a post title.
-#: includes/mcp/class-tools.php:671
+#: includes/mcp/class-tools.php:672
 msgid "Edited “%s”"
 msgstr ""
 
-#: includes/mcp/class-tools.php:690
+#: includes/mcp/class-tools.php:691
 msgid "That text is not in the post. Read the post first and copy the exact text."
 msgstr ""
 
 #. translators: %d: how many times the text is in the post.
-#: includes/mcp/class-tools.php:694
+#: includes/mcp/class-tools.php:695
 msgid "That text is in the post %d times. Send all: true to replace every one, or a longer find."
 msgstr ""
 
-#: includes/mcp/class-tools.php:768
+#: includes/mcp/class-tools.php:769
 msgid "That post is already in the trash."
 msgstr ""
 
-#: includes/mcp/class-tools.php:772
+#: includes/mcp/class-tools.php:773
 msgid "The post could not be moved to the trash."
 msgstr ""
 
 #. translators: %s: a post title.
-#: includes/mcp/class-tools.php:781
+#: includes/mcp/class-tools.php:782
 msgid "Moved “%s” to the trash"
 msgstr ""
 
 #. translators: %s: a post title.
-#: includes/mcp/class-tools.php:802
+#: includes/mcp/class-tools.php:803
 msgid "Delete “%s” permanently"
 msgstr ""
 
-#: includes/mcp/class-tools.php:805
+#: includes/mcp/class-tools.php:806
 msgid "The post could not be deleted."
 msgstr ""
 
-#: includes/mcp/class-tools.php:836
+#: includes/mcp/class-tools.php:837
 msgid "Only an applied change can be undone."
 msgstr ""
 
-#: includes/mcp/class-tools.php:840
+#: includes/mcp/class-tools.php:841
 msgid "Permanent: can't undo."
 msgstr ""
 
-#: includes/mcp/class-tools.php:843
+#: includes/mcp/class-tools.php:844
+msgid "This change's personal data was erased on request, so it can't be undone."
+msgstr ""
+
+#: includes/mcp/class-tools.php:847
 msgid "The earlier version was too large to keep in the change log, so it can't be put back from here. Use the post's revisions."
 msgstr ""
 
 #. translators: %s: the summary of the change undone.
-#: includes/mcp/class-tools.php:857
-#: includes/mcp/class-tools.php:942
+#: includes/mcp/class-tools.php:861
+#: includes/mcp/class-tools.php:946
 msgid "Undid: %s"
 msgstr ""
 
-#: includes/mcp/class-tools.php:877
+#: includes/mcp/class-tools.php:881
+#: includes/mcp/tools/class-post-meta-tools.php:446
 #: includes/mcp/tools/class-term-tools.php:424
 msgid "Couldn't undo: the post was deleted."
 msgstr ""
 
-#: includes/mcp/class-tools.php:880
+#: includes/mcp/class-tools.php:884
 msgid "You can't edit this post."
 msgstr ""
 
-#: includes/mcp/class-tools.php:887
+#: includes/mcp/class-tools.php:891
 msgid "The post was edited again after this change. Undo anyway to put back the earlier version; both stay in the revisions."
 msgstr ""
 
-#: includes/mcp/class-tools.php:897
+#: includes/mcp/class-tools.php:901
 msgid "You can't move this post to or from the trash."
 msgstr ""
 
-#: includes/mcp/class-tools.php:911
+#: includes/mcp/class-tools.php:915
 msgid "Couldn't undo: the earlier version was too large to keep. Restore it from the post's revisions."
 msgstr ""
 
-#: includes/mcp/class-tools.php:931
+#: includes/mcp/class-tools.php:935
 #: includes/mcp/tools/class-comment-tools.php:294
 #: includes/mcp/tools/class-comment-tools.php:309
 #: includes/mcp/tools/class-media-tools.php:500
@@ -2554,6 +2559,87 @@ msgstr ""
 msgid "Change settings: %s"
 msgstr ""
 
+#: includes/mcp/tools/class-post-meta-tools.php:42
+msgid "List a post's custom fields"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:50
+msgid "Get a custom field"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:61
+msgid "Update a custom field"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:82
+msgid "Delete a custom field"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:110
+msgid "post"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:113
+#: includes/mcp/tools/class-post-meta-tools.php:449
+msgid "edit this post"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:263
+msgid "custom field"
+msgstr ""
+
+#. translators: %s: a custom field key.
+#: includes/mcp/tools/class-post-meta-tools.php:303
+msgid "Your account on this site can't change the custom field %s."
+msgstr ""
+
+#. translators: %d: most keys.
+#: includes/mcp/tools/class-post-meta-tools.php:342
+#: includes/mcp/tools/class-post-meta-tools.php:395
+msgid "Send 1 to %d keys."
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:349
+msgid "A custom field needs a key."
+msgstr ""
+
+#. translators: %s: a custom field key.
+#: includes/mcp/tools/class-post-meta-tools.php:353
+msgid "The value for %s is serialized PHP, which isn't accepted. Send JSON."
+msgstr ""
+
+#. translators: 1: custom field keys, comma-separated, 2: a post title.
+#: includes/mcp/tools/class-post-meta-tools.php:372
+msgid "Change custom fields %1$s on %2$s"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:399
+msgid "value deletes one value of one key: send exactly one key with it."
+msgstr ""
+
+#. translators: %s: a custom field key.
+#: includes/mcp/tools/class-post-meta-tools.php:405
+msgid "The post has no custom field %s."
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:414
+msgid "The custom field has no such value."
+msgstr ""
+
+#. translators: 1: custom field keys, comma-separated, 2: a post title.
+#: includes/mcp/tools/class-post-meta-tools.php:427
+msgid "Delete custom fields %1$s on %2$s"
+msgstr ""
+
+#: includes/mcp/tools/class-post-meta-tools.php:453
+msgid "These custom fields look secret, so the change log kept them hidden and can't put them back."
+msgstr ""
+
+#. translators: %s: a custom field key.
+#: includes/mcp/tools/class-post-meta-tools.php:467
+msgid "The earlier value of %s held a PHP object or broken serialized data, which can't be put back from here."
+msgstr ""
+
 #: includes/mcp/tools/class-term-tools.php:45
 msgid "List terms"
 msgstr ""
@@ -2649,24 +2735,152 @@ msgstr ""
 msgid "delete this term"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:32
+#: includes/mcp/tools/class-user-tools.php:35
 msgid "List users"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:44
+#: includes/mcp/tools/class-user-tools.php:47
 msgid "Get a user"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:87
+#: includes/mcp/tools/class-user-tools.php:57
+msgid "Create a user"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:76
+msgid "Update a user"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:95
+msgid "Delete a user"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:165
 msgid "list users"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:114
+#: includes/mcp/tools/class-user-tools.php:192
 msgid "see other users"
 msgstr ""
 
-#: includes/mcp/tools/class-user-tools.php:118
+#: includes/mcp/tools/class-user-tools.php:196
+#: includes/mcp/tools/class-user-tools.php:360
+#: includes/mcp/tools/class-user-tools.php:389
+#: includes/mcp/tools/class-user-tools.php:497
 msgid "user"
+msgstr ""
+
+#. translators: %s: a role name.
+#: includes/mcp/tools/class-user-tools.php:245
+msgid "You can't give the role %s."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:287
+msgid "The nickname can't be empty."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:293
+msgid "That isn't a valid email address."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:297
+msgid "That email address is already used by another user."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:313
+msgid "create users"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:317
+msgid "That login name has characters WordPress doesn't allow."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:320
+msgid "That login name is already taken."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:336
+msgid "give users a role other than the default"
+msgstr ""
+
+#. translators: %s: a user's display name.
+#: includes/mcp/tools/class-user-tools.php:368
+msgid "Create user: %s"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:385
+#: includes/mcp/tools/class-user-tools.php:567
+msgid "edit this user"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:393
+msgid "Change your own email or password in your profile."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:404
+msgid "You can't change your own role."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:407
+#: includes/mcp/tools/class-user-tools.php:574
+msgid "change this user's role"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:414
+#: includes/mcp/tools/class-user-tools.php:583
+msgid "This is the site's only administrator, so their role can't change."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:423
+msgid "Send at least one field to change."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:450
+msgid "The password was changed; that part can't be undone."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:453
+msgid "A password reset link was sent."
+msgstr ""
+
+#. translators: %s: a user's display name.
+#: includes/mcp/tools/class-user-tools.php:461
+msgid "Update user: %s"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:493
+#: includes/mcp/tools/class-user-tools.php:557
+msgid "delete this user"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:500
+msgid "You can't delete yourself."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:503
+msgid "This is the site's only administrator, so they can't be deleted."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:507
+msgid "reassign_to must be another user of this site."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:510
+msgid "This user has content. Send reassign_to: the user who gets it."
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:518
+#: includes/mcp/tools/class-user-tools.php:564
+msgid "WordPress couldn't delete that user."
+msgstr ""
+
+#. translators: %s: a user's display name.
+#: includes/mcp/tools/class-user-tools.php:526
+msgid "Delete user: %s"
+msgstr ""
+
+#: includes/mcp/tools/class-user-tools.php:548
+msgid "Couldn't undo: the user was deleted."
 msgstr ""
 
 #: includes/mcp/tools/class-woo-tools.php:103
@@ -2783,78 +2997,113 @@ msgid "%1$d not saved: %2$s"
 msgstr ""
 
 #: includes/privacy/class-privacy.php:84
-#: includes/privacy/class-privacy.php:98
+#: includes/privacy/class-privacy.php:102
 msgid "Flareo AI chats"
 msgstr ""
 
-#: includes/privacy/class-privacy.php:128
-msgid "Help chats"
+#: includes/privacy/class-privacy.php:88
+#: includes/privacy/class-privacy.php:106
+msgid "Flareo AI change log"
 msgstr ""
 
 #: includes/privacy/class-privacy.php:136
+msgid "Help chats"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:144
 msgid "Email"
 msgstr ""
 
-#: includes/privacy/class-privacy.php:140
+#: includes/privacy/class-privacy.php:148
 #: build/admin/admin.js:6044
 msgid "Started"
 msgstr ""
 
-#: includes/privacy/class-privacy.php:144
+#: includes/privacy/class-privacy.php:152
 #: build/admin/admin.js:6035
 msgid "Page"
 msgstr ""
 
-#: includes/privacy/class-privacy.php:148
+#: includes/privacy/class-privacy.php:156
 msgid "Transcript"
 msgstr ""
 
+#: includes/privacy/class-privacy.php:234
+#: build/admin/admin.js:4710
+msgid "Change"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:238
+msgid "Date"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:243
+msgid "Before"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:244
+msgid "After"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:255
+msgid "AI app changes to your account"
+msgstr ""
+
+#: includes/privacy/class-privacy.php:292
+msgid "A change to a user account (details erased on request)"
+msgstr ""
+
 #. translators: %d: number of days.
-#: includes/privacy/class-privacy.php:248
+#: includes/privacy/class-privacy.php:373
 msgid "We keep the chat and the page you started it on for %d day after the last message, then delete them."
 msgid_plural "We keep the chat and the page you started it on for %d days after the last message, then delete them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/privacy/class-privacy.php:253
+#: includes/privacy/class-privacy.php:378
 msgid "Our chat answers your questions with AI, using information from this site. The AI model runs on the same server as this site, so what you type is not sent to an outside AI company."
 msgstr ""
 
 #. translators: %s: AI provider name.
-#: includes/privacy/class-privacy.php:256
+#: includes/privacy/class-privacy.php:381
 msgid "Our chat answers your questions with AI, using information from this site. When you ask a question, we send %1$s what you type, the earlier messages in that chat and the address of the page you are on, and %1$s processes them on our behalf to write the answer. We don't send them the name or email address you give us, unless you type them into a question."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:257
+#: includes/privacy/class-privacy.php:382
 msgid "our AI provider"
 msgstr ""
 
-#: includes/privacy/class-privacy.php:260
+#: includes/privacy/class-privacy.php:385
 msgid "To limit how many questions can be asked, we use a scrambled form of your IP address that changes every day. We don't store your IP address itself."
 msgstr ""
 
 #. translators: %s: embeddings provider name.
-#: includes/privacy/class-privacy.php:265
+#: includes/privacy/class-privacy.php:390
 msgid "To find the right part of this site, your question (and your previous question in that chat) may also be sent to %s, which turns it into numbers used for search."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:271
+#: includes/privacy/class-privacy.php:396
 msgid "To keep out spam, the chat may ask Cloudflare Turnstile to check that you are a person, for example when you send a message to our team. Your browser loads Turnstile from Cloudflare and sends it your IP address and some browser details, and this site sends Cloudflare the result and your IP address to confirm the check."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:274
+#: includes/privacy/class-privacy.php:399
 msgid "You can dictate a question instead of typing it. Your browser turns your speech into text: depending on the browser, on your device or with the browser maker's speech service (Google for Chrome, Microsoft for Edge, Apple for Safari). This site never receives the audio, only the text you choose to send."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:276
+#: includes/privacy/class-privacy.php:401
 msgid "If you send a message to our team from the chat, we store your name and email address with the chat and email the conversation to our team, so they can reply to you by email. If you gave us your email address, you can ask us to export or erase your chats. Chats without an email address can't be linked to you; they are deleted after the period above."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:279
+#: includes/privacy/class-privacy.php:404
 msgid "Our team may use an AI app (such as Claude or ChatGPT) to review chats. When they open a chat that way, your messages in it are sent to that AI app's provider so the app can read them. Lists of chats hide email addresses, and each time a full chat is opened this way, it is recorded on this site."
 msgstr ""
 
-#: includes/privacy/class-privacy.php:281
+#. translators: %d: number of days the change log is kept (30, 90 or 365).
+#: includes/privacy/class-privacy.php:410
+msgid "If our team uses an AI app to create or change your user account on this site, a copy of your account details, including your email address, is kept in a change log so the change can be undone. It is deleted after %d days, and it is included when you ask us to export or erase your personal data."
+msgstr ""
+
+#: includes/privacy/class-privacy.php:415
 msgid "While you chat, your browser keeps the conversation in this tab's session storage so it stays visible as you move between pages; it is removed when you close the tab. Your browser also keeps a random key for the chat for 24 hours so you can continue it. The key contains nothing about you."
 msgstr ""
 
@@ -4823,10 +5072,6 @@ msgstr ""
 #: build/admin/admin.js:4742
 #: build/admin/admin.js:4854
 msgid "When"
-msgstr ""
-
-#: build/admin/admin.js:4710
-msgid "Change"
 msgstr ""
 
 #: build/admin/admin.js:4718

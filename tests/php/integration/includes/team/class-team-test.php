@@ -190,7 +190,7 @@ final class Team_Test extends Integration_Test_Case {
 	}
 
 	public function test_avatars_rotate_when_the_picture_changes_and_old_files_go(): void {
-		$maya  = $this->user( 'author', 'Maya' );
+		$maya = $this->user( 'author', 'Maya' );
 		$this->save_team( array( $maya ) );
 		$first = Avatars::url( $maya );
 		$file1 = Avatars::dir()['path'] . '/' . basename( $first );

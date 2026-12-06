@@ -80,9 +80,13 @@ final class Privacy {
 	 * @return array<string, mixed>
 	 */
 	public static function register_exporter( array $exporters ): array {
-		$exporters['flareo'] = array(
+		$exporters['flareo']         = array(
 			'exporter_friendly_name' => __( 'Flareo AI chats', 'flareo' ),
 			'callback'               => array( self::class, 'export' ),
+		);
+		$exporters['flareo-changes'] = array(
+			'exporter_friendly_name' => __( 'Flareo AI change log', 'flareo' ),
+			'callback'               => array( self::class, 'export_changes' ),
 		);
 		return $exporters;
 	}
@@ -94,9 +98,13 @@ final class Privacy {
 	 * @return array<string, mixed>
 	 */
 	public static function register_eraser( array $erasers ): array {
-		$erasers['flareo'] = array(
+		$erasers['flareo']         = array(
 			'eraser_friendly_name' => __( 'Flareo AI chats', 'flareo' ),
 			'callback'             => array( self::class, 'erase' ),
+		);
+		$erasers['flareo-changes'] = array(
+			'eraser_friendly_name' => __( 'Flareo AI change log', 'flareo' ),
+			'callback'             => array( self::class, 'erase_changes' ),
 		);
 		return $erasers;
 	}
@@ -170,6 +178,123 @@ final class Privacy {
 		$removed = $repo->delete( $ids );
 		return array(
 			'items_removed'  => $removed > 0,
+			'items_retained' => false,
+			'messages'       => array(),
+			'done'           => true,
+		);
+	}
+
+	/** The account fields a user change-log entry keeps (D31), erased on request. */
+	private const ACCOUNT_FIELDS = array( 'email', 'display_name', 'first_name', 'last_name', 'nickname', 'website', 'bio' );
+
+	/**
+	 * D31: the change-log entries about a person's user account (a user ability's snapshot holds their email
+	 * and names). Matched by the account the email belongs to, and by the email in a snapshot (a deleted
+	 * account's entries). Read straight from the table: it outlives the MCP Server being turned off.
+	 *
+	 * @param string $email Email.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function change_rows( string $email ): array {
+		global $wpdb;
+		$email = strtolower( trim( $email ) );
+		if ( '' === $email || ! is_email( $email ) ) {
+			return array();
+		}
+		$table = \P21\Flareo\Schema::changes();
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return array();
+		}
+		$user = get_user_by( 'email', $email );
+		$like = '%' . $wpdb->esc_like( '"email":' . wp_json_encode( $email, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '%'; // Encoded as the change log stores it.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT id, ability, summary, before_data, after_data, created_at FROM {$table} WHERE object_type = 'user' AND ( object_id = %d OR LOWER( before_data ) LIKE %s OR LOWER( after_data ) LIKE %s ) ORDER BY id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+				$user ? (int) $user->ID : 0,
+				$like,
+				$like
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Export the change-log entries about an email's account.
+	 *
+	 * @param string $email Email.
+	 * @param int    $page  Page (one page holds everything).
+	 * @return array{data: list<array<string, mixed>>, done: bool}
+	 */
+	public static function export_changes( $email, $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- As export().
+		$data = array();
+		foreach ( self::change_rows( (string) $email ) as $row ) {
+			$fields = array(
+				array(
+					'name'  => __( 'Change', 'flareo' ),
+					'value' => (string) $row['summary'],
+				),
+				array(
+					'name'  => __( 'Date', 'flareo' ),
+					'value' => (string) $row['created_at'] . ' UTC',
+				),
+			);
+			foreach ( array(
+				'before_data' => __( 'Before', 'flareo' ),
+				'after_data'  => __( 'After', 'flareo' ),
+			) as $col => $label ) {
+				if ( null !== $row[ $col ] && '' !== (string) $row[ $col ] ) {
+					$fields[] = array(
+						'name'  => $label,
+						'value' => (string) $row[ $col ],
+					);
+				}
+			}
+			$data[] = array(
+				'group_id'    => 'flareo-changes',
+				'group_label' => __( 'AI app changes to your account', 'flareo' ),
+				'item_id'     => 'flareo-change-' . (int) $row['id'],
+				'data'        => $fields,
+			);
+		}
+		return array(
+			'data' => $data,
+			'done' => true,
+		);
+	}
+
+	/**
+	 * Erase: anonymise the account fields in those entries; they can't be undone afterwards.
+	 *
+	 * @param string $email Email.
+	 * @param int    $page  Page.
+	 * @return array{items_removed: bool, items_retained: bool, messages: list<string>, done: bool}
+	 */
+	public static function erase_changes( $email, $page = 1 ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- As export().
+		global $wpdb;
+		$done = 0;
+		foreach ( self::change_rows( (string) $email ) as $row ) {
+			$set = array();
+			foreach ( array( 'before_data', 'after_data' ) as $col ) {
+				$data = json_decode( (string) $row[ $col ], true );
+				if ( ! is_array( $data ) ) {
+					continue;
+				}
+				foreach ( self::ACCOUNT_FIELDS as $field ) {
+					if ( isset( $data[ $field ] ) && '' !== $data[ $field ] ) {
+						$data[ $field ] = 'email' === $field ? wp_privacy_anonymize_data( 'email', (string) $data[ $field ] ) : wp_privacy_anonymize_data( 'text', (string) $data[ $field ] );
+					}
+				}
+				$data['_erased'] = true; // Undo refuses an erased entry (it would write the placeholders back).
+				$set[ $col ]     = (string) wp_json_encode( $data );
+			}
+			if ( array() !== $set ) {
+				$set['summary'] = __( 'A change to a user account (details erased on request)', 'flareo' );
+				$done          += (int) $wpdb->update( \P21\Flareo\Schema::changes(), $set, array( 'id' => (int) $row['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			}
+		}
+		return array(
+			'items_removed'  => $done > 0,
 			'items_retained' => false,
 			'messages'       => array(),
 			'done'           => true,
@@ -277,6 +402,15 @@ final class Privacy {
 		if ( \P21\Flareo\Features::enabled( 'mcp' ) ) {
 			// 1.1 (ARCH, #94): with the MCP Server on too, the site's team can read chats through their AI app.
 			$parts[] = $p( esc_html__( 'Our team may use an AI app (such as Claude or ChatGPT) to review chats. When they open a chat that way, your messages in it are sent to that AI app\'s provider so the app can read them. Lists of chats hide email addresses, and each time a full chat is opened this way, it is recorded on this site.', 'flareo' ) );
+			// D31 (SMM 07, string 9): the change log keeps account details a user ability changed.
+			$log_days = (int) \P21\Flareo\Mcp\Mcp_Options::get( 'retention_days' );
+			$parts[]  = $p(
+				sprintf(
+					/* translators: %d: number of days the change log is kept (30, 90 or 365). */
+					esc_html__( 'If our team uses an AI app to create or change your user account on this site, a copy of your account details, including your email address, is kept in a change log so the change can be undone. It is deleted after %d days, and it is included when you ask us to export or erase your personal data.', 'flareo' ),
+					$log_days
+				)
+			);
 		}
 		$parts[] = $p( esc_html__( 'While you chat, your browser keeps the conversation in this tab\'s session storage so it stays visible as you move between pages; it is removed when you close the tab. Your browser also keeps a random key for the chat for 24 hours so you can continue it. The key contains nothing about you.', 'flareo' ) );
 		$text    = implode( '', $parts );

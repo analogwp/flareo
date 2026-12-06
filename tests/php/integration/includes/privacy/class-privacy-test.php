@@ -195,4 +195,12 @@ final class Privacy_Test extends Integration_Test_Case {
 	public function test_the_purge_runs_daily(): void {
 		$this->assertNotFalse( wp_next_scheduled( 'p21_flareo_purge' ) );
 	}
+
+	public function test_the_change_log_line_shows_with_the_mcp_server_on(): void {
+		if ( ! \P21\Flareo\Features::enabled( 'mcp' ) ) {
+			$this->assertStringNotContainsString( 'change log', self::policy() );
+			return;
+		}
+		$this->assertStringContainsString( 'kept in a change log so the change can be undone. It is deleted after 90 days, and it is included when you ask us to export or erase your personal data.', self::policy(), 'D31, SMM 07 string 9' );
+	}
 }

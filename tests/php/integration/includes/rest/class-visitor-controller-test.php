@@ -74,7 +74,7 @@ final class Visitor_Controller_Test extends Integration_Test_Case {
 		);
 		$this->assertFalse( $data['pulse'] );
 
-		$this->assertStringContainsString( "Your name is Ada. You are the AI assistant for", \P21\Flareo\AI\Answerer::rules() );
+		$this->assertStringContainsString( 'Your name is Ada. You are the AI assistant for', \P21\Flareo\AI\Answerer::rules() );
 		$this->assertStringContainsString( 'say you are an AI assistant', \P21\Flareo\AI\Answerer::rules() );
 	}
 
@@ -112,7 +112,7 @@ final class Visitor_Controller_Test extends Integration_Test_Case {
 		$this->assertFalse( $offtopic['handoff_requested'], 'not in the docs is answered:false, not a request' );
 
 		$stored = ( new \P21\Flareo\Conversations\Repository() )->messages( (int) ( new \P21\Flareo\Conversations\Repository() )->find_by_uuid( $uuid )['id'] );
-		$meta = is_array( $stored[3]['meta'] ) ? $stored[3]['meta'] : (array) json_decode( (string) $stored[3]['meta'], true );
+		$meta   = is_array( $stored[3]['meta'] ) ? $stored[3]['meta'] : (array) json_decode( (string) $stored[3]['meta'], true );
 		$this->assertTrue( (bool) ( $meta['handoff_requested'] ?? false ), 'kept in the message meta for the transcript' );
 	}
 
@@ -153,7 +153,7 @@ final class Visitor_Controller_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_conversation_opens_only_with_its_own_token(): void {
-		[ $uuid ]   = $this->conversation();
+		[ $uuid ]    = $this->conversation();
 		[ , $other ] = $this->conversation();
 		$this->assertSame( 403, $this->rest( 'POST', "/conversations/{$uuid}/ask", array( 'text' => 'hi' ), array( 'X-Flareo-Token' => $other ) )->get_status(), 'another conversation\'s token' );
 		$this->assertSame( 403, $this->rest( 'POST', "/conversations/{$uuid}/ask", array( 'text' => 'hi' ) )->get_status(), 'no token' );
@@ -258,7 +258,16 @@ final class Visitor_Controller_Test extends Integration_Test_Case {
 		);
 		Index::rebuild_now();
 		[ $uuid, $token ] = $this->conversation();
-		$this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => 'ann@example.test', 'text' => 'Earlier question' ), array( 'X-Flareo-Token' => $token ) );
+		$this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => 'ann@example.test',
+				'text'  => 'Earlier question',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		$data = $this->rest( 'POST', "/conversations/{$uuid}/ask", array( 'text' => 'How do I switch on snippets?' ), array( 'X-Flareo-Token' => $token ) )->get_data();
 
 		$call = end( $this->http );
