@@ -53,6 +53,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		// stays: the site owner installed it, and other plugins may use it.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup of the plugin's own user meta.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'p21_flareo_oauth_grant_' ) . '%' ) );
+		delete_metadata( 'user', 0, 'p21_flareo_mcp_notice_dismissed', '', true ); // The waiting-requests notice's dismiss (PR 4c).
 		wp_cache_flush_group( 'user_meta' );
 		global $is_apache;
 		if ( ! empty( $is_apache ) ) {

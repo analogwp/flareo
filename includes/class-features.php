@@ -86,6 +86,7 @@ final class Features {
 			'includes/mcp/class-server.php',
 			'includes/mcp/class-self-test.php',
 			'includes/mcp/class-rest-controller.php',
+			'includes/mcp/class-admin-ui.php',
 			'includes/modules/class-mcp.php',
 		),
 	);

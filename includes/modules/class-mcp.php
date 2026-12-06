@@ -10,6 +10,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Modules;
 
+use P21\Flareo\Mcp\Admin_Ui;
 use P21\Flareo\Mcp\Caps;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\OAuth;
@@ -30,6 +31,7 @@ final class Mcp {
 	public static function boot(): void {
 		Caps::hooks();
 		Rest_Controller::hooks();
+		Admin_Ui::hooks();
 		Self_Test::hooks();
 		add_action( 'plugins_loaded', array( Server::class, 'boot' ), 20 );
 		add_action( 'init', array( self::class, 'schedule' ) );

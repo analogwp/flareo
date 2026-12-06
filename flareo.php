@@ -144,6 +144,9 @@ require_once __DIR__ . '/includes/class-mcp-adapter.php';
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
 	\WP_CLI::add_command( 'p21-flareo', \P21\Flareo\CLI::class );
+	require_once __DIR__ . '/includes/class-mcp-cli.php';
+	\WP_CLI::add_command( 'flareo mcp', \P21\Flareo\Mcp_Cli::class );
+	\WP_CLI::add_command( 'p21-flareo mcp', \P21\Flareo\Mcp_Cli::class );
 }
 
 register_activation_hook( __FILE__, array( \P21\Flareo\Plugin::class, 'activate' ) );
