@@ -35,7 +35,7 @@ final class Providers {
 	public const TYPES = array( 'anthropic', 'openai', 'google', 'compatible' );
 
 	/** The compatible item's connection fields (the model stays the feature's). */
-	public const CONNECTION = array( 'preset', 'base_url', 'api_version', 'deployment' );
+	public const CONNECTION = array( 'preset', 'base_url', 'api_version', 'deployment', 'test_model' ); // test_model: what Test sends while no feature uses it (D8).
 
 	/** The features that use a provider, in the order "Used by" lists them. */
 	public const FEATURES = array( 'chatbot', 'assistant' );

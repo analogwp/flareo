@@ -86,6 +86,7 @@ final class Providers_Store_Test extends Integration_Test_Case {
 		$this->assertSame( 'unreadable', Settings::key_status( 'google' )['source'], 'A corrupt key stays unreadable, never set.' );
 		$this->assertSame( 'https://example-res.openai.azure.com', $store['items']['compatible']['base_url'] );
 		$this->assertSame( 'chat-deploy', $store['items']['compatible']['deployment'] );
+		$chat_before[2] += array( 'test_model' => '' ); // 1.1 adds the provider's test model, empty.
 		$this->assertSame( $chat_before, array( Settings::get( 'provider' ), Settings::model( 'compatible' ), Settings::get( 'compatible' ), Settings::get( 'budget_month_usd' ) ) );
 
 		// Rollback to 1.0.1: it reads p21_flareo_settings, which still has every 1.0 field.

@@ -11,7 +11,7 @@ import { chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { AppNotices, LoadError, MakerCard, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, LoadError, MakerCard, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast } from './ui';
 
 type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
 const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
@@ -130,6 +130,11 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 	const preset = info.presets?.find( ( x ) => x.id === conn.preset );
 	const needsKey = id !== 'compatible' || preset?.needs_key !== false;
 	const uses = info.used_by ?? [];
+	// D8: "add a key, test it" works before any feature picks a model. Test sends a model from the loaded list (first by
+	// default, else the one last tested); the server saves it as the provider's test model. Azure tests its deployment.
+	const testable = id === 'compatible' && conn.preset !== 'azure' ? info.models ?? [] : [];
+	const [ testModel, setTestModel ] = useState( '' );
+	const pickedModel = [ testModel, saved.test_model ?? '' ].find( ( m ) => m && testable.some( ( x ) => x.id === m ) ) ?? testable[ 0 ]?.id ?? '';
 
 	const save = async ( body: Record< string, unknown >, text: string ): Promise< boolean > => {
 		setBusy( true );
@@ -152,7 +157,8 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 	const submit = () => {
 		const body: Record< string, unknown > = {};
 		if ( key.trim() ) body.key = key.trim();
-		if ( connChanged ) Object.assign( body, conn );
+		// The connection fields only: the test model is saved by Test (D8).
+		if ( connChanged ) for ( const f of Object.keys( NO_CONNECTION ) as ( keyof Connection )[] ) body[ f ] = conn[ f ];
 		/* translators: %s: provider name. */
 		void save( body, sprintf( __( '%s saved.', 'flareo' ), label ) );
 	};
@@ -185,6 +191,17 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 				<Row label={ __( 'Used by', 'flareo' ) }>
 					<UsedBy uses={ uses } />
 				</Row>
+				{ testable.length > 0 && (
+					<Row label={ __( 'Model to test with', 'flareo' ) } htmlFor="flareo-test-model" hint={ __( 'Only for Test connection. Each feature picks its own model.', 'flareo' ) }>
+						<select id="flareo-test-model" className="field__select field__input--wide" value={ pickedModel } onChange={ ( e ) => setTestModel( e.target.value ) }>
+							{ testable.map( ( m ) => (
+								<option key={ m.id } value={ m.id }>
+									{ m.label || m.id }
+								</option>
+							) ) }
+						</select>
+					</Row>
+				) }
 				<Row label="">
 					<div className="setting__inline">
 						<button type="button" className="button button--primary" disabled={ ! dirty || busy } onClick={ submit } aria-describedby={ `flareo-provider-${ id }` }>
@@ -203,8 +220,8 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 								{ __( 'Discard', 'flareo' ) }
 							</button>
 						) }
-						<TestButton id={ id } dirty={ dirty } ready={ !! info.ready } />
 						{ id === 'compatible' && <LoadModels info={ info } dirty={ dirty } azure={ conn.preset === 'azure' } onLoaded={ ( models ) => onSaved( { ...info, models }, sprintf( /* translators: %s: number of models. */ __( '%s models loaded.', 'flareo' ), String( models.length ) ) ) } /> }
+						<TestButton id={ id } dirty={ dirty } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel && ! saved.test_model } />
 					</div>
 					<div role="status" aria-live="polite">
 						{ error && <Notice kind="danger">{ error }</Notice> }
@@ -422,16 +439,22 @@ function HostPin( { status }: { status: KeyStatus } ) {
 
 const TEST_CODES: Record< string, string > = {
 	no_key: __( 'There is no API key for this provider yet.', 'flareo' ),
-	not_configured: __( 'Fill in the base URL (Azure: the deployment and API version), then pick a model for a feature, first.', 'flareo' ),
+	no_base_url: __( 'Fill in the base URL first.', 'flareo' ),
+	needs_model: __( 'Load models, then pick one to test with.', 'flareo' ),
+	// Since the D8 fix only Azure answers this: its deployment stands in for the model.
+	not_configured: __( 'Fill in the Azure deployment and API version first.', 'flareo' ),
 };
 
-/** One tiny request (≤ 16 tokens) with the saved key and the model a feature picked. Unsaved changes are saved first. */
-function TestButton( { id, dirty, ready }: { id: ProviderId; dirty: boolean; ready: boolean } ) {
+/**
+ * One tiny request (≤ 16 tokens) with the saved key. OpenAI-compatible sends the model picked to test with (no feature
+ * has to use the provider yet, D8); the built-ins test their default model. Unsaved changes must be saved first.
+ */
+function TestButton( { id, dirty, model, needsModel }: { id: ProviderId; dirty: boolean; model: string; needsModel: boolean } ) {
 	const [ state, setState ] = useState< { busy: boolean; result: ProviderTest | null; error: string } >( { busy: false, result: null, error: '' } );
 	const run = async () => {
 		setState( { busy: true, result: null, error: '' } );
 		try {
-			setState( { busy: false, result: await post< ProviderTest >( `/admin/providers/${ id }/test` ), error: '' } );
+			setState( { busy: false, result: await post< ProviderTest >( `/admin/providers/${ id }/test`, id === 'compatible' && model ? { model } : undefined ), error: '' } );
 		} catch ( e ) {
 			setState( { busy: false, result: null, error: errorText( e ) } );
 		}
@@ -444,10 +467,14 @@ function TestButton( { id, dirty, ready }: { id: ProviderId; dirty: boolean; rea
 			</button>
 			{ state.busy && <Spinner /> }
 			{ dirty && <span className="setting__note">{ __( 'Save your changes first.', 'flareo' ) }</span> }
-			{ id === 'compatible' && ! ready && ! dirty && ! r && <span className="badge">{ __( 'No model picked yet', 'flareo' ) }</span> }
+			{ needsModel && ! dirty && ! r && <span className="badge">{ __( 'Load models to test', 'flareo' ) }</span> }
 			<span className="provider__result" role="status">
 				{ r && r.ok && <Notice kind="success">{ /* translators: %s: milliseconds. */ sprintf( __( 'Connected. The provider answered in %s ms.', 'flareo' ), String( r.latency_ms ) ) }</Notice> }
-				{ r && ! r.ok && <Notice kind="danger">{ TEST_CODES[ r.code ] ?? ( /* translators: 1: error code, 2: message. */ sprintf( __( 'The provider refused: %1$s %2$s', 'flareo' ), r.code, r.message ) ) }</Notice> }
+				{ r && ! r.ok && (
+					<Notice kind="danger">
+						{ TEST_CODES[ r.code ] ?? ( r.code === 'bad_model' ? r.message : /* translators: 1: error code, 2: message. */ sprintf( __( 'The provider refused: %1$s %2$s', 'flareo' ), r.code, r.message ) ) }
+					</Notice>
+				) }
 				{ state.error && <Notice kind="danger">{ state.error }</Notice> }
 			</span>
 		</>
@@ -476,7 +503,7 @@ function LoadModels( { info, dirty, azure, onLoaded }: { info: ProviderInfo; dir
 			</button>
 			{ count > 0 && ! state.error && (
 				<span className="setting__note" title={ info.models?.map( ( m ) => `${ m.id } (${ priceNote( m ) })` ).join( '\n' ) }>
-					{ /* translators: %s: number of models. */ sprintf( __( '%s models to pick from in each feature.', 'flareo' ), String( count ) ) }
+					{ /* translators: %s: number of models. */ sprintf( __( '%s models loaded. Each feature picks its own.', 'flareo' ), String( count ) ) }
 				</span>
 			) }
 			{ state.error && <Notice kind="warning">{ state.error }</Notice> }
@@ -486,10 +513,10 @@ function LoadModels( { info, dirty, azure, onLoaded }: { info: ProviderInfo; dir
 
 /* ------------------------------------------------- budget and plugin data */
 
-/** The site's monthly budget (every feature that calls a provider) and Plugin data, saved to /admin/plugin (Core). */
+/** The site's monthly budget (every feature that calls a provider), saved to /admin/plugin (Core). Plugin data moved to Settings (D15). */
 function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 	const [ data, setData ] = useState< PluginData | null >( null );
-	const [ draft, setDraft ] = useState< Partial< Pick< PluginData, 'budget_month_usd' | 'delete_on_uninstall' > > >( {} );
+	const [ draft, setDraft ] = useState< Partial< Pick< PluginData, 'budget_month_usd' > > >( {} );
 	const [ error, setError ] = useState( '' );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -516,7 +543,7 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 		<section className="card card--flush" aria-labelledby="flareo-plugin-title">
 			<div className="card__header">
 				<h2 className="card__title" id="flareo-plugin-title">
-					{ __( 'Budget and plugin data', 'flareo' ) }
+					{ __( 'Monthly budget', 'flareo' ) }
 				</h2>
 			</div>
 			<div className="card__body card__body--sections">
@@ -533,7 +560,6 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 				) : (
 					<Sections>
 						<div className="stack">
-							<h3 className="card__section-title">{ __( 'Monthly budget', 'flareo' ) }</h3>
 							<div className="settings">
 								<Row
 									label={ __( 'Budget', 'flareo' ) }
@@ -556,19 +582,6 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 										<span className="setting__note">{ __( 'USD per month', 'flareo' ) }</span>
 									</div>
 									<BudgetMeter budget={ v.budget_month_usd } spent={ v.spent_month_usd } />
-								</Row>
-							</div>
-						</div>
-						<div className="stack">
-							<h3 className="card__section-title">{ __( 'Plugin data', 'flareo' ) }</h3>
-							<div className="settings">
-								<Row label={ __( 'On delete', 'flareo' ) }>
-									<Toggle
-										label={ __( 'Delete all Flareo AI data when the plugin is deleted', 'flareo' ) }
-										hint={ __( 'Chats, knowledge entries, settings and connected apps, for every feature, on or off. This cannot be undone. Off: they stay for a reinstall. API keys are always deleted', 'flareo' ) }
-										checked={ v.delete_on_uninstall }
-										onChange={ ( on ) => setDraft( ( d ) => ( { ...d, delete_on_uninstall: on } ) ) }
-									/>
 								</Row>
 							</div>
 						</div>

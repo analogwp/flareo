@@ -162,7 +162,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
 		$slugs = array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 );
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), $slugs );
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), $slugs ); // D15: Settings, Core, stays with every module off.
 
 		foreach ( array( '', 'knowledge', 'conversations' ) as $page ) {
 			$_GET['tab'] = $page;
@@ -185,7 +185,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		Settings::update( array( 'compatible' => array( 'base_url' => '' ) ) );
 		$request = new \WP_REST_Request( 'POST', '/' . Plugin::REST_NS . '/admin/providers/compatible/test' );
 		$test    = rest_get_server()->dispatch( $request );
-		$this->assertSame( 'not_configured', $test->get_data()['code'] );
+		$this->assertSame( 'no_base_url', $test->get_data()['code'] ); // 1.1 (D8): an empty base URL has its own code.
 		$this->assertSame( 200, rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/' . Plugin::REST_NS . '/admin/providers' ) )->get_status() );
 
 		Notices::flush();
