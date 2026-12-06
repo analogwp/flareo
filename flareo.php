@@ -138,6 +138,7 @@ require_once __DIR__ . '/includes/admin/class-bot-icon.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';
 require_once __DIR__ . '/includes/admin/class-notices.php';
+require_once __DIR__ . '/includes/admin/class-mcp-intro.php';
 require_once __DIR__ . '/includes/class-plugin.php';
 // MCP Core (D1): the settings and the adapter's default-server filter stay loaded with the module off, so
 // turning MCP off never exposes more than MCP on.

@@ -9,9 +9,10 @@ interface AppNoticeData {
 	action?: { label: string; url: string };
 	/**
 	 * Choice buttons (the review ask): each one hides the notice and posts { choice: id } to the dismiss route. One with a
-	 * url is a link that opens in a new tab (no call from PHP to the outside).
+	 * url is a link that opens in a new tab (no call from PHP to the outside). One with `same` (the 1.1 MCP notice) is a
+	 * plain same-tab link to a wp-admin address; the server records the choice there.
 	 */
-	choices?: { id: string; label: string; url?: string }[];
+	choices?: { id: string; label: string; url?: string; same?: boolean }[];
 }
 
 declare global {

@@ -33,7 +33,7 @@ final class Notices {
 	public const DISMISSED_META = 'p21_flareo_dismissed_notices';
 
 	/** The notices this class knows. */
-	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID );
+	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID, Mcp_Intro::ID, Mcp_Intro::ID . '-off' );
 
 	/**
 	 * Notices of this request (collect() once).
@@ -76,7 +76,11 @@ final class Notices {
 			unset( $notice['fingerprint'] );
 			$out[] = $notice;
 		}
-		$review = Review_Ask::notice(); // Per user, and only here: never in wp-admin's admin_notices.
+		// Per user, and only here: never in wp-admin's admin_notices.
+		foreach ( Mcp_Intro::notices() as $intro ) {
+			$out[] = $intro;
+		}
+		$review = Review_Ask::notice();
 		if ( null !== $review ) {
 			$out[] = $review;
 		}
@@ -283,6 +287,13 @@ final class Notices {
 				return new \WP_Error( 'rest_invalid_param', __( 'Choose review, later or never.', 'flareo' ), array( 'status' => 400 ) );
 			}
 			return new \WP_REST_Response( array( 'dismissed' => true ), 200 );
+		}
+		if ( Mcp_Intro::ID === $id ) {
+			Mcp_Intro::dismiss( get_current_user_id() );
+			return new \WP_REST_Response( array( 'dismissed' => true ), 200 );
+		}
+		if ( Mcp_Intro::ID . '-off' === $id ) {
+			return new \WP_REST_Response( array( 'dismissed' => true ), 200 ); // Shown once anyway.
 		}
 		foreach ( self::collect() as $notice ) {
 			if ( $id === $notice['id'] ) {

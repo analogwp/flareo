@@ -60,6 +60,7 @@ final class Plugin {
 		Admin_Page::hooks();
 		Admin\Build_Check::hooks();
 		Admin\Notices::hooks();
+		Admin\Mcp_Intro::hooks();
 	}
 
 	/**
