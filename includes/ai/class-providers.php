@@ -37,6 +37,9 @@ final class Providers {
 	/** The compatible item's connection fields (the model stays the feature's). */
 	public const CONNECTION = array( 'preset', 'base_url', 'api_version', 'deployment', 'test_model' ); // test_model: what Test sends while no feature uses it (D8).
 
+	/** D27: each provider's last connection test, {id: {at, ok, code, fp}} (not autoloaded). */
+	public const TESTS_OPTION = 'p21_flareo_provider_tests';
+
 	/** The features that use a provider, in the order "Used by" lists them. */
 	public const FEATURES = array( 'chatbot', 'assistant' );
 
@@ -427,5 +430,57 @@ final class Providers {
 		$stored = get_option( Settings::OPTION, array() );
 		update_option( Settings::OPTION, array_merge( is_array( $stored ) ? $stored : array(), $change ), true );
 		Settings::flush();
+	}
+
+	/**
+	 * D27: remember a provider's connection test, with a fingerprint of what it ran with (the key and, for
+	 * compatible, the address), so a later key or address change makes it "not tested" again by itself.
+	 *
+	 * @param string $id   Provider type.
+	 * @param bool   $ok   Whether it connected.
+	 * @param string $code The result code (ok, status_401, http_error…).
+	 */
+	public static function record_test( string $id, bool $ok, string $code ): void {
+		$tests        = get_option( self::TESTS_OPTION, array() );
+		$tests        = is_array( $tests ) ? $tests : array();
+		$tests[ $id ] = array(
+			'at'   => time(),
+			'ok'   => $ok,
+			'code' => sanitize_key( $code ),
+			'fp'   => self::fingerprint( $id ),
+		);
+		update_option( self::TESTS_OPTION, array_intersect_key( $tests, array_flip( self::TYPES ) ), false );
+	}
+
+	/**
+	 * D27: the last test of a provider as it is set up now, or null (never tested, or the key or address
+	 * changed since).
+	 *
+	 * @param string $id Provider type.
+	 * @return array{ok: bool, at: string, code: string}|null at: ISO 8601, UTC.
+	 */
+	public static function last_test( string $id ): ?array {
+		$tests = get_option( self::TESTS_OPTION, array() );
+		$test  = is_array( $tests ) && isset( $tests[ $id ] ) && is_array( $tests[ $id ] ) ? $tests[ $id ] : null;
+		if ( null === $test || ! hash_equals( (string) ( $test['fp'] ?? '' ), self::fingerprint( $id ) ) ) {
+			return null;
+		}
+		return array(
+			'ok'   => (bool) $test['ok'],
+			'at'   => gmdate( 'c', (int) $test['at'] ),
+			'code' => (string) $test['code'],
+		);
+	}
+
+	/**
+	 * What a test depends on, hashed with the site's salt (never the key itself): the key in use and, for
+	 * compatible, the connection (not test_model: a different test model is the same connection).
+	 *
+	 * @param string $id Provider type.
+	 */
+	private static function fingerprint( string $id ): string {
+		$connection = 'compatible' === $id ? array_intersect_key( array_map( 'strval', (array) Settings::get( 'compatible' ) ), array_flip( array( 'preset', 'base_url', 'api_version', 'deployment' ) ) ) : array();
+		ksort( $connection );
+		return wp_hash( $id . "\n" . self::key( $id ) . "\n" . (string) wp_json_encode( $connection ), 'auth' );
 	}
 }

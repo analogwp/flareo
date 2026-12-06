@@ -141,6 +141,8 @@ export interface ProviderInfo {
 	/** 1.1: what a ProviderPicker offers. Compatible: the connection is complete without a model (the model is the
 	 *  feature's choice). Older servers omit it; the picker then falls back on ready / a key. */
 	configured?: boolean;
+	/** D27: the last connection test as set up now (null: never, or the key or address changed since). at: ISO 8601, UTC. */
+	test?: { ok: boolean; at: string; code: string } | null;
 	/** compatible only (1.1): the saved connection, never the key. */
 	connection?: Omit< CompatibleProfile, 'model' | 'embed_model' >;
 }
