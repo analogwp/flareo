@@ -147,30 +147,32 @@ final class Providers_Test extends Integration_Test_Case {
 	}
 
 	public function test_the_compatible_profile_is_checked_and_completes_the_provider(): void {
-		$bad = $this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'base_url' => 'http://example.com/v1' ) ) );
+		// 1.1 (D8): the connection is saved on AI API Provider; the chatbot picks the provider and its model.
+		$bad = $this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'http://example.com/v1' ) );
 		$this->assertSame( 400, $bad->get_status(), 'http only to this server' );
-		$this->assertSame( 400, $this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'preset' => 'nope' ) ) )->get_status() );
+		$this->assertSame( 400, $this->rest( 'POST', '/admin/providers/compatible', array( 'preset' => 'nope' ) )->get_status() );
 
-		$this->rest(
-			'POST',
-			'/admin/settings',
-			array(
-				'provider'   => 'compatible',
-				'compatible' => array(
-					'preset' => 'ollama',
-					'model'  => 'llama3.3',
-				),
-			)
+		$this->assertSame( 200, $this->rest( 'POST', '/admin/providers/compatible', array( 'preset' => 'ollama' ) )->get_status() );
+		$this->assertSame(
+			200,
+			$this->rest(
+				'POST',
+				'/admin/settings',
+				array(
+					'provider'   => 'compatible',
+					'compatible' => array( 'model' => 'llama3.3' ),
+				)
+			)->get_status()
 		);
 		Settings::flush();
 		$profile = (array) Settings::get( 'compatible' );
 		$this->assertSame( 'http://localhost:11434/v1', $profile['base_url'], 'the preset fills its URL' );
 		$this->assertTrue( Answerer::compatible_ready(), 'Ollama needs no key' );
 
-		$this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'preset' => 'mistral' ) ) );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'preset' => 'mistral' ) );
 		Settings::flush();
 		$this->assertFalse( Answerer::compatible_ready(), 'a hosted preset needs a key' );
-		$this->rest( 'POST', '/admin/settings', array( 'compatible_key' => 'mistral-key-0000' ) );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'key' => 'mistral-key-0000' ) );
 		Settings::flush();
 		$this->assertTrue( Answerer::compatible_ready() );
 		$this->assertSame( 'settings', Settings::key_status( 'compatible' )['source'] );
@@ -179,22 +181,22 @@ final class Providers_Test extends Integration_Test_Case {
 	public function test_a_new_server_never_gets_the_stored_compatible_key(): void {
 		$this->rest(
 			'POST',
-			'/admin/settings',
+			'/admin/providers/compatible',
 			array(
-				'compatible'     => array( 'base_url' => 'https://api.mistral.ai/v1' ),
-				'compatible_key' => 'mistral-key-0000',
+				'base_url' => 'https://api.mistral.ai/v1',
+				'key'      => 'mistral-key-0000',
 			)
 		);
 		Settings::flush();
 		$this->assertSame( 'mistral-key-0000', Settings::api_key( 'compatible' ) );
 
 		// Same host, other path: the key stays.
-		$this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'base_url' => 'https://API.mistral.ai/v2' ) ) );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'https://API.mistral.ai/v2' ) );
 		Settings::flush();
 		$this->assertSame( 'mistral-key-0000', Settings::api_key( 'compatible' ) );
 
 		// D13 (audit M1): another host without a new key in the same save clears the stored one.
-		$this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'base_url' => 'https://attacker.example/v1' ) ) );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'https://attacker.example/v1' ) );
 		Settings::flush();
 		$this->assertSame( '', Settings::api_key( 'compatible' ) );
 		$this->assertFalse( Settings::key_status( 'compatible' )['set'] );
@@ -203,10 +205,10 @@ final class Providers_Test extends Integration_Test_Case {
 		// A key that comes with the change is kept.
 		$this->rest(
 			'POST',
-			'/admin/settings',
+			'/admin/providers/compatible',
 			array(
-				'compatible'     => array( 'base_url' => 'https://api.groq.com/openai/v1' ),
-				'compatible_key' => 'groq-key-1111',
+				'base_url' => 'https://api.groq.com/openai/v1',
+				'key'      => 'groq-key-1111',
 			)
 		);
 		Settings::flush();
