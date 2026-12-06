@@ -36,7 +36,7 @@ const ALL = 'all';
 const OTHER = 'other';
 
 /** Lowercased, accents off: "Café" → "cafe". */
-const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[̀-ͯ]/g, '' ).toLowerCase();
+const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase();
 
 type Cat = { key: string; label: string; rows: ContextAbility[]; sub?: boolean };
 
