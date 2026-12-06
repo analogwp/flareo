@@ -4,8 +4,8 @@ export interface KeyStatus {
 	 *  connectors (W5): read at request time from WordPress Connectors (env → constant → option), not stored by Flareo. */
 	source: 'constant' | 'settings' | 'none' | 'unreadable' | 'connectors';
 	last4: string;
-	/** D13 (audit M1), compatible + wp-config key only: the host the key goes to, and whether
-	 *  P21_FLAREO_COMPATIBLE_HOST locks it there. */
+	/** D13 (audit M1), D30: a wp-config key on a provider whose base URL is the owner's (azure, custom): the host the
+	 *  key goes to, and whether the host constant locks it there. */
 	host?: string;
 	host_pinned?: boolean;
 }
@@ -24,7 +24,11 @@ export interface Settings {
 	google_key?: KeyStatus;
 	compatible_key?: KeyStatus;
 	/** W3: '' = the chat provider when it can embed, else none; 'none' = keyword/whole only. */
-	embed_provider?: '' | 'none' | 'openai' | 'google' | 'compatible';
+	embed_provider?: '' | 'none' | ProviderId;
+	/** D30: the model each non-native provider answers with (natives keep {id}_model). Sent as a partial map. */
+	provider_models?: Record< string, string >;
+	/** D30: the embedding model per non-native provider. */
+	embed_models?: Record< string, string >;
 	retrieval?: 'auto' | 'keyword' | 'whole';
 	/** W12: site-wide monthly cap on the estimated cost, USD; 0 = no cap. */
 	budget_month_usd?: number;
@@ -106,9 +110,12 @@ export interface Settings {
 	models: Partial< Record< ProviderId, ModelOption[] > > & Record< 'anthropic' | 'openai', ModelOption[] >;
 }
 
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'compatible';
+/** D30: natives, the 7 presets, and custom-<n> (one per Custom entry the owner adds). */
+export type NativeId = 'anthropic' | 'openai' | 'google';
+export type PresetId = 'openrouter' | 'mistral' | 'xai' | 'perplexity' | 'azure' | 'ollama' | 'lmstudio';
+export type ProviderId = NativeId | PresetId | `custom-${ number }`;
 
-/** W4: one OpenAI-compatible profile. azure also uses api_version and deployment. */
+/** W4: the 1.0 OpenAI-compatible profile. D30: read-only legacy in settings (kept for a rollback); don't use it. */
 export interface CompatibleProfile {
 	preset: string;
 	base_url: string;
@@ -129,12 +136,15 @@ export interface Placement {
 /** GET /admin/providers (rest-v1 §3.4). */
 export interface ProviderInfo {
 	id: ProviderId;
+	/** D30: native drivers, a fixed service (preset), or one of the owner's Custom entries. */
+	kind?: 'native' | 'preset' | 'custom';
+	/** custom: the owner's name for it. */
 	label: string;
 	can: { stream: boolean; embed: boolean };
 	key?: KeyStatus;
 	models?: ProviderModel[];
-	presets?: { id: string; label: string; base_url: string; needs_key: boolean }[];
-	/** compatible only: base URL, model (or Azure deployment + api_version) and a key unless the preset runs here. */
+	/** D30: false for Ollama, LM Studio and Custom (a key is optional or not used). */
+	needs_key?: boolean;
 	ready?: boolean;
 	/** 1.1 (D8 §7): the features that point at this provider; an off module's choice is listed with on: false. */
 	used_by?: ProviderUse[];
@@ -143,8 +153,18 @@ export interface ProviderInfo {
 	configured?: boolean;
 	/** D27: the last connection test as set up now (null: never, or the key or address changed since). at: ISO 8601, UTC. */
 	test?: { ok: boolean; at: string; code: string } | null;
-	/** compatible only (1.1): the saved connection, never the key. */
-	connection?: Omit< CompatibleProfile, 'model' | 'embed_model' >;
+	/** Presets and custom (D30): the saved connection, never the key. */
+	connection?: ProviderConnection;
+}
+export interface ProviderConnection {
+	base_url: string;
+	/** false: the service's fixed address (OpenRouter, Mistral, xAI, Perplexity). */
+	base_url_editable?: boolean;
+	api_version?: string;
+	deployment?: string;
+	test_model?: string;
+	/** custom only. */
+	name?: string;
 }
 export interface ProviderUse {
 	feature: 'chatbot' | 'assistant' | string;

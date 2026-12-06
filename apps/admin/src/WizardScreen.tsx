@@ -11,7 +11,7 @@ import { adminPage, chatbotUrl, errorText, get, post, providersUrl } from './api
 import { AdapterCard, adapterBlocks } from './AdapterCard';
 import { ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { mcpUrl } from './McpScreen';
-import { PROVIDER_LABELS, pickable } from './Providers';
+import { PROVIDER_LABELS, labelOf, modelOf, pickable } from './Providers';
 import type { McpApp, McpState, ProviderId, ProviderInfo, ProviderTest, SettingsResponse } from './types';
 import { Icon, LoadError, Modal, Notice, Shell, SkeletonRows } from './ui';
 
@@ -471,23 +471,25 @@ function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurned
 
 /* ------------------------------------------------------------------ 3 · AI provider */
 
-const PROVIDER_LINE: Record< ProviderId, string > = {
+// D30: OpenRouter is the fourth choice here (one key, many providers' models). Every other service, Ollama and
+// Custom included, is added in Connections → API Providers.
+type SetupId = 'anthropic' | 'openai' | 'google' | 'openrouter';
+const PROVIDER_LINE: Record< SetupId, string > = {
 	anthropic: __( 'Claude models', 'flareo' ),
 	openai: __( 'GPT models', 'flareo' ),
 	google: __( 'Gemini models', 'flareo' ),
-	compatible: __( 'OpenRouter, Mistral, Ollama…', 'flareo' ),
+	openrouter: __( 'Many providers\' models with one key', 'flareo' ),
 };
-const PROVIDER_HOST: Record< ProviderId, string > = { anthropic: 'api.anthropic.com', openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', compatible: '' };
+const PROVIDER_HOST: Record< SetupId, string > = { anthropic: 'api.anthropic.com', openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', openrouter: 'openrouter.ai' };
 type TestState = { phase: 'idle' | 'testing' | 'ok' | 'refused' | 'unreachable'; message?: string };
 
 function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRef; stepOf: [ number, number ]; onBack: () => void; onNext: ( how: 'done' | 'skip' ) => void } ) {
 	const [ list, setList ] = useState< ProviderInfo[] | null >( null );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ adding, setAdding ] = useState( false );
-	const [ provider, setProvider ] = useState< ProviderId >( 'anthropic' );
+	const [ provider, setProvider ] = useState< SetupId >( 'anthropic' );
 	const [ key, setKey ] = useState( '' );
 	const [ show, setShow ] = useState( false );
-	const [ baseUrl, setBaseUrl ] = useState( '' );
 	const [ model, setModel ] = useState( '' );
 	const [ test, setTest ] = useState< TestState >( { phase: 'idle' } );
 	const [ using, setUsing ] = useState( false );
@@ -496,20 +498,18 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 	}, [] );
 	const configured = ( list ?? [] ).filter( pickable );
 	const info = list?.find( ( p ) => p.id === provider );
-	const name = PROVIDER_LABELS[ provider ];
+	const name = PROVIDER_LABELS[ provider ] ?? provider;
+	const service = provider === 'openrouter';
 
 	const runTest = async () => {
 		setTest( { phase: 'testing' } );
 		try {
-			if ( provider === 'compatible' ) {
-				await post( '/admin/providers/compatible', { ...( key.trim() ? { key: key.trim() } : {} ), preset: 'custom', base_url: baseUrl.trim() } );
-				await post( '/admin/settings', { provider: 'compatible', compatible: { model: model.trim() } } );
-			} else {
-				await post( `/admin/providers/${ provider }`, { key: key.trim() } );
-			}
-			const r = await post< ProviderTest >( `/admin/providers/${ provider }/test` );
+			await post( `/admin/providers/${ provider }`, { key: key.trim() } );
+			// A service tests with a model from its own list (D8), so load the list first.
+			if ( service ) await post( `/admin/providers/${ provider }/models/refresh` ).catch( () => undefined );
+			const r = await post< ProviderTest >( `/admin/providers/${ provider }/test`, service ? { model: model.trim() } : undefined );
 			if ( r.ok ) {
-				if ( provider !== 'compatible' ) await post( '/admin/settings', { provider } );
+				await post( '/admin/settings', service ? { provider, provider_models: { [ provider ]: model.trim() } } : { provider } );
 				setKey( '' );
 				setTest( { phase: 'ok' } );
 			} else if ( /^status_40[13]$/.test( r.code ) ) {
@@ -532,15 +532,9 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 			setUsing( false );
 		}
 	};
-	const canTest = provider === 'compatible' ? !! baseUrl.trim() && !! model.trim() : !! key.trim();
+	const canTest = !! key.trim() && ( ! service || !! model.trim() );
 	const modelLabel = info?.models?.[ 0 ]?.label ?? model;
-	const host = provider === 'compatible' ? ( () => {
-		try {
-			return new URL( baseUrl ).hostname;
-		} catch {
-			return baseUrl;
-		}
-	} )() : PROVIDER_HOST[ provider ];
+	const host = PROVIDER_HOST[ provider ];
 	const summary = !! list && configured.length > 0 && ! adding;
 
 	return (
@@ -566,10 +560,10 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 					{ configured.map( ( p ) => (
 						<div key={ p.id } className="summary__row">
 							<span className="choice__icon client__avatar" aria-hidden="true">
-								{ PROVIDER_LABELS[ p.id ].charAt( 0 ) }
+								{ labelOf( p ).charAt( 0 ) }
 							</span>
 							<div>
-								<div className="summary__title">{ PROVIDER_LABELS[ p.id ] }</div>
+								<div className="summary__title">{ labelOf( p ) }</div>
 								<div className="summary__meta">{ __( 'Set up in Connections → API Providers', 'flareo' ) }</div>
 							</div>
 							<button type="button" className="button button--primary" disabled={ using } onClick={ () => void useExisting( p.id ) }>
@@ -589,7 +583,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 					<fieldset className="field">
 						<legend className="field__label">{ __( 'Provider', 'flareo' ) }</legend>
 						<div className="choices choices--4" role="radiogroup" aria-label={ __( 'Provider', 'flareo' ) }>
-							{ ( [ 'anthropic', 'openai', 'google', 'compatible' ] as ProviderId[] ).map( ( id ) => (
+							{ ( [ 'anthropic', 'openai', 'google', 'openrouter' ] as SetupId[] ).map( ( id ) => (
 								<label key={ id } className={ `choice choice--compact${ provider === id ? ' is-on' : '' }` }>
 									<input
 										className="platform__input"
@@ -602,7 +596,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 										} }
 									/>
 									<span className="client__avatar" aria-hidden="true">
-										{ PROVIDER_LABELS[ id ].charAt( 0 ) }
+										{ ( PROVIDER_LABELS[ id ] ?? id ).charAt( 0 ) }
 									</span>
 									<span>
 										<span className="choice__title">{ PROVIDER_LABELS[ id ] }</span>
@@ -612,26 +606,18 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 							) ) }
 						</div>
 					</fieldset>
-					{ provider === 'compatible' && (
-						<>
-							<div className="field">
-								<label className="field__label" htmlFor="flareo-setup-base-url">
-									{ __( 'Base URL', 'flareo' ) }
-								</label>
-								<input id="flareo-setup-base-url" className="field__input field__input--wide" type="url" spellCheck={ false } placeholder="https://" value={ baseUrl } onChange={ ( e ) => setBaseUrl( e.target.value ) } />
-								<p className="field__hint">{ __( 'The address of the service\'s OpenAI-compatible API. Running a model on your own server with Ollama or LM Studio? Pick OpenAI-compatible. No key is needed.', 'flareo' ) }</p>
-							</div>
-							<div className="field">
-								<label className="field__label" htmlFor="flareo-setup-model">
-									{ __( 'Model', 'flareo' ) }
-								</label>
-								<input id="flareo-setup-model" className="field__input" type="text" spellCheck={ false } value={ model } onChange={ ( e ) => setModel( e.target.value ) } />
-							</div>
-						</>
+					{ service && (
+						<div className="field">
+							<label className="field__label" htmlFor="flareo-setup-model">
+								{ __( 'Model', 'flareo' ) }
+							</label>
+							<input id="flareo-setup-model" className="field__input" type="text" spellCheck={ false } placeholder="openai/gpt-5-mini" value={ model } onChange={ ( e ) => setModel( e.target.value ) } />
+							<p className="field__hint">{ __( 'The model ID as OpenRouter lists it, for example openai/gpt-5-mini. Running a model on your own server, or another service? Add it later in Connections → API Providers.', 'flareo' ) }</p>
+						</div>
 					) }
 					<div className="field">
 						<label className="field__label" htmlFor="flareo-setup-key">
-							{ provider === 'compatible' ? __( 'API key (optional)', 'flareo' ) : __( 'API key', 'flareo' ) }
+							{ __( 'API key', 'flareo' ) }
 						</label>
 						<div className="secret">
 							<input
@@ -791,8 +777,8 @@ function DoneStep( { heading, data, modules, skipped, connected, stepOf }: { hea
 				( [ s, p ] ) => {
 					const id = String( s.settings.provider || '' ) as ProviderId;
 					const info = p?.providers?.find( ( x ) => x.id === id );
-					const modelId = id === 'compatible' ? ( s.settings.compatible as { model?: string } | undefined )?.model ?? '' : String( s.settings[ `${ id }_model` as 'anthropic_model' ] ?? '' );
-					setChat( { provider: PROVIDER_LABELS[ id ] ?? id, model: info?.models?.find( ( m ) => m.id === modelId )?.label?.split( ':' )[ 0 ] ?? modelId, adminsOnly: s.settings.admins_only !== false, ready: !! info && pickable( info ) } );
+					const modelId = modelOf( s.settings, id );
+					setChat( { provider: info ? labelOf( info ) : id, model: info?.models?.find( ( m ) => m.id === modelId )?.label?.split( ':' )[ 0 ] ?? modelId, adminsOnly: s.settings.admins_only !== false, ready: !! info && pickable( info ) } );
 				},
 				() => setChat( { provider: '', model: '', adminsOnly: true, ready: false } )
 			);

@@ -6,32 +6,57 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
 import { adminPage, errorText, get, providersUrl } from './api';
-import type { ProviderId, ProviderInfo, ProviderModel, Settings, SettingsResponse } from './types';
+import type { NativeId, ProviderId, ProviderInfo, ProviderModel, Settings, SettingsResponse } from './types';
 import { Notice, Row } from './ui';
 import { Select, modelOptions } from './Select';
 import type { SetFn } from './SettingsScreen';
 
-export const PROVIDER_LABELS: Record< ProviderId, string > = {
+export const NATIVE: NativeId[] = [ 'anthropic', 'openai', 'google' ];
+export const isNative = ( id: string ): id is NativeId => ( NATIVE as string[] ).includes( id );
+
+/** D30: names for every fixed provider (SMM 18 §14). Custom entries use the owner's name (the server's label). */
+export const PROVIDER_LABELS: Partial< Record< string, string > > = {
 	anthropic: __( 'Anthropic (Claude)', 'flareo' ),
 	openai: __( 'OpenAI', 'flareo' ),
 	google: __( 'Google (Gemini)', 'flareo' ),
-	compatible: __( 'OpenAI-compatible', 'flareo' ),
+	openrouter: __( 'OpenRouter', 'flareo' ),
+	mistral: __( 'Mistral', 'flareo' ),
+	xai: __( 'xAI', 'flareo' ),
+	perplexity: __( 'Perplexity', 'flareo' ),
+	azure: __( 'Azure OpenAI', 'flareo' ),
+	ollama: __( 'Ollama (this server)', 'flareo' ),
+	lmstudio: __( 'LM Studio (this server)', 'flareo' ),
+};
+export const labelOf = ( p: Pick< ProviderInfo, 'id' | 'label' > ) => ( p.id.startsWith( 'custom-' ) ? p.label : PROVIDER_LABELS[ p.id ] ?? p.label );
+
+/** The model a feature answers with: natives keep {id}_model, the rest provider_models[id] (D30). */
+export const modelOf = ( s: Partial< Settings >, id: string ): string =>
+	isNative( id ) ? String( s[ `${ id }_model` as 'anthropic_model' ] ?? '' ) : s.provider_models?.[ id ] ?? '';
+
+// Screens that mount two lists at once (Connection and Search on Settings) share one request, so the page's preload
+// (answered once) covers both; a later reload (after a save) asks again.
+let pending: Promise< ProviderInfo[] > | null = null;
+const loadProviders = () => {
+	pending ??= get< { providers: ProviderInfo[] } >( '/admin/providers' )
+		.then( ( r ) => ( Array.isArray( r?.providers ) ? r.providers : [] ) )
+		.finally( () => window.setTimeout( () => ( pending = null ) ) );
+	return pending;
 };
 
-/** The provider list (presets, live models, readiness, used by). Loaded once per screen; reloaded after a save. */
+/** The provider list (live models, readiness, used by). Loaded once per screen; reloaded when `saved` changes. */
 export function useProviders( saved: unknown ) {
 	const [ list, setList ] = useState< ProviderInfo[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	useEffect( () => {
-		get< { providers: ProviderInfo[] } >( '/admin/providers' )
-			.then( ( r ) => setList( Array.isArray( r?.providers ) ? r.providers : [] ) )
+		loadProviders()
+			.then( setList )
 			.catch( ( e ) => setError( errorText( e ) ) );
 	}, [ saved ] );
 	return { list, error };
 }
 
-/** What a picker offers: set up, so a feature can point at it (compatible: the connection, without a model). */
-export const pickable = ( p: ProviderInfo ): boolean => p.configured ?? ( p.id === 'compatible' ? !! p.ready : !! p.key?.set );
+/** What a picker offers: set up, so a feature can point at it (a connection is complete without a model). */
+export const pickable = ( p: ProviderInfo ): boolean => p.configured ?? ( isNative( p.id ) ? !! p.key?.set : !! p.ready );
 
 /** "$1 / $5": the price per million tokens in and out, or "price unknown". */
 export function priceNote( m: Pick< ProviderModel, 'price' | 'price_source' > ): string {
@@ -48,6 +73,10 @@ export function priceNote( m: Pick< ProviderModel, 'price' | 'price_source' > ):
 export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsResponse; s: Settings; set: SetFn; streamTest: ReactElement } ) {
 	const { list, error } = useProviders( data );
 	const provider = s.provider as ProviderId | 'mock' | '';
+	const nameOf = ( id: string ) => {
+		const p = list?.find( ( x ) => x.id === id );
+		return p ? labelOf( p ) : PROVIDER_LABELS[ id ] ?? id;
+	};
 	const offered = ( list ?? [] ).filter( pickable );
 	const info = list?.find( ( p ) => p.id === provider );
 	const missing = !! list && provider !== '' && provider !== 'mock' && ! offered.some( ( p ) => p.id === provider );
@@ -59,7 +88,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 				<Row label={ __( 'Provider', 'flareo' ) }>
 					<div className="provider-empty stack stack--tight" data-empty="providers">
 						<p className="provider-empty__title">{ __( 'No AI provider is set up yet.', 'flareo' ) }</p>
-						<p className="setting__note">{ __( 'Add a key for Anthropic, OpenAI, Google or an OpenAI-compatible service in Connections → API Providers, then pick it here.', 'flareo' ) }</p>
+						<p className="setting__note">{ __( 'Add a provider such as Anthropic, OpenAI, Google or OpenRouter in Connections → API Providers, then pick it here.', 'flareo' ) }</p>
 						<div className="setting__inline">
 							<a className="button button--primary" href={ providersUrl( { add: 1 } ) }>
 								{ __( 'Add a provider →', 'flareo' ) }
@@ -80,15 +109,15 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 						placeholder={ __( 'Choose a provider', 'flareo' ) }
 						onChange={ ( v ) => set( 'provider', v as Settings[ 'provider' ] ) }
 						options={ [
-							...offered.map( ( p ) => ( { value: p.id, label: PROVIDER_LABELS[ p.id ] } ) ),
-							...( missing ? [ { value: provider, label: /* translators: %s: provider name. */ sprintf( __( '%s (not set up)', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) } ] : [] ),
-							...( ! list && provider !== '' && provider !== 'mock' ? [ { value: provider, label: PROVIDER_LABELS[ provider as ProviderId ] ?? provider } ] : [] ),
+							...offered.map( ( p ) => ( { value: p.id, label: labelOf( p ) } ) ),
+							...( missing ? [ { value: provider, label: /* translators: %s: provider name. */ sprintf( __( '%s (not set up)', 'flareo' ), nameOf( provider ) ) } ] : [] ),
+							...( ! list && provider !== '' && provider !== 'mock' ? [ { value: provider, label: nameOf( provider ) } ] : [] ),
 							...( mock ? [ { value: 'mock', label: __( 'Test provider (no AI, local sites only)', 'flareo' ) } ] : [] ),
 						] }
 					/>
 					{ missing && (
 						<Notice kind="warning">
-							{ /* translators: %s: provider name. */ sprintf( __( '%s has no key any more, so the chatbot can\'t answer. Add its key in Connections → API Providers, or pick another provider.', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) }
+							{ /* translators: %s: provider name. */ sprintf( __( '%s has no key any more, so the chatbot can\'t answer. Add its key in Connections → API Providers, or pick another provider.', 'flareo' ), nameOf( provider ) ) }
 						</Notice>
 					) }
 					<p className="setting__note">
@@ -97,8 +126,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 				</Row>
 			) }
 			{ error && <Notice kind="warning">{ /* translators: %s: error message. */ sprintf( __( 'The provider list did not load: %s', 'flareo' ), error ) }</Notice> }
-			{ provider === 'compatible' && <CompatibleModel info={ info } s={ s } set={ set } /> }
-			{ provider !== 'mock' && provider !== 'compatible' && provider !== '' && <ModelSelect provider={ provider } info={ info } s={ s } set={ set } /> }
+			{ provider !== 'mock' && provider !== '' && ( isNative( provider ) ? <ModelSelect provider={ provider } info={ info } s={ s } set={ set } /> : <ServiceModel id={ provider } info={ info } s={ s } set={ set } /> ) }
 			<Row label={ __( 'Streaming', 'flareo' ) } hint={ __( 'Shows whether answers can appear word by word on this server.', 'flareo' ) }>
 				{ streamTest }
 			</Row>
@@ -107,7 +135,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 }
 
 /** Model: the registry's list for the provider, with prices; a stored model not in the list stays selectable. */
-function ModelSelect( { provider, info, s, set }: { provider: Exclude< ProviderId, 'compatible' >; info?: ProviderInfo; s: Settings; set: SetFn } ) {
+function ModelSelect( { provider, info, s, set }: { provider: NativeId; info?: ProviderInfo; s: Settings; set: SetFn } ) {
 	const field = `${ provider }_model` as 'anthropic_model' | 'openai_model' | 'google_model';
 	const fromSettings = s.models?.[ provider ] ?? [];
 	const models: { id: string; label: string; note: string; context?: number }[] = info?.models?.length
@@ -131,12 +159,10 @@ function ModelSelect( { provider, info, s, set }: { provider: Exclude< ProviderI
 	);
 }
 
-/** The OpenAI-compatible model: typed, or picked from the list loaded in AI API Provider. Azure: the deployment.
- *  Only `compatible.model` is sent: /admin/settings refuses the connection fields (400 moved_to_providers, 1.1). */
-function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; set: SetFn } ) {
-	const c = { preset: '', base_url: '', model: '', ...s.compatible };
-	const azure = ( info?.connection?.preset ?? c.preset ) === 'azure';
-	if ( azure ) {
+/** A preset's or Custom entry's model (D30): typed, or picked from the list loaded in API Providers. Azure: the
+ *  deployment. Saved as provider_models[id]; the connection fields only save on API Providers. */
+function ServiceModel( { id, info, s, set }: { id: string; info?: ProviderInfo; s: Settings; set: SetFn } ) {
+	if ( id === 'azure' ) {
 		return (
 			<Row label={ __( 'Model', 'flareo' ) }>
 				<p className="setting__note">{ __( 'Azure OpenAI answers with the deployment set in Connections → API Providers.', 'flareo' ) }</p>
@@ -145,16 +171,16 @@ function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; 
 	}
 	const models = info?.models ?? [];
 	return (
-		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Pick from the service\'s list, or type a model ID it accepts.', 'flareo' ) : __( 'Type the model ID. "Load models" in Connections → API Providers fills a list to pick from.', 'flareo' ) }>
+		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-service-model" hint={ models.length ? __( 'Pick from the service\'s list, or type a model ID it accepts.', 'flareo' ) : __( 'Type the model ID. "Load models" in Connections → API Providers fills a list to pick from.', 'flareo' ) }>
 			<Select
-				id="flareo-compatible-model"
+				id="flareo-service-model"
 				width="wide"
 				allowCustom
 				label={ __( 'Model', 'flareo' ) }
 				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
 				placeholder={ __( 'Choose a model', 'flareo' ) }
-				value={ c.model }
-				onChange={ ( v ) => set( 'compatible', { model: v.trim() } as Settings[ 'compatible' ] ) }
+				value={ modelOf( s, id ) }
+				onChange={ ( v ) => set( 'provider_models', { ...s.provider_models, [ id ]: v.trim() } ) }
 				options={ modelOptions( models.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) }
 			/>
 		</Row>

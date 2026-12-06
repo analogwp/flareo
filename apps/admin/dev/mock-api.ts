@@ -86,17 +86,7 @@ let previewAsks = 0;
 const st = settingsState.settings;
 if ( q.get( 'keys' ) === 'connectors' ) st.anthropic_key = { set: true, source: 'connectors', last4: '9f3a' };
 if ( q.get( 'keys' ) === 'constant' ) st.google_key = { set: true, source: 'constant', last4: '77c1' };
-// D13 (audit M1): the compatible key from wp-config, locked to a host (P21_FLAREO_COMPATIBLE_HOST) or not.
-if ( q.get( 'keys' ) === 'compat-pinned' || q.get( 'keys' ) === 'compat-unpinned' ) {
-	st.provider = 'compatible';
-	st.compatible = { ...st.compatible, preset: 'mistral', base_url: 'https://api.mistral.ai/v1', model: 'mistral-small-latest' };
-	st.compatible_key = { set: true, source: 'constant', last4: 'c0de', host: 'api.mistral.ai', host_pinned: q.get( 'keys' ) === 'compat-pinned' };
-}
-if ( q.get( 'keys' ) === 'compat-saved' ) {
-	st.provider = 'compatible';
-	st.compatible = { ...st.compatible, preset: 'custom', base_url: 'https://api.mistral.ai/v1', model: 'mistral-small-latest' };
-	st.compatible_key = { set: true, source: 'settings', last4: '5a5a' };
-}
+st.provider_models = {};
 if ( q.get( 'provider' ) ) st.provider = q.get( 'provider' );
 if ( q.get( 'usage' ) === 'budget' ) st.budget_month_usd = 5;
 // 1.1 (PR 3): ?keys=anthropic: a saved Anthropic key the chatbot uses; ?chatbot=off: the chatbot module is off (used_by
@@ -108,7 +98,7 @@ if ( q.get( 'keys' ) === 'anthropic' ) {
 // ?keys=all: a saved key for each built-in provider, none used by a feature (Test still works, D8).
 if ( q.get( 'keys' ) === 'all' ) {
 	for ( const id of [ 'anthropic', 'openai', 'google' ] ) st[ id + '_key' ] = { set: true, source: 'settings', last4: 'a11k' };
-	st.provider = '';
+	if ( ! q.get( 'provider' ) ) st.provider = '';
 }
 if ( q.get( 'provider' ) === 'none' ) st.provider = '';
 if ( q.get( 'mock' ) === '0' ) st.mock_allowed = false;
@@ -135,64 +125,114 @@ const INDEX_PRESETS: Record< string, object > = {
 };
 settingsState.index = { ...settingsState.index, ...( INDEX_PRESETS[ q.get( 'index' ) || '' ] || {} ) };
 if ( q.get( 'index' ) === 'toolarge' ) st.retrieval = 'whole'; // chosen before the content grew past the limit
-const PRESETS = [
-	{ id: 'openrouter', label: 'OpenRouter', base_url: 'https://openrouter.ai/api/v1', needs_key: true },
-	{ id: 'mistral', label: 'Mistral', base_url: 'https://api.mistral.ai/v1', needs_key: true },
-	{ id: 'xai', label: 'xAI', base_url: 'https://api.x.ai/v1', needs_key: true },
-	{ id: 'perplexity', label: 'Perplexity', base_url: 'https://api.perplexity.ai', needs_key: true },
-	{ id: 'azure', label: 'Azure OpenAI', base_url: '', needs_key: true },
-	{ id: 'ollama', label: 'Ollama (this server)', base_url: 'http://localhost:11434/v1', needs_key: false },
-	{ id: 'lmstudio', label: 'LM Studio (this server)', base_url: 'http://localhost:1234/v1', needs_key: false },
-	{ id: 'custom', label: 'Custom', base_url: '', needs_key: false },
-];
 const price = ( i: number, o: number ) => ( { price: { in: i, out: o }, price_source: 'registry' as const } );
 const REGISTRY: Record< string, object[] > = {
 	anthropic: [ { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', context: 200000, ...price( 1, 5 ) }, { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', context: 200000, ...price( 3, 15 ) } ],
 	openai: [ { id: 'gpt-6-luna', label: 'GPT-6 Luna', context: 400000, ...price( 0.4, 1.6 ) } ],
 	google: [ { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', context: 1000000, ...price( 0.1, 0.4 ) }, { id: 'gemini-3.5-pro', label: 'Gemini 3.5 Pro', context: 1000000, ...price( 1.25, 10 ) } ],
 };
-let liveCompatible: object[] = [];
-// D16 tests: an OpenRouter-sized list (500 "vendor/model" ids, accents in some labels).
+// D30 (WPD): each OpenAI-compatible service is its own provider; Custom entries are custom-<n>, with a name.
+type Key = { set: boolean; source: string; last4: string; host?: string; host_pinned?: boolean };
+type Ent = { id: string; kind: 'preset' | 'custom'; label: string; base_url: string; editable: boolean; needs_key: boolean; embed: boolean; key: Key; api_version: string; deployment: string; test_model: string; models: object[]; saved: boolean };
+const NO_KEY = (): Key => ( { set: false, source: 'none', last4: '' } );
+const PRESET_DEFS: [ string, string, string, boolean, boolean, boolean ][] = [
+	// id, label, base URL, editable, needs a key, can embed
+	[ 'openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', false, true, false ],
+	[ 'mistral', 'Mistral', 'https://api.mistral.ai/v1', false, true, true ],
+	[ 'xai', 'xAI', 'https://api.x.ai/v1', false, true, false ],
+	[ 'perplexity', 'Perplexity', 'https://api.perplexity.ai', false, true, false ],
+	[ 'azure', 'Azure OpenAI', '', true, true, true ],
+	[ 'ollama', 'Ollama (this server)', 'http://localhost:11434/v1', true, false, true ],
+	[ 'lmstudio', 'LM Studio (this server)', 'http://localhost:1234/v1', true, false, true ],
+];
+const ents: Record< string, Ent > = {};
+for ( const [ id, label, base_url, editable, needs_key, embed ] of PRESET_DEFS ) ents[ id ] = { id, kind: 'preset', label, base_url, editable, needs_key, embed, key: NO_KEY(), api_version: '', deployment: '', test_model: '', models: [], saved: false };
+let customN = 0;
+const addCustom = ( name: string, base_url: string, key?: Key ) => {
+	const id = `custom-${ ++customN }`;
+	ents[ id ] = { id, kind: 'custom', label: name, base_url, editable: true, needs_key: false, embed: true, key: key ?? NO_KEY(), api_version: '', deployment: '', test_model: '', models: [], saved: true };
+	return id;
+};
+const LIVE = [
+	{ id: 'mistral-large-latest', label: 'mistral-large-latest', context: 128000, price: null, price_source: 'unknown' },
+	{ id: 'mistral-small-latest', label: 'mistral-small-latest', context: 32000, price: { in: 0.1, out: 0.3 }, price_source: 'registry' },
+];
+// D16 tests: an OpenRouter-sized list (500 "vendor/model" ids, accents in some labels), already loaded.
+let big: object[] = [];
 if ( q.get( 'models' ) === '500' ) {
 	const vendors = [ 'anthropic', 'openai', 'google', 'mistralai', 'meta-llama', 'qwen', 'deepseek', 'cohere', 'x-ai', 'nousresearch' ];
-	liveCompatible = Array.from( { length: 500 }, ( _, i ) => ( { id: `${ vendors[ i % 10 ] }/model-${ String( i ).padStart( 3, '0' ) }`, label: i === 7 ? 'Café Crème 7B' : `Model ${ String( i ).padStart( 3, '0' ) }`, context: 8000 * ( 1 + ( i % 16 ) ), price: null, price_source: 'unknown' } ) );
+	big = Array.from( { length: 500 }, ( _, i ) => ( { id: `${ vendors[ i % 10 ] }/model-${ String( i ).padStart( 3, '0' ) }`, label: i === 7 ? 'Café Crème 7B' : `Model ${ String( i ).padStart( 3, '0' ) }`, context: 8000 * ( 1 + ( i % 16 ) ), price: null, price_source: 'unknown' } ) );
 }
-const compatibleReady = () => {
-	const c = st.compatible;
-	const preset = PRESETS.find( ( x ) => x.id === c.preset );
-	const keyOk = st.compatible_key.set || ( preset && ! preset.needs_key );
-	return c.preset === 'azure' ? !! ( c.base_url && c.deployment && c.api_version && keyOk ) : !! ( c.base_url && c.model && keyOk );
+// Scenarios. D13 (audit M1): a Custom entry (migrated from 1.0's compatible) with the wp-config key, locked to a host
+// (P21_FLAREO_COMPATIBLE_HOST) or not; compat-saved: the same entry with a key saved here; ?keys=openrouter: a 1.0.1
+// site with OpenRouter after the migration (D30), the chatbot pointing at it.
+if ( q.get( 'keys' ) === 'compat-pinned' || q.get( 'keys' ) === 'compat-unpinned' || q.get( 'keys' ) === 'compat-saved' ) {
+	const k = q.get( 'keys' ) === 'compat-saved' ? { set: true, source: 'settings', last4: '5a5a' } : { set: true, source: 'constant', last4: 'c0de', host: 'api.mistral.ai', host_pinned: q.get( 'keys' ) === 'compat-pinned' };
+	const id = addCustom( 'Company server', 'https://api.mistral.ai/v1', k );
+	if ( ! q.get( 'provider' ) ) st.provider = id;
+	st.provider_models[ id ] = 'mistral-small-latest';
+}
+if ( q.get( 'keys' ) === 'openrouter' ) {
+	Object.assign( ents.openrouter, { key: { set: true, source: 'settings', last4: 'or42' }, saved: true, test_model: 'openai/gpt-5-mini', models: [ { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', context: 400000, price: { in: 0.25, out: 2 }, price_source: 'live' } ] } );
+	if ( ! q.get( 'provider' ) ) st.provider = 'openrouter';
+	st.provider_models.openrouter = 'openai/gpt-5-mini';
+}
+if ( big.length ) for ( const e of Object.values( ents ) ) e.models = big;
+/** Set up: what a feature can point at. Azure needs its deployment; Ollama and LM Studio once saved; Custom a base URL. */
+const configured = ( e: Ent ) =>
+	e.id === 'azure' ? !! ( e.base_url && e.deployment && e.api_version && e.key.set ) : e.kind === 'custom' ? !! e.base_url : e.needs_key ? e.key.set : e.saved;
+const NATIVES = [ 'anthropic', 'openai', 'google' ];
+const isNativeId = ( id: string ) => NATIVES.includes( id );
+const keyOf = ( id: string ): Key => ( isNativeId( id ) ? st[ id + '_key' ] : ents[ id ]?.key );
+const setKey = ( id: string, k: Key ) => {
+	if ( isNativeId( id ) ) st[ id + '_key' ] = k;
+	else ents[ id ].key = k;
 };
-/** The compatible connection is complete without a model (the model is the feature's choice, D8 §2). */
-const compatibleConfigured = () => {
-	const c = st.compatible;
-	const preset = PRESETS.find( ( x ) => x.id === c.preset );
-	const keyOk = st.compatible_key.set || ( preset && ! preset.needs_key );
-	return c.preset === 'azure' ? !! ( c.base_url && c.deployment && c.api_version && keyOk ) : !! ( c.base_url && keyOk );
-};
+const canEmbed = ( id: string ) => ( isNativeId( id ) ? id !== 'anthropic' : !! ents[ id ]?.embed );
+const isReady = ( id: string ) => ( isNativeId( id ) ? !! st[ id + '_key' ].set : !! ents[ id ] && configured( ents[ id ] ) );
+const modelFor = ( id: string ) => ( isNativeId( id ) ? st[ id + '_model' ] : st.provider_models?.[ id ] ?? '' );
 /** Providers::used_by() (D8 §7): the chatbot's answers and its search index, from its own settings. */
 const usedBy = ( id: string ) => {
 	const out: { feature: string; use: string; model: string; on: boolean }[] = [];
-	if ( st.provider === id ) out.push( { feature: 'chatbot', use: 'answers', model: id === 'compatible' ? st.compatible.model : st[ id + '_model' ], on: chatbotOn } );
+	if ( st.provider === id ) out.push( { feature: 'chatbot', use: 'answers', model: modelFor( id ), on: chatbotOn } );
 	const embed = st.embed_provider || st.provider;
-	if ( embed === id && [ 'openai', 'google', 'compatible' ].includes( id ) ) out.push( { feature: 'chatbot', use: 'search', model: id === 'openai' ? 'text-embedding-3-small' : id === 'google' ? 'gemini-embedding-001' : st.compatible.embed_model || '', on: chatbotOn } );
+	if ( embed === id && canEmbed( id ) ) out.push( { feature: 'chatbot', use: 'search', model: id === 'openai' ? 'text-embedding-3-small' : id === 'google' ? 'gemini-embedding-001' : st.embed_models?.[ id ] || '', on: chatbotOn } );
 	return out;
 };
 // D27 (WPD #111): each provider's last test, null after a new key or address. ?tested=ok|fail: every set-up provider
 // passed 5 minutes ago (Google 2 days ago) or failed.
 const tests: Record< string, { ok: boolean; at: string; code: string } | null > = {};
 if ( q.get( 'tested' ) ) {
-	for ( const id of [ 'anthropic', 'openai', 'google', 'compatible' ] ) tests[ id ] = { ok: q.get( 'tested' ) === 'ok', at: new Date( Date.now() - ( id === 'google' ? 2 * 86400e3 : 300e3 ) ).toISOString(), code: q.get( 'tested' ) === 'ok' ? 'ok' : 'status_401' };
+	for ( const id of [ ...NATIVES, ...Object.keys( ents ) ] ) tests[ id ] = { ok: q.get( 'tested' ) === 'ok', at: new Date( Date.now() - ( id === 'google' ? 2 * 86400e3 : 300e3 ) ).toISOString(), code: q.get( 'tested' ) === 'ok' ? 'ok' : 'status_401' };
 }
-const providersList = () => ( {
-	providers: [
-		{ id: 'anthropic', label: 'Anthropic', can: { stream: true, embed: false }, key: st.anthropic_key, models: REGISTRY.anthropic },
-		{ id: 'openai', label: 'OpenAI', can: { stream: true, embed: true }, key: st.openai_key, models: REGISTRY.openai },
-		{ id: 'google', label: 'Google', can: { stream: true, embed: true }, key: st.google_key, models: REGISTRY.google },
-		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady(), configured: compatibleConfigured(), connection: { preset: st.compatible.preset, base_url: st.compatible.base_url, api_version: st.compatible.api_version ?? '', deployment: st.compatible.deployment ?? '', test_model: st.compatible.test_model ?? '' } },
-	].map( ( p ) => ( { ...p, test: tests[ p.id ] ?? null, used_by: usedBy( p.id ), ...( p.id === 'compatible' ? {} : { ready: !! p.key.set, configured: !! p.key.set } ) } ) ),
-} );
-const providerItem = ( id: string ) => providersList().providers.find( ( p ) => p.id === id );
+const NATIVE_INFO: Record< string, [ string, boolean ] > = { anthropic: [ 'Anthropic', false ], openai: [ 'OpenAI', true ], google: [ 'Google', true ] };
+const item = ( id: string ) => {
+	const common = { test: tests[ id ] ?? null, used_by: usedBy( id ) };
+	if ( isNativeId( id ) ) {
+		const k = st[ id + '_key' ];
+		return { id, kind: 'native', label: NATIVE_INFO[ id ][ 0 ], can: { stream: true, embed: NATIVE_INFO[ id ][ 1 ] }, key: k, needs_key: true, models: REGISTRY[ id ], ready: !! k.set, configured: !! k.set, ...common };
+	}
+	const e = ents[ id ];
+	const ok = configured( e );
+	const pinHost = e.key.source === 'constant' && ( e.kind === 'custom' || e.id === 'azure' );
+	return {
+		id,
+		kind: e.kind,
+		label: e.label,
+		can: { stream: true, embed: e.embed },
+		key: pinHost ? e.key : { set: e.key.set, source: e.key.source, last4: e.key.last4 },
+		needs_key: e.needs_key,
+		models: e.models,
+		ready: ok,
+		configured: ok,
+		connection: { base_url: e.base_url, base_url_editable: e.editable, api_version: e.api_version, deployment: e.deployment, test_model: e.test_model, ...( e.kind === 'custom' ? { name: e.label } : {} ) },
+		...common,
+	};
+};
+const providersList = () => ( { providers: [ ...NATIVES, ...PRESET_DEFS.map( ( d ) => d[ 0 ] ), ...Object.keys( ents ).filter( ( id ) => id.startsWith( 'custom-' ) ) ].map( item ) } );
+const providerItem = ( id: string ) => item( id );
+const known = ( id: string ) => isNativeId( id ) || !! ents[ id ];
+const validUrl = ( u: string ) => /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test( u );
 const hostOfUrl = ( u = '' ) => {
 	try {
 		return new URL( u ).hostname.toLowerCase();
@@ -477,34 +517,69 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 		const moved = [ 'anthropic_key', 'openai_key', 'google_key', 'compatible_key' ].find( ( k ) => k in body ) ?? ( body.compatible && typeof body.compatible === 'object' ? [ 'preset', 'base_url', 'api_version', 'deployment' ].map( ( f ) => `compatible.${ f }` ).find( ( f ) => f.slice( 11 ) in ( body.compatible as object ) ) : undefined );
 		if ( moved ) throw fail( 400, 'moved_to_providers', 'Keys and connections are saved on AI API Provider.', moved );
 		// A provider that isn't set up can't be chosen; saving the current value again is never refused.
-		const notReady = ( id: unknown ) => typeof id === 'string' && [ 'anthropic', 'openai', 'google', 'compatible' ].includes( id ) && ! ( id === 'compatible' ? compatibleConfigured() : st[ id + '_key' ].set );
+		const notReady = ( id: unknown ) => typeof id === 'string' && known( id ) && ! isReady( id );
 		if ( 'provider' in body && body.provider !== st.provider && notReady( body.provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'provider' );
 		if ( 'embed_provider' in body && body.embed_provider !== st.embed_provider && notReady( body.embed_provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'embed_provider' );
 		// Merge into the stored profile without touching the request (the test log keeps a reference to it).
 		if ( body.compatible && typeof body.compatible === 'object' ) st.compatible = { ...st.compatible, ...( body.compatible as object ) };
+		// D30: partial maps, merged per provider id.
+		for ( const m of [ 'provider_models', 'embed_models' ] ) if ( body[ m ] && typeof body[ m ] === 'object' ) st[ m ] = { ...st[ m ], ...( body[ m ] as object ) };
 		if ( typeof body.budget_month_usd === 'number' ) pluginState.budget_month_usd = body.budget_month_usd;
 		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = body.delete_on_uninstall;
-		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && k !== 'compatible' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
+		for ( const [ k, v ] of Object.entries( body ) ) if ( ! [ 'instructions', 'compatible', 'provider_models', 'embed_models' ].includes( k ) && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
 		return JSON.parse( JSON.stringify( settingsState ) );
 	}
 	if ( p === '/admin/providers' && method === 'GET' ) return providersList();
-	// 1.1 (PR 3): save a key and/or the compatible connection; an empty key removes it (Providers::remove_key rules).
-	const saveProv = p.match( /^\/admin\/providers\/(anthropic|openai|google|compatible)$/ );
+	// D30: a new Custom entry (custom-<n>): a name and base URL, a key if the server asks for one.
+	if ( p === '/admin/providers/custom' && method === 'POST' ) {
+		const name = String( body.name ?? '' ).trim();
+		const base = String( body.base_url ?? '' ).trim();
+		if ( ! name || name.length > 60 ) throw fail( 400, 'invalid_setting', 'Give this provider a name.', 'name' );
+		if ( ! validUrl( base ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'base_url' );
+		const key = typeof body.key === 'string' && body.key.trim() ? { set: true, source: 'settings', last4: body.key.trim().slice( -4 ) } : undefined;
+		return item( addCustom( name, base, key ) );
+	}
+	// D30: deleting a Custom entry removes it whole (409 provider_in_use / confirm_clear as for keys).
+	const delCustom = p.match( /^\/admin\/providers\/(custom-\d+)$/ );
+	if ( delCustom && method === 'DELETE' ) {
+		const id = delCustom[ 1 ];
+		if ( ! ents[ id ] ) throw fail( 404, 'unknown_provider', 'No such provider.' );
+		const users = usedBy( id );
+		const on = users.filter( ( u ) => u.on );
+		if ( on.length ) throw { ...fail( 409, 'provider_in_use', 'A feature that is on uses this provider. Choose another provider there first.' ), data: { status: 409, used_by: on } };
+		if ( users.length && url.searchParams.get( 'confirm' ) !== '1' ) throw { ...fail( 409, 'confirm_clear', 'Turned-off features use this provider. Their provider choice will be cleared.' ), data: { status: 409, used_by: users } };
+		for ( const u of users ) {
+			if ( u.use === 'search' ) st.embed_provider = 'none';
+			else st.provider = '';
+		}
+		delete ents[ id ];
+		return { deleted: true, id };
+	}
+	// 1.1 (PR 3), D30: save a key and/or a service's connection; an empty key removes it (Providers::remove_key rules).
+	const saveProv = p.match( /^\/admin\/providers\/([a-z0-9-]+)$/ );
 	if ( saveProv && method === 'POST' ) {
 		const id = saveProv[ 1 ];
-		const conn = Object.fromEntries( [ 'preset', 'base_url', 'api_version', 'deployment' ].filter( ( f ) => typeof body[ f ] === 'string' ).map( ( f ) => [ f, String( body[ f ] ).trim() ] ) );
-		if ( id === 'compatible' && Object.keys( conn ).length ) {
-			if ( conn.base_url && ! /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test( conn.base_url ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'base_url' );
+		if ( ! known( id ) ) throw fail( 404, 'unknown_provider', 'No such provider.' );
+		const e = ents[ id ];
+		const conn = Object.fromEntries( [ 'base_url', 'api_version', 'deployment', 'name' ].filter( ( f ) => typeof body[ f ] === 'string' ).map( ( f ) => [ f, String( body[ f ] ).trim() ] ) );
+		if ( e && Object.keys( conn ).length ) {
+			if ( 'base_url' in conn && ! e.editable ) throw fail( 400, 'invalid_setting', 'This service\'s address is fixed.', 'base_url' );
+			if ( conn.base_url && ! validUrl( conn.base_url ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'base_url' );
+			if ( 'name' in conn && ( e.kind !== 'custom' || ! conn.name ) ) throw fail( 400, 'invalid_setting', 'Give this provider a name.', 'name' );
 			// D13: a saved key never follows the base URL to a new host.
-			if ( 'base_url' in conn && st.compatible_key.source === 'settings' && hostOfUrl( conn.base_url ) !== hostOfUrl( st.compatible.base_url ) && typeof body.key !== 'string' ) st.compatible_key = { set: false, source: 'none', last4: '' };
-			st.compatible = { ...st.compatible, ...conn };
+			if ( 'base_url' in conn && e.key.source === 'settings' && hostOfUrl( conn.base_url ) !== hostOfUrl( e.base_url ) && typeof body.key !== 'string' ) e.key = NO_KEY();
+			if ( 'base_url' in conn ) e.base_url = conn.base_url;
+			if ( 'api_version' in conn ) e.api_version = conn.api_version;
+			if ( 'deployment' in conn ) e.deployment = conn.deployment;
+			if ( 'name' in conn ) e.label = conn.name;
 		}
+		if ( e ) e.saved = true;
 		if ( typeof body.key === 'string' ) {
 			const key = body.key.trim();
 			if ( key ) {
 				if ( q.get( 'save' ) === 'fail' ) throw fail( 400, 'invalid_setting', 'That does not look like an API key.', 'key' );
-				st[ id + '_key' ] = { set: true, source: 'settings', last4: key.slice( -4 ) };
-			} else if ( st[ id + '_key' ].source === 'settings' ) {
+				setKey( id, { set: true, source: 'settings', last4: key.slice( -4 ) } );
+			} else if ( keyOf( id ).source === 'settings' ) {
 				const users = usedBy( id );
 				const on = users.filter( ( u ) => u.on );
 				if ( on.length ) throw { ...fail( 409, 'provider_in_use', 'A feature that is on uses this provider. Choose another provider there first.' ), data: { status: 409, used_by: on } };
@@ -513,10 +588,10 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 					if ( u.use === 'search' ) st.embed_provider = 'none';
 					else st.provider = '';
 				}
-				st[ id + '_key' ] = { set: false, source: 'none', last4: '' };
+				setKey( id, NO_KEY() );
 			}
 		}
-		if ( typeof body.key === 'string' || ( id === 'compatible' && Object.keys( conn ).length ) ) tests[ id ] = null;
+		if ( typeof body.key === 'string' || Object.keys( conn ).length ) tests[ id ] = null;
 		return providerItem( id );
 	}
 	if ( p === '/admin/plugin' && method === 'GET' ) {
@@ -533,26 +608,25 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = st.delete_on_uninstall = body.delete_on_uninstall;
 		return { ...pluginState };
 	}
-	const prov = p.match( /^\/admin\/providers\/(anthropic|openai|google|compatible)\/(test|models\/refresh)$/ );
+	const prov = p.match( /^\/admin\/providers\/([a-z0-9-]+)\/(test|models\/refresh)$/ );
 	if ( prov && method === 'POST' ) {
 		const [ , id, action ] = prov;
+		if ( ! known( id ) ) throw fail( 404, 'unknown_provider', 'No such provider.' );
+		const e = ents[ id ];
 		if ( action === 'test' ) {
-			// The D8 fix (WPD #89): an unused compatible provider tests with { model } or its saved test_model.
-			if ( id === 'compatible' ) {
-				const c = st.compatible;
-				const preset = PRESETS.find( ( x ) => x.id === c.preset );
-				if ( ! c.base_url ) return { ok: false, code: 'no_base_url', message: 'Fill in the base URL first.', latency_ms: 0 };
-				if ( ! st.compatible_key.set && ( ! preset || preset.needs_key ) ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
-				if ( c.preset === 'azure' ) {
-					if ( ! c.deployment || ! c.api_version ) return { ok: false, code: 'not_configured', message: 'Fill in the Azure deployment and API version first.', latency_ms: 0 };
+			// The D8 fix (WPD #89): an unused service tests with { model } or its saved test_model.
+			if ( e ) {
+				if ( ! e.base_url ) return { ok: false, code: 'no_base_url', message: 'Fill in the base URL first.', latency_ms: 0 };
+				if ( ! e.key.set && e.needs_key ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
+				if ( id === 'azure' ) {
+					if ( ! e.deployment || ! e.api_version ) return { ok: false, code: 'not_configured', message: 'Fill in the Azure deployment and API version first.', latency_ms: 0 };
 				} else {
 					const asked = typeof body.model === 'string' ? body.model : '';
-					if ( asked && ! liveCompatible.some( ( m ) => ( m as { id: string } ).id === asked ) ) return { ok: false, code: 'bad_model', message: 'That model isn\'t in the loaded list. Load models again.', latency_ms: 0 };
-					if ( asked ) c.test_model = asked;
-					if ( ! c.test_model ) return { ok: false, code: 'needs_model', message: 'Load models, then pick one to test with.', latency_ms: 0 };
+					if ( asked && ! e.models.some( ( m ) => ( m as { id: string } ).id === asked ) ) return { ok: false, code: 'bad_model', message: 'That model isn\'t in the loaded list. Load models again.', latency_ms: 0 };
+					if ( asked ) e.test_model = asked;
+					if ( ! e.test_model ) return { ok: false, code: 'needs_model', message: 'Load models, then pick one to test with.', latency_ms: 0 };
 				}
-			}
-			if ( id !== 'compatible' && ! st[ id + '_key' ].set ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
+			} else if ( ! st[ id + '_key' ].set ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
 			if ( q.get( 'test' ) === 'fail' ) {
 				tests[ id ] = { ok: false, at: new Date().toISOString(), code: 'status_401' };
 				return { ok: false, code: 'status_401', message: 'Invalid API key.', latency_ms: 312 };
@@ -561,15 +635,12 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			tests[ id ] = { ok: true, at: new Date().toISOString(), code: 'ok' };
 			return { ok: true, code: 'ok', message: '', latency_ms: 640 };
 		}
-		if ( id !== 'compatible' ) return { models: REGISTRY[ id ] };
-		if ( st.compatible.preset === 'azure' ) throw fail( 400, 'not_supported', 'Azure lists no models: type the deployment name.' );
-		if ( ! st.compatible.base_url ) throw fail( 400, 'not_configured', 'Set the base URL first.' );
-		liveCompatible = [
-			{ id: 'mistral-large-latest', label: 'mistral-large-latest', context: 128000, price: null, price_source: 'unknown' },
-			{ id: 'mistral-small-latest', label: 'mistral-small-latest', context: 32000, price: { in: 0.1, out: 0.3 }, price_source: 'registry' },
-		];
-		st.models.compatible = liveCompatible.map( ( m ) => ( { id: ( m as { id: string } ).id, label: ( m as { id: string } ).id, default: false } ) );
-		return { models: liveCompatible };
+		if ( ! e ) return { models: REGISTRY[ id ] };
+		if ( id === 'azure' ) throw fail( 400, 'not_supported', 'Azure lists no models: type the deployment name.' );
+		if ( ! e.base_url ) throw fail( 400, 'not_configured', 'Set the base URL first.' );
+		e.models = big.length ? big : id === 'openrouter' ? [ { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', context: 400000, price: { in: 0.25, out: 2 }, price_source: 'live' }, ...LIVE ] : LIVE;
+		st.models[ id ] = e.models.map( ( m ) => ( { id: ( m as { id: string } ).id, label: ( m as { id: string } ).id, default: false } ) );
+		return { models: e.models };
 	}
 	if ( p === '/admin/index/status' && method === 'GET' ) {
 		advanceIndex();

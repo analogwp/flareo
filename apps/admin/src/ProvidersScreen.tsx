@@ -1,29 +1,83 @@
 /**
  * 1.1 (D8, D10, D12; D19: now Connections → API Providers): the provider keys, Core and always on. Every provider's key and connection in one
- * place: the key by where it comes from (wp-config.php, saved here, WordPress Connectors), the OpenAI-compatible
- * connection, "Used by" (which features point at it), Test and Load models (admin clicks only, §9a row 7: nothing
- * here calls a provider by itself). Below: the site's monthly budget and Plugin data (delete on uninstall).
- * Saves go to /admin/providers/{id} and /admin/plugin (Core), never /admin/settings (the chatbot module's).
+ * place: the key by where it comes from (wp-config.php, saved here, WordPress Connectors), a service's connection,
+ * "Used by" (which features point at it), Test and Load models (admin clicks only, §9a row 7: nothing here calls a
+ * provider by itself). D30: each OpenAI-compatible service is its own provider (OpenRouter, Mistral, xAI, Perplexity,
+ * Azure OpenAI, Ollama, LM Studio), and Custom (OpenAI-compatible) can be added several times (custom-<n>), each
+ * with a name and base URL. Saves go to /admin/providers/{id} and /admin/plugin (Core), never /admin/settings.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { chatbotUrl, errorText, get, post, type ApiError } from './api';
-import { PROVIDER_LABELS, priceNote } from './Providers';
+import { createInterpolateElement } from '@wordpress/element';
+import { chatbotUrl, del, errorText, get, post, type ApiError } from './api';
+import { isNative, labelOf, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import { Select, modelOptions } from './Select';
-import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
+import type { KeyStatus, PluginData, ProviderConnection, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
 import { Icon, LoadError, MakerCard, Modal, Notice, Row, SkeletonRows, showToast, Spinner } from './ui';
 
-type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
-const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
+type Connection = Required< Pick< ProviderConnection, 'base_url' | 'api_version' | 'deployment' | 'name' > >;
+const NO_CONNECTION: Connection = { base_url: '', api_version: '', deployment: '', name: '' };
+const CONN_FIELDS = Object.keys( NO_CONNECTION ) as ( keyof Connection )[];
 
-const CONSTANTS: Record< ProviderId, string > = {
-	anthropic: 'P21_FLAREO_ANTHROPIC_KEY',
-	openai: 'P21_FLAREO_OPENAI_KEY',
-	google: 'P21_FLAREO_GOOGLE_KEY',
-	compatible: 'P21_FLAREO_COMPATIBLE_KEY',
+/** "Add provider" → Custom: a new entry the server names custom-<n> on save (POST /admin/providers/custom). */
+const NEW_CUSTOM = 'custom';
+const isCustom = ( id: string ) => id === NEW_CUSTOM || id.startsWith( 'custom-' );
+/** Keyless services on this server (D30: no key field at all). */
+const LOCAL = [ 'ollama', 'lmstudio' ];
+
+/** D30: wp-config constants. Custom entries have none of their own; the migrated one keeps P21_FLAREO_COMPATIBLE_KEY. */
+const constantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_KEY' : `P21_FLAREO_${ id.toUpperCase() }_KEY` );
+const hostConstantOf = ( id: string ) => ( isCustom( id ) ? 'P21_FLAREO_COMPATIBLE_HOST' : `P21_FLAREO_${ id.toUpperCase() }_HOST` );
+
+/** D30 Add list (SMM 18 §14): label · muted hint. */
+const ADD_LABEL: Record< string, string > = {
+	anthropic: __( 'Anthropic', 'flareo' ),
+	openai: __( 'OpenAI', 'flareo' ),
+	google: __( 'Google', 'flareo' ),
+	[ NEW_CUSTOM ]: __( 'Custom (OpenAI-compatible)', 'flareo' ),
 };
-const COMPATIBLE_HOST = 'P21_FLAREO_COMPATIBLE_HOST';
+const ADD_HINT: Record< string, string > = {
+	anthropic: __( 'Claude models', 'flareo' ),
+	openai: __( 'GPT models', 'flareo' ),
+	google: __( 'Gemini models', 'flareo' ),
+	openrouter: __( 'Many providers\' models with one key', 'flareo' ),
+	mistral: __( 'Mistral models', 'flareo' ),
+	xai: __( 'Grok models', 'flareo' ),
+	perplexity: __( 'Sonar models, with web search', 'flareo' ),
+	azure: __( 'Your own Azure deployment', 'flareo' ),
+	ollama: __( 'Local models, no key needed', 'flareo' ),
+	lmstudio: __( 'Local models, no key needed', 'flareo' ),
+	[ NEW_CUSTOM ]: __( 'Any service with an OpenAI-style API. You can add more than one.', 'flareo' ),
+};
+
+/** D30: where to get each key (SMM 18 §14). Links open in a new tab. */
+const KEY_LINK: Record< string, [ string, string ] > = {
+	anthropic: [ __( 'Get a key in the <a>Claude Console</a>.', 'flareo' ), 'https://platform.claude.com/settings/keys' ],
+	openai: [ __( 'Get a key on the <a>OpenAI API keys page</a>.', 'flareo' ), 'https://platform.openai.com/api-keys' ],
+	google: [ __( 'Get a key in <a>Google AI Studio</a>.', 'flareo' ), 'https://aistudio.google.com/apikey' ],
+	openrouter: [ __( 'Get a key on <a>OpenRouter\'s Keys page</a>.', 'flareo' ), 'https://openrouter.ai/keys' ],
+	mistral: [ __( 'Get a key in the <a>Mistral console</a>.', 'flareo' ), 'https://console.mistral.ai/api-keys' ],
+	xai: [ __( 'Get a key in the <a>xAI console</a>.', 'flareo' ), 'https://console.x.ai' ],
+	perplexity: [ __( 'Get a key in the <a>Perplexity API console</a>.', 'flareo' ), 'https://console.perplexity.ai' ],
+};
+const KEY_NOTE: Record< string, string > = {
+	azure: __( 'In the Azure portal, open your Azure OpenAI resource, then Keys and Endpoint.', 'flareo' ),
+	ollama: __( 'Runs on this server, so no key is needed. Ollama must be running on port 11434.', 'flareo' ),
+	lmstudio: __( 'Runs on this server, so no key is needed. Start LM Studio\'s local server on port 1234.', 'flareo' ),
+};
+function KeyHint( { id }: { id: string } ) {
+	const link = KEY_LINK[ id ];
+	if ( ! link ) return KEY_NOTE[ id ] ? <p className="setting__note">{ KEY_NOTE[ id ] }</p> : null;
+	return (
+		<p className="setting__note">
+			{ createInterpolateElement( link[ 0 ], {
+				// eslint-disable-next-line jsx-a11y/anchor-has-content -- the text comes from the string.
+				a: <a href={ link[ 1 ] } target="_blank" rel="noopener noreferrer" />,
+			} ) }
+		</p>
+	);
+}
 
 const FEATURES: Record< string, string > = {
 	chatbot: __( 'AI Chatbot', 'flareo' ),
@@ -46,9 +100,20 @@ const hostOf = ( url = '' ) => {
 	}
 };
 
-/** D27: set up = a feature could pick it (Providers::pickable), or its key needs pasting again, or compatible has a saved address. */
-const isSetUp = ( p: ProviderInfo ) => p.key?.source === 'unreadable' || !! ( p.configured ?? p.ready ?? p.key?.set ) || ( p.id === 'compatible' && !! p.connection?.base_url );
-const labelOf = ( p: ProviderInfo ) => PROVIDER_LABELS[ p.id ] ?? p.label;
+/** D27: set up = a feature could pick it (Providers::pickable), or its key needs pasting again. D30: a Custom entry
+ *  stays until it's deleted; Azure counts once it has its address (it isn't complete without a deployment). */
+const isSetUp = ( p: ProviderInfo ) =>
+	p.key?.source === 'unreadable' || !! ( p.configured ?? p.ready ?? p.key?.set ) || isCustom( p.id ) || ( p.id === 'azure' && !! p.connection?.base_url );
+
+/** The card for a Custom entry that isn't saved yet. */
+const newCustom = (): ProviderInfo => ( {
+	id: NEW_CUSTOM as ProviderInfo[ 'id' ],
+	kind: 'custom',
+	label: __( 'Custom (OpenAI-compatible)', 'flareo' ),
+	can: { stream: true, embed: true },
+	needs_key: false,
+	connection: { base_url: '', base_url_editable: true, name: '' },
+} );
 
 /** "5 mins ago" (like human_time_diff), from the server's ISO time. */
 const ago = ( iso: string ) => {
@@ -80,10 +145,10 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const q = new URLSearchParams( window.location.search );
-	const [ open, setOpen ] = useState< ProviderId | null >( null );
-	const [ adding, setAdding ] = useState< ProviderId | null >( null );
+	const [ open, setOpen ] = useState< string | null >( null );
+	const [ adding, setAdding ] = useState< string | null >( null );
 	const [ picking, setPicking ] = useState( q.get( 'add' ) === '1' );
-	const [ savedNote, setSavedNote ] = useState< ProviderId | null >( null );
+	const [ savedNote, setSavedNote ] = useState< string | null >( null );
 	const [ ask, setAsk ] = useState< { label: string; go: () => void } | null >( null );
 	const [ focus, setFocus ] = useState< string | null >( null );
 	const dirty = useRef( false );
@@ -106,7 +171,7 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 		setFocus( null );
 	}, [ focus, list, open, adding, picking ] );
 	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? { ...p, ...item } : p ) ) );
-	const current = list?.find( ( p ) => p.id === ( adding ?? open ) );
+	const current = adding === NEW_CUSTOM ? newCustom() : list?.find( ( p ) => p.id === ( adding ?? open ) );
 	/** Unsaved edits in the open card: ask first (SMM §13), then go. */
 	const guard = ( go: () => void ) => {
 		if ( dirty.current && current ) setAsk( { label: labelOf( current ), go } );
@@ -117,11 +182,13 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 		setSavedNote( null );
 	};
 	const rows = ( list ?? [] ).filter( isSetUp ).sort( ( a, b ) => labelOf( a ).localeCompare( labelOf( b ) ) );
-	const free = ( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding );
+	// The Add list: every provider not set up yet, in the server's order, and Custom always (D30).
+	const free = [ ...( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding ), ...( adding === NEW_CUSTOM ? [] : [ newCustom() ] ) ];
 	const section = ( p: ProviderInfo, isNew = false ) => (
 		<ProviderSection
 			key={ p.id }
 			info={ p }
+			names={ ( list ?? [] ).filter( ( x ) => x.id !== p.id ).map( labelOf ) }
 			isNew={ isNew }
 			savedNote={ savedNote === p.id }
 			onDirty={ ( d ) => ( dirty.current = d ) }
@@ -134,9 +201,18 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 				} )
 			}
 			onSaved={ ( item, text ) => {
-				replace( item );
 				setToast( text );
 				dirty.current = false;
+				if ( ( p.id as string ) === NEW_CUSTOM ) {
+					// The server named it custom-<n>: a new row, open, with the next step.
+					setList( ( l ) => [ ...( l ?? [] ), item ] );
+					setAdding( null );
+					setOpen( item.id );
+					setSavedNote( item.id );
+					setFocus( `flareo-prow-${ item.id }` );
+					return;
+				}
+				replace( item );
 				const now = { ...p, ...item };
 				if ( isNew && isSetUp( now ) ) {
 					setAdding( null );
@@ -148,6 +224,15 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 					setOpen( null );
 					setSavedNote( null );
 				}
+			} }
+			onRemoved={ () => {
+				// A Custom entry deleted: its row goes (D30).
+				setList( ( l ) => ( l ?? [] ).filter( ( x ) => x.id !== p.id ) );
+				leave();
+				setOpen( null );
+				/* translators: %s: the provider's name. */
+				setToast( sprintf( __( '%s removed.', 'flareo' ), labelOf( p ) ) );
+				setFocus( 'flareo-add-open' );
 			} }
 			onTested={ ( r ) => {
 				replace( { ...p, test: { ok: r.ok, at: new Date().toISOString(), code: r.code } } );
@@ -197,7 +282,7 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 							{ rows.map( ( p ) => {
 								const isOpen = open === p.id;
 								const id = `flareo-prow-${ p.id }`;
-								const preset = p.id === 'compatible' ? p.presets?.find( ( x ) => x.id === p.connection?.preset )?.label : '';
+								const preset = isCustom( p.id ) ? __( 'Custom', 'flareo' ) : '';
 								const source = p.key?.source === 'constant' ? __( 'from wp-config.php', 'flareo' ) : p.key?.source === 'connectors' ? __( 'from Connectors', 'flareo' ) : '';
 								const users = [ ...new Set( ( p.used_by ?? [] ).map( featureName ) ) ];
 								return (
@@ -221,7 +306,7 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 										>
 											<span className="prow__title" id={ `${ id }-title` }>
 												{ labelOf( p ) }
-												{ preset && <span className="prow__preset">· { preset }</span> }
+												{ preset && <span className="prow__preset">{ preset }</span> }
 												<StatusBadge info={ p } />
 											</span>
 											<span className="prow__meta" id={ `${ id }-meta` }>
@@ -293,13 +378,13 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 														label={ __( 'Add provider', 'flareo' ) }
 														placeholder={ __( 'Choose a provider', 'flareo' ) }
 														value=""
-														options={ free.map( ( p ) => ( { value: p.id, label: labelOf( p ), id: p.id === 'compatible' ? __( 'OpenRouter, Azure, Ollama and others', 'flareo' ) : undefined } ) ) }
+														options={ free.map( ( p ) => ( { value: p.id, label: ADD_LABEL[ p.id ] ?? labelOf( p ), id: ADD_HINT[ p.id ] } ) ) }
 														onChange={ ( v ) =>
 															guard( () => {
 																leave();
 																setOpen( null );
 																setPicking( false );
-																setAdding( v as ProviderId );
+																setAdding( v );
 																setFocus( `flareo-provider-${ v }` );
 															} )
 														}
@@ -377,47 +462,55 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 
 type SectionProps = {
 	info: ProviderInfo;
+	/** The other providers' names (a Custom name must be new, D30). */
+	names: string[];
 	isNew: boolean;
 	savedNote: boolean;
 	onDirty: ( dirty: boolean ) => void;
 	onCancel: () => void;
 	onSaved: ( item: ProviderInfo, text: string ) => void;
+	onRemoved?: () => void;
 	onTested: ( r: ProviderTest ) => void;
 };
 
-function ProviderSection( { info, isNew, savedNote, onDirty, onCancel, onSaved, onTested }: SectionProps ) {
-	const id = info.id;
-	const label = PROVIDER_LABELS[ id ] ?? info.label;
+function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, onSaved, onRemoved, onTested }: SectionProps ) {
+	const id = info.id as string;
+	const label = labelOf( info );
+	const custom = isCustom( id );
+	const native = isNative( id );
 	const status: KeyStatus = info.key ?? { set: false, source: 'none', last4: '' };
-	const saved: Connection = { ...NO_CONNECTION, ...info.connection };
+	const saved: Connection = { ...NO_CONNECTION, ...info.connection, name: info.connection?.name ?? ( custom && ! isNew ? info.label : '' ) };
 	const [ key, setKey ] = useState( '' );
 	const [ conn, setConn ] = useState< Connection >( saved );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	const [ nameError, setNameError ] = useState( '' );
 	const [ blocked, setBlocked ] = useState< ProviderUse[] | null >( null );
-	const [ confirming, setConfirming ] = useState( false );
+	const [ confirming, setConfirming ] = useState< 'key' | 'entry' | null >( null );
 	// A new answer from the server (after a save) is the new baseline.
-	useEffect( () => setConn( { ...NO_CONNECTION, ...info.connection } ), [ info.connection ] );
+	useEffect( () => setConn( { ...NO_CONNECTION, ...info.connection, name: info.connection?.name ?? ( custom && ! isNew ? info.label : '' ) } ), [ info.connection ] ); // eslint-disable-line react-hooks/exhaustive-deps
 
-	const connChanged = id === 'compatible' && ( Object.keys( NO_CONNECTION ) as ( keyof Connection )[] ).some( ( f ) => ( conn[ f ] ?? '' ) !== ( saved[ f ] ?? '' ) );
-	const dirty = key.trim() !== '' || connChanged;
+	const connChanged = ! native && CONN_FIELDS.some( ( f ) => ( conn[ f ] ?? '' ) !== ( saved[ f ] ?? '' ) );
+	// A new keyless service (Ollama, LM Studio) saves its address as it is.
+	const local = LOCAL.includes( id );
+	const dirty = key.trim() !== '' || connChanged || ( isNew && local );
 	useEffect( () => {
-		onDirty( dirty );
-	}, [ dirty ] ); // eslint-disable-line react-hooks/exhaustive-deps
-	const preset = info.presets?.find( ( x ) => x.id === conn.preset );
-	const needsKey = id !== 'compatible' || preset?.needs_key !== false;
+		onDirty( dirty && ! ( isNew && local && ! connChanged ) );
+	}, [ dirty, connChanged ] ); // eslint-disable-line react-hooks/exhaustive-deps
+	const needsKey = info.needs_key ?? ! ( local || custom );
 	const uses = info.used_by ?? [];
+	const azure = id === 'azure';
 	// D8: "add a key, test it" works before any feature picks a model. Test sends a model from the loaded list (first by
 	// default, else the one last tested); the server saves it as the provider's test model. Azure tests its deployment.
-	const testable = id === 'compatible' && conn.preset !== 'azure' ? info.models ?? [] : [];
+	const testable = ! native && ! azure ? info.models ?? [] : [];
 	const [ testModel, setTestModel ] = useState( '' );
-	const pickedModel = [ testModel, saved.test_model ?? '' ].find( ( m ) => m && testable.some( ( x ) => x.id === m ) ) ?? testable[ 0 ]?.id ?? '';
+	const pickedModel = [ testModel, info.connection?.test_model ?? '' ].find( ( m ) => m && testable.some( ( x ) => x.id === m ) ) ?? testable[ 0 ]?.id ?? '';
 	const save = async ( body: Record< string, unknown >, text: string ): Promise< boolean > => {
 		setBusy( true );
 		setError( '' );
 		setBlocked( null );
 		try {
-			const item = await post< ProviderInfo >( `/admin/providers/${ id }`, body );
+			const item = isNew && custom ? await post< ProviderInfo >( '/admin/providers/custom', body ) : await post< ProviderInfo >( `/admin/providers/${ id }`, body );
 			setKey( '' );
 			onSaved( item, text );
 			return true;
@@ -431,21 +524,61 @@ function ProviderSection( { info, isNew, savedNote, onDirty, onCancel, onSaved, 
 		}
 	};
 	const submit = () => {
+		if ( custom ) {
+			const name = conn.name.trim();
+			if ( ! name ) {
+				setNameError( __( 'Give this provider a name.', 'flareo' ) );
+				document.getElementById( `flareo-name-${ id }` )?.focus();
+				return;
+			}
+			if ( names.some( ( n ) => n.trim().toLowerCase() === name.toLowerCase() ) ) {
+				/* translators: %s: the name typed. */
+				setNameError( sprintf( __( 'You already have a provider called %s. Choose another name.', 'flareo' ), name ) );
+				document.getElementById( `flareo-name-${ id }` )?.focus();
+				return;
+			}
+		}
+		setNameError( '' );
 		const body: Record< string, unknown > = {};
 		if ( key.trim() ) body.key = key.trim();
 		// The connection fields only: the test model is saved by Test (D8).
-		if ( connChanged ) for ( const f of Object.keys( NO_CONNECTION ) as ( keyof Connection )[] ) body[ f ] = conn[ f ];
+		if ( isNew && custom ) Object.assign( body, { name: conn.name.trim(), base_url: conn.base_url } );
+		else if ( connChanged || ( isNew && local ) ) {
+			for ( const f of CONN_FIELDS ) {
+				if ( f === 'name' ? ! custom : f !== 'base_url' && ! azure ) continue;
+				if ( f === 'base_url' && info.connection?.base_url_editable === false ) continue;
+				body[ f ] = f === 'name' ? conn.name.trim() : conn[ f ];
+			}
+		}
 		/* translators: %s: provider name. */
-		void save( body, sprintf( __( '%s saved.', 'flareo' ), label ) );
+		void save( body, sprintf( __( '%s saved.', 'flareo' ), custom ? conn.name.trim() || label : label ) );
 	};
-	const remove = () => {
+	const removeKey = () => {
 		const on = uses.filter( ( u ) => u.on );
 		if ( on.length ) {
 			setBlocked( on );
 			return;
 		}
-		setConfirming( true );
+		setConfirming( 'key' );
 	};
+	/** D30: a Custom entry is deleted whole (name, address and key). */
+	const removeEntry = async () => {
+		setBusy( true );
+		setError( '' );
+		try {
+			await del( `/admin/providers/${ id }${ uses.length ? '?confirm=1' : '' }` );
+			setConfirming( null );
+			onRemoved?.();
+		} catch ( e ) {
+			const err = e as ApiError & { data?: { used_by?: ProviderUse[] } };
+			setConfirming( null );
+			if ( err?.code === 'provider_in_use' ) setBlocked( err.data?.used_by ?? uses.filter( ( u ) => u.on ) );
+			else setError( errorText( e ) );
+		} finally {
+			setBusy( false );
+		}
+	};
+	const savedYet = ! ( isNew && custom );
 
 	return (
 		<div className="stack provider" data-provider={ id }>
@@ -458,21 +591,27 @@ function ProviderSection( { info, isNew, savedNote, onDirty, onCancel, onSaved, 
 				</div>
 			) }
 			<div className="settings">
-				{ id === 'compatible' && <ConnectionRows info={ info } conn={ conn } setConn={ setConn } /> }
-				<KeyRow id={ id } status={ status } value={ key } onChange={ setKey } needsKey={ needsKey } hostChange={ id === 'compatible' && hostOf( conn.base_url ) !== hostOf( saved.base_url ) } onRemove={ remove } busy={ busy } />
+				{ ! native && <ConnectionRows id={ id } info={ info } conn={ conn } setConn={ setConn } nameError={ nameError } setNameError={ setNameError } /> }
+				{ local ? (
+					<Row label={ __( 'API key', 'flareo' ) }>
+						<KeyHint id={ id } />
+					</Row>
+				) : (
+					<KeyRow id={ id } status={ status } value={ key } onChange={ setKey } needsKey={ needsKey } hostChange={ ( custom || azure ) && hostOf( conn.base_url ) !== hostOf( saved.base_url ) } onRemove={ removeKey } busy={ busy } />
+				) }
 				{ uses.length > 0 && (
 					<Row label={ __( 'Used by', 'flareo' ) }>
 						<UsedBy uses={ uses } />
 					</Row>
 				) }
 				{ testable.length > 0 && (
-					<Row label={ __( 'Model to test with', 'flareo' ) } htmlFor="flareo-test-model" hint={ __( 'Only for Test connection. Each feature picks its own model.', 'flareo' ) }>
-						<Select id="flareo-test-model" width="wide" label={ __( 'Model to test with', 'flareo' ) } searchPlaceholder={ __( 'Search models…', 'flareo' ) } value={ pickedModel } onChange={ setTestModel } options={ modelOptions( testable.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) } />
+					<Row label={ __( 'Model to test with', 'flareo' ) } htmlFor={ `flareo-test-model-${ id }` } hint={ __( 'Only for Test connection. Each feature picks its own model.', 'flareo' ) }>
+						<Select id={ `flareo-test-model-${ id }` } width="wide" label={ __( 'Model to test with', 'flareo' ) } searchPlaceholder={ __( 'Search models…', 'flareo' ) } value={ pickedModel } onChange={ setTestModel } options={ modelOptions( testable.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) } />
 					</Row>
 				) }
 				<Row label="">
 					<div className="setting__inline">
-						<button type="button" className="button button--primary" disabled={ ! dirty || busy } onClick={ submit } aria-describedby={ `flareo-provider-${ id }` }>
+						<button type="button" className="button button--primary" disabled={ ! dirty || busy } onClick={ submit } aria-describedby={ isNew ? `flareo-provider-${ id }` : undefined }>
 							{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save', 'flareo' ) }
 						</button>
 						{ isNew ? (
@@ -489,35 +628,55 @@ function ProviderSection( { info, isNew, savedNote, onDirty, onCancel, onSaved, 
 										setKey( '' );
 										setConn( saved );
 										setError( '' );
+										setNameError( '' );
 									} }
 								>
 									{ __( 'Discard', 'flareo' ) }
 								</button>
 							)
 						) }
-						{ id === 'compatible' && <LoadModels info={ info } dirty={ dirty } azure={ conn.preset === 'azure' } onLoaded={ ( models ) => onSaved( { ...info, models }, sprintf( /* translators: %s: number of models. */ __( '%s models loaded.', 'flareo' ), String( models.length ) ) ) } /> }
-						<TestButton id={ id } dirty={ dirty } onResult={ onTested } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel && ! saved.test_model } />
+						{ savedYet && ! native && ! azure && <LoadModels id={ id } info={ info } dirty={ dirty } onLoaded={ ( models ) => onSaved( { ...info, models }, sprintf( /* translators: %s: number of models. */ __( '%s models loaded.', 'flareo' ), String( models.length ) ) ) } /> }
+						{ savedYet && <TestButton id={ id } dirty={ dirty } onResult={ onTested } model={ native ? '' : pickedModel } needsModel={ ! native && ! azure && !! saved.base_url && ! pickedModel && ! info.connection?.test_model } /> }
+						{ custom && ! isNew && (
+							<button type="button" className="button button--link" onClick={ () => setConfirming( 'entry' ) } disabled={ busy }>
+								{ __( 'Remove provider', 'flareo' ) }
+							</button>
+						) }
 					</div>
 					<div role="status" aria-live="polite">
 						{ savedNote && ! dirty && <Notice kind="info">{ __( 'Saved. Test the connection to finish.', 'flareo' ) }</Notice> }
 						{ error && <Notice kind="danger">{ error }</Notice> }
-						{ blocked && <InUse label={ label } uses={ blocked } /> }
+						{ blocked && <InUse label={ label } uses={ blocked } custom={ custom } /> }
 					</div>
 				</Row>
 			</div>
-			{ confirming && (
-				<RemoveKeyDialog
-					label={ label }
-					uses={ uses }
-					busy={ busy }
-					onClose={ () => setConfirming( false ) }
-					onConfirm={ async () => {
+			{ confirming &&
+				( confirming === 'entry' ? (
+					<RemoveDialog
+						title={ /* translators: %s: the provider's name. */ sprintf( __( 'Remove %s?', 'flareo' ), label ) }
+						text={ __( 'Its name, address and key are deleted from this site. Features that use it need a new provider.', 'flareo' ) }
+						action={ __( 'Remove', 'flareo' ) }
+						uses={ uses }
+						busy={ busy }
+						onClose={ () => setConfirming( null ) }
+						onConfirm={ () => void removeEntry() }
+					/>
+				) : (
+					<RemoveDialog
 						/* translators: %s: provider name. */
-						await save( { key: '', confirm: uses.length > 0 }, sprintf( __( 'The saved %s key was removed.', 'flareo' ), label ) );
-						setConfirming( false );
-					} }
-				/>
-			) }
+						title={ sprintf( __( 'Remove the saved %s key?', 'flareo' ), label ) }
+						text={ __( 'The key is deleted from this site. A key in wp-config.php or WordPress Connectors is not affected.', 'flareo' ) }
+						action={ __( 'Remove key', 'flareo' ) }
+						uses={ uses }
+						busy={ busy }
+						onClose={ () => setConfirming( null ) }
+						onConfirm={ async () => {
+							/* translators: %s: provider name. */
+							await save( { key: '', confirm: uses.length > 0 }, sprintf( __( 'The saved %s key was removed.', 'flareo' ), label ) );
+							setConfirming( null );
+						} }
+					/>
+				) ) }
 		</div>
 	);
 }
@@ -546,10 +705,12 @@ function UsedBy( { uses }: { uses: ProviderUse[] } ) {
 }
 
 /** 409 provider_in_use: what uses it, with a link to change each one first. */
-function InUse( { label, uses }: { label: string; uses: ProviderUse[] } ) {
+function InUse( { label, uses, custom }: { label: string; uses: ProviderUse[]; custom?: boolean } ) {
 	return (
 		<Notice kind="warning">
-			{ /* translators: %s: provider name. */ sprintf( __( 'The %s key can\'t be removed while a feature that is on uses it. Choose another provider there first:', 'flareo' ), label ) }
+			{ custom
+				? /* translators: %s: provider name. */ sprintf( __( '%s can\'t be removed while a feature that is on uses it. Choose another provider there first:', 'flareo' ), label )
+				: /* translators: %s: provider name. */ sprintf( __( 'The %s key can\'t be removed while a feature that is on uses it. Choose another provider there first:', 'flareo' ), label ) }
 			<ul className="used-by used-by--notice">
 				{ uses.map( ( u, i ) => {
 					const url = featureUrl( u );
@@ -564,11 +725,11 @@ function InUse( { label, uses }: { label: string; uses: ProviderUse[] } ) {
 	);
 }
 
-function RemoveKeyDialog( { label, uses, busy, onClose, onConfirm }: { label: string; uses: ProviderUse[]; busy: boolean; onClose: () => void; onConfirm: () => void } ) {
+/** Remove a saved key, or (D30) a whole Custom entry. Turned-off features that use it are listed: their choice is cleared. */
+function RemoveDialog( { title, text, action, uses, busy, onClose, onConfirm }: { title: string; text: string; action: string; uses: ProviderUse[]; busy: boolean; onClose: () => void; onConfirm: () => void } ) {
 	return (
 		<Modal
-			/* translators: %s: provider name. */
-			title={ sprintf( __( 'Remove the saved %s key?', 'flareo' ), label ) }
+			title={ title }
 			onClose={ onClose }
 			footer={
 				<>
@@ -576,12 +737,12 @@ function RemoveKeyDialog( { label, uses, busy, onClose, onConfirm }: { label: st
 						{ __( 'Cancel', 'flareo' ) }
 					</button>
 					<button type="button" className="button button--danger" onClick={ onConfirm } disabled={ busy }>
-						{ busy ? __( 'Removing…', 'flareo' ) : __( 'Remove key', 'flareo' ) }
+						{ busy ? __( 'Removing…', 'flareo' ) : action }
 					</button>
 				</>
 			}
 		>
-			<p>{ __( 'The key is deleted from this site. A key in wp-config.php or WordPress Connectors is not affected.', 'flareo' ) }</p>
+			<p>{ text }</p>
 			{ uses.length > 0 && (
 				<Notice kind="warning">
 					{ __( 'Turned-off features use this provider. Their provider choice will be cleared, so pick one again when you turn them back on:', 'flareo' ) }
@@ -598,31 +759,67 @@ function RemoveKeyDialog( { label, uses, busy, onClose, onConfirm }: { label: st
 	);
 }
 
-/** The OpenAI-compatible connection: preset, base URL; Azure: deployment and API version. No model: that's the feature's. */
-function ConnectionRows( { info, conn, setConn }: { info: ProviderInfo; conn: Connection; setConn: ( c: Connection ) => void } ) {
-	const presets = info.presets ?? [];
-	const preset = presets.find( ( x ) => x.id === conn.preset );
-	const azure = conn.preset === 'azure';
+/**
+ * A service's connection (D30): Custom has a name and base URL; Azure, Ollama and LM Studio an editable base URL
+ * (Azure: plus deployment and API version); OpenRouter, Mistral, xAI and Perplexity a fixed address, so no field.
+ * No model: that's each feature's choice.
+ */
+function ConnectionRows( { id, info, conn, setConn, nameError, setNameError }: { id: string; info: ProviderInfo; conn: Connection; setConn: ( c: Connection ) => void; nameError: string; setNameError: ( e: string ) => void } ) {
+	const custom = isCustom( id );
+	const azure = id === 'azure';
+	const editable = info.connection?.base_url_editable ?? ( custom || azure || LOCAL.includes( id ) );
 	const change = ( patch: Partial< Connection > ) => setConn( { ...conn, ...patch } );
+	const nameId = `flareo-name-${ id }`;
+	let field: ReactNode = null;
+	if ( custom ) {
+		field = (
+			<Row label={ __( 'Name', 'flareo' ) } htmlFor={ nameId }>
+				<div className={ nameError ? 'stack stack--tight field--error' : 'stack stack--tight' }>
+					<input
+						id={ nameId }
+						className="field__input field__input--wide"
+						type="text"
+						maxLength={ 60 }
+						placeholder={ __( 'e.g. Company server', 'flareo' ) }
+						value={ conn.name }
+						aria-invalid={ nameError ? 'true' : undefined }
+						aria-describedby={ nameError ? `${ nameId }-error ${ nameId }-hint` : `${ nameId }-hint` }
+						onChange={ ( e ) => {
+							change( { name: e.target.value } );
+							setNameError( '' );
+						} }
+					/>
+					{ nameError && (
+						<span className="field__message" id={ `${ nameId }-error` }>
+							{ nameError }
+						</span>
+					) }
+					<p className="field__hint" id={ `${ nameId }-hint` }>
+						{ __( 'Shown in this list and in each feature\'s provider choice.', 'flareo' ) }
+					</p>
+				</div>
+			</Row>
+		);
+	}
 	return (
 		<>
-			<Row label={ __( 'Service', 'flareo' ) } htmlFor="flareo-preset" hint={ __( 'Any service with an OpenAI-style chat API. A preset fills in its address.', 'flareo' ) }>
-				<Select
-					id="flareo-preset"
-					width="wide"
-					label={ __( 'Service', 'flareo' ) }
-					value={ conn.preset }
-					placeholder={ __( 'Choose a service', 'flareo' ) }
-					onChange={ ( v ) => {
-						const p = presets.find( ( x ) => x.id === v );
-						change( { preset: v, base_url: p ? p.base_url : conn.base_url } );
-					} }
-					options={ presets.map( ( p ) => ( { value: p.id, label: p.label } ) ) }
-				/>
-			</Row>
-			<Row label={ __( 'Base URL', 'flareo' ) } htmlFor="flareo-base-url" hint={ azure ? __( 'Your Azure resource, for example https://NAME.openai.azure.com', 'flareo' ) : __( 'https only; http only for a server on this machine (Ollama, LM Studio).', 'flareo' ) }>
-				<input id="flareo-base-url" className="field__input field__input--wide" type="url" inputMode="url" spellCheck={ false } placeholder="https://" value={ conn.base_url } onChange={ ( e ) => change( { base_url: e.target.value.trim() } ) } />
-			</Row>
+			{ field }
+			{ editable && (
+				<Row label={ __( 'Base URL', 'flareo' ) } htmlFor={ `flareo-base-url-${ id }` } hint={ azure ? __( 'Your Azure resource, for example https://NAME.openai.azure.com', 'flareo' ) : __( 'https only; http only for a server on this machine (Ollama, LM Studio).', 'flareo' ) }>
+					<input
+						id={ `flareo-base-url-${ id }` }
+						className="field__input field__input--wide"
+						type="url"
+						inputMode="url"
+						spellCheck={ false }
+						placeholder="https://"
+						value={ conn.base_url }
+						onChange={ ( e ) => change( { base_url: e.target.value.trim() } ) }
+						// SMM §14: a Custom entry with no name yet takes the address's host.
+						onBlur={ () => custom && ! conn.name.trim() && hostOf( conn.base_url ) && change( { name: hostOf( conn.base_url ) } ) }
+					/>
+				</Row>
+			) }
 			{ azure && (
 				<>
 					<Row label={ __( 'Deployment', 'flareo' ) } htmlFor="flareo-deployment" hint={ __( 'The deployment name in Azure AI Foundry. Azure lists no models, so type it.', 'flareo' ) }>
@@ -633,22 +830,22 @@ function ConnectionRows( { info, conn, setConn }: { info: ProviderInfo; conn: Co
 					</Row>
 				</>
 			) }
-			{ /* Custom is keyless in models.json (it may be local), but it can be any host: no "your own server" claim. */ }
-			{ preset && ! preset.needs_key && 'custom' !== preset.id && <Notice kind="info">{ __( 'This service runs on your own server and needs no key.', 'flareo' ) }</Notice> }
 		</>
 	);
 }
 
 /** The key, by where it comes from (rest-v1 §2 "Key state"; precedence: wp-config.php, then Flareo, then Connectors). */
-function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, busy }: { id: ProviderId; status: KeyStatus; value: string; onChange: ( v: string ) => void; needsKey: boolean; hostChange: boolean; onRemove: () => void; busy: boolean } ) {
+function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, busy }: { id: string; status: KeyStatus; value: string; onChange: ( v: string ) => void; needsKey: boolean; hostChange: boolean; onRemove: () => void; busy: boolean } ) {
 	const field = `flareo-key-${ id }`;
+	const custom = isCustom( id );
+	const pins = custom || id === 'azure';
 	if ( status.source === 'constant' ) {
 		return (
 			<Row label={ __( 'API key', 'flareo' ) }>
 				<p className="setting__note">
-					<span className="badge badge--success">{ __( 'wp-config.php', 'flareo' ) }</span> { /* translators: 1: constant name, 2: the key's last 4 characters. */ sprintf( __( 'Set by %1$s (…%2$s). It wins over any other key.', 'flareo' ), CONSTANTS[ id ], status.last4 ) }
+					<span className="badge badge--success">{ __( 'wp-config.php', 'flareo' ) }</span> { /* translators: 1: constant name, 2: the key's last 4 characters. */ sprintf( __( 'Set by %1$s (…%2$s). It wins over any other key.', 'flareo' ), constantOf( id ), status.last4 ) }
 				</p>
-				{ id === 'compatible' && <HostPin status={ status } /> }
+				{ pins && <HostPin id={ id } status={ status } /> }
 			</Row>
 		);
 	}
@@ -656,7 +853,13 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 		<Row
 			label={ __( 'API key', 'flareo' ) }
 			htmlFor={ field }
-			hint={ status.source === 'connectors' ? __( 'Optional. A key pasted here is used instead of the one from Connectors. Stored encrypted, never shown again.', 'flareo' ) : needsKey ? __( 'Stored encrypted. It is never shown again or sent to the browser.', 'flareo' ) : __( 'Optional for this service.', 'flareo' ) }
+			hint={
+				status.source === 'connectors'
+					? __( 'Optional. A key pasted here is used instead of the one from Connectors. Stored encrypted, never shown again.', 'flareo' )
+					: needsKey
+					? __( 'Stored encrypted. It is never shown again or sent to the browser.', 'flareo' )
+					: __( 'Optional for this service. Only if your server asks for one.', 'flareo' )
+			}
 		>
 			{ status.source === 'connectors' && (
 				<p className="setting__note" data-key-source="connectors">
@@ -681,28 +884,32 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 					</button>
 				) }
 			</div>
-			{ id === 'compatible' && hostChange && status.source === 'settings' && status.set && ! value && (
+			{ hostChange && status.source === 'settings' && status.set && ! value && (
 				<Notice kind="warning">{ __( 'Saving the new base URL removes the saved key, so it is never sent to a different service. Paste the key for the new address.', 'flareo' ) }</Notice>
 			) }
-			<p className="setting__note">
-				{ id === 'compatible'
-					? /* translators: 1: key constant, 2: host constant. */ sprintf( __( 'Or define %1$s in wp-config.php, and %2$s with the service\'s host name so the key only ever goes there.', 'flareo' ), CONSTANTS[ id ], COMPATIBLE_HOST )
-					: /* translators: %s: constant name. */ sprintf( __( 'Or define %s in wp-config.php.', 'flareo' ), CONSTANTS[ id ] ) }
-			</p>
+			<KeyHint id={ id } />
+			{ /* Custom entries have no wp-config constant of their own (D30). */ }
+			{ ! custom && (
+				<p className="setting__note">
+					{ pins
+						? /* translators: 1: key constant, 2: host constant. */ sprintf( __( 'Or define %1$s in wp-config.php, and %2$s with the service\'s host name so the key only ever goes there.', 'flareo' ), constantOf( id ), hostConstantOf( id ) )
+						: /* translators: %s: constant name. */ sprintf( __( 'Or define %s in wp-config.php.', 'flareo' ), constantOf( id ) ) }
+				</p>
+			) }
 		</Row>
 	);
 }
 
-/** D13 (audit M1): where the wp-config key for the compatible profile goes. Unpinned: a warning naming the host. */
-function HostPin( { status }: { status: KeyStatus } ) {
+/** D13 (audit M1): where a wp-config key goes when the base URL is the owner's (Azure, Custom). Unpinned: a warning. */
+function HostPin( { id, status }: { id: string; status: KeyStatus } ) {
 	const host = status.host || __( 'no address yet', 'flareo' );
 	if ( status.host_pinned ) {
-		return <p className="setting__note">{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'Sent only to %1$s, as %2$s requires.', 'flareo' ), host, COMPATIBLE_HOST ) }</p>;
+		return <p className="setting__note">{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'Sent only to %1$s, as %2$s requires.', 'flareo' ), host, hostConstantOf( id ) ) }</p>;
 	}
 	if ( status.host_pinned === false ) {
 		return (
 			<Notice kind="warning">
-				{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'This key goes to %1$s, the base URL saved here, and would follow it if the address changed. Define %2$s in wp-config.php to lock the key to that host.', 'flareo' ), host, COMPATIBLE_HOST ) }
+				{ /* translators: 1: host name, 2: constant name. */ sprintf( __( 'This key goes to %1$s, the base URL saved here, and would follow it if the address changed. Define %2$s in wp-config.php to lock the key to that host.', 'flareo' ), host, hostConstantOf( id ) ) }
 			</Notice>
 		);
 	}
@@ -718,15 +925,15 @@ const TEST_CODES: Record< string, string > = {
 };
 
 /**
- * One tiny request (≤ 16 tokens) with the saved key. OpenAI-compatible sends the model picked to test with (no feature
- * has to use the provider yet, D8); the built-ins test their default model. Unsaved changes must be saved first.
+ * One tiny request (≤ 16 tokens) with the saved key. A service sends the model picked to test with (no feature has to
+ * use the provider yet, D8); the built-ins test their default model. Unsaved changes must be saved first.
  */
-function TestButton( { id, dirty, model, needsModel, onResult }: { id: ProviderId; dirty: boolean; model: string; needsModel: boolean; onResult: ( r: ProviderTest ) => void } ) {
+function TestButton( { id, dirty, model, needsModel, onResult }: { id: string; dirty: boolean; model: string; needsModel: boolean; onResult: ( r: ProviderTest ) => void } ) {
 	const [ state, setState ] = useState< { busy: boolean; result: ProviderTest | null; error: string } >( { busy: false, result: null, error: '' } );
 	const run = async () => {
 		setState( { busy: true, result: null, error: '' } );
 		try {
-			const r = await post< ProviderTest >( `/admin/providers/${ id }/test`, id === 'compatible' && model ? { model } : undefined );
+			const r = await post< ProviderTest >( `/admin/providers/${ id }/test`, model ? { model } : undefined );
 			setState( { busy: false, result: r, error: '' } );
 			// Only a request that was made counts (no key, no address: nothing recorded, as on the server).
 			if ( r.ok || ! ( TEST_CODES[ r.code ] || r.code === 'bad_model' ) ) onResult( r );
@@ -756,14 +963,13 @@ function TestButton( { id, dirty, model, needsModel, onResult }: { id: ProviderI
 	);
 }
 
-/** OpenAI-compatible: the service's model list, for the features' pickers. Azure lists none. */
-function LoadModels( { info, dirty, azure, onLoaded }: { info: ProviderInfo; dirty: boolean; azure: boolean; onLoaded: ( models: ProviderModel[] ) => void } ) {
+/** A service's model list, for the features' pickers (D30: every preset and Custom entry). Azure lists none. */
+function LoadModels( { id, info, dirty, onLoaded }: { id: string; info: ProviderInfo; dirty: boolean; onLoaded: ( models: ProviderModel[] ) => void } ) {
 	const [ state, setState ] = useState( { busy: false, error: '' } );
-	if ( azure ) return null;
 	const run = async () => {
 		setState( { busy: true, error: '' } );
 		try {
-			const r = await post< { models: ProviderModel[] } >( '/admin/providers/compatible/models/refresh' );
+			const r = await post< { models: ProviderModel[] } >( `/admin/providers/${ id }/models/refresh` );
 			setState( { busy: false, error: '' } );
 			onLoaded( Array.isArray( r?.models ) ? r.models : [] );
 		} catch ( e ) {

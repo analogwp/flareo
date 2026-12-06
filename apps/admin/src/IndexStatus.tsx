@@ -10,6 +10,7 @@ import { chatbotUrl, errorText, get, post } from './api';
 import type { IndexStatus, Settings } from './types';
 import { Notice, Row } from './ui';
 import { Select } from './Select';
+import { PROVIDER_LABELS, labelOf, pickable, useProviders } from './Providers';
 import type { Draft } from './SettingsScreen';
 
 const POLL_MS = 3000;
@@ -21,7 +22,7 @@ export const MODE_LABEL: Record< IndexStatus[ 'mode' ], string > = {
 	empty: __( 'Nothing indexed', 'flareo' ),
 };
 
-const PROVIDER_NAME: Record< string, string > = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', compatible: __( 'The OpenAI-compatible service', 'flareo' ), mock: __( 'The test provider', 'flareo' ) };
+const PROVIDER_NAME: Record< string, string > = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', mock: __( 'The test provider', 'flareo' ) };
 
 /** Why the server chose this mode, in one sentence an owner can act on. */
 export function reasonText( ix: IndexStatus, provider = '' ): string {
@@ -34,7 +35,7 @@ export function reasonText( ix: IndexStatus, provider = '' ): string {
 			return sprintf( __( 'Your content is too large for one prompt, so each question gets the best-matching sections: word matches plus meaning (embeddings, %s).', 'flareo' ), ix.embed_model || '—' );
 		case 'no_embed_provider':
 			/* translators: %s: provider name, such as Anthropic. */
-			return sprintf( __( '%s has no embeddings API, so search is keyword-only. Pick an embeddings provider below for matches by meaning.', 'flareo' ), PROVIDER_NAME[ provider ] ?? __( 'The chat provider', 'flareo' ) );
+			return sprintf( __( '%s has no embeddings API, so search is keyword-only. Pick an embeddings provider below for matches by meaning.', 'flareo' ), PROVIDER_NAME[ provider ] ?? PROVIDER_LABELS[ provider ] ?? __( 'The chat provider', 'flareo' ) );
 		case 'embedding_in_progress':
 			return __( 'Embeddings are being built. Until they are ready, search is keyword-only.', 'flareo' );
 		case 'forced_keyword':
@@ -181,6 +182,11 @@ type SetFn = < K extends keyof Draft >( key: K, value: Draft[ K ] ) => void;
 
 /** Search (retrieval) and Embeddings (embed_provider), saved with the other settings. */
 export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: IndexStatus | null } ) {
+	// D30: every set-up provider that can embed, by name; a saved choice that isn't set up any more stays listed.
+	const { list } = useProviders( 0 );
+	const embedders = ( list ?? [] ).filter( ( p ) => p.can?.embed && pickable( p ) );
+	const saved = s.embed_provider ?? '';
+	const keep = saved && saved !== 'none' && ! embedders.some( ( p ) => p.id === saved ) ? [ { value: saved, label: PROVIDER_LABELS[ saved ] ?? list?.find( ( p ) => p.id === saved )?.label ?? saved } ] : [];
 	// D6: whole mode can't be forced above auto's tested limit; the option is greyed out and says why.
 	const blocked = wholeBlocked( ix );
 	return (
@@ -214,9 +220,8 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 					onChange={ ( v ) => set( 'embed_provider', v as Settings[ 'embed_provider' ] ) }
 					options={ [
 						{ value: '', label: __( 'Same as the chat provider, when it can', 'flareo' ) },
-						{ value: 'openai', label: 'OpenAI' },
-						{ value: 'google', label: 'Google' },
-						{ value: 'compatible', label: __( 'OpenAI-compatible', 'flareo' ) },
+						...embedders.map( ( p ) => ( { value: p.id, label: labelOf( p ) } ) ),
+						...keep,
 						{ value: 'none', label: __( 'None (keyword search)', 'flareo' ) },
 					] }
 				/>

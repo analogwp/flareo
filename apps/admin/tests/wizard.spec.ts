@@ -106,6 +106,21 @@ test( 'Provider: Continue waits for a key that tested OK; the key goes to the pr
 	await expect( page.locator( '#flareo-setup-key' ) ).toHaveValue( '' );
 } );
 
+// D30: OpenRouter is the fourth choice (OpenAI-compatible is gone); it needs the model to test with and answer with.
+test( 'Provider: OpenRouter takes a key and a model; the chatbot points at it with that model', async ( { page } ) => {
+	await open( page, '&step=provider&provider=none' );
+	await page.getByRole( 'radio', { name: /OpenRouter Many providers' models with one key/ } ).check();
+	await page.locator( '#flareo-setup-key' ).fill( 'or-test-not-real' );
+	const test1 = page.getByRole( 'button', { name: 'Test connection' } );
+	await expect( test1 ).toBeDisabled(); // no model yet
+	await page.locator( '#flareo-setup-model' ).fill( 'openai/gpt-5-mini' );
+	await test1.click();
+	await expect( page.locator( '.notice--success' ) ).toContainText( 'Connected. OpenRouter answered.' );
+	expect( await posts( page, '/admin/providers/openrouter' ) ).toEqual( [ { key: 'or-test-not-real' } ] );
+	expect( await posts( page, '/admin/providers/openrouter/test' ) ).toEqual( [ { model: 'openai/gpt-5-mini' } ] );
+	expect( await posts( page, '/admin/settings' ) ).toEqual( [ { provider: 'openrouter', provider_models: { openrouter: 'openai/gpt-5-mini' } } ] );
+} );
+
 test( 'Provider: a refused key and an unreachable provider each say what to do', async ( { page } ) => {
 	await open( page, '&step=provider&provider=none&test=fail' );
 	await page.locator( '#flareo-setup-key' ).fill( 'sk-bad' );

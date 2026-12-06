@@ -57,17 +57,29 @@ test( 'a chosen provider without a key stays listed as "not set up", with a warn
 	await expect( page.locator( '.notice', { hasText: 'OpenAI has no key any more' } ) ).toHaveClass( /notice--warning/ );
 } );
 
-test( 'OpenAI-compatible: the model is typed or picked from the loaded list; only the model is saved', async ( { page } ) => {
+// D30: every set-up provider is listed by name (a Custom entry by the owner's name); a service's model saves as
+// provider_models[id], never the connection.
+test( 'D30: services and Custom entries are listed by name; the model is typed or picked; only provider_models is saved', async ( { page } ) => {
 	await open( page, '&keys=compat-saved' );
-	expect( await options( page ) ).toContain( 'compatible' );
-	const model = page.locator( '#flareo-compatible-model' );
+	expect( await options( page ) ).toEqual( [ 'custom-1', 'mock' ] );
+	await expect( page.locator( '#flareo-provider .select__value' ) ).toHaveText( 'Company server' );
+	const model = page.locator( '#flareo-service-model' );
 	await expect( model ).toHaveAttribute( 'data-value', 'mistral-small-latest' );
 	await choose( model, 'mistral-large-latest' );
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
-	await expect.poll( async () => ( await lastSave( page ) )?.compatible ).toEqual( { model: 'mistral-large-latest' } ); // never the connection (400 moved_to_providers)
-	await expect( page.locator( '#flareo-preset' ) ).toHaveCount( 0 ); // the connection is on AI API Provider
+	await expect.poll( async () => ( await lastSave( page ) )?.provider_models ).toEqual( { 'custom-1': 'mistral-large-latest' } );
+	const sent = await lastSave( page );
+	expect( sent ).not.toHaveProperty( 'compatible' ); // read-only legacy (D30)
+	await expect( page.locator( '#flareo-base-url-custom-1' ) ).toHaveCount( 0 ); // the connection is on API Providers
+} );
+
+test( 'D30: a 1.0.1 site with OpenRouter, after the migration: the chatbot keeps OpenRouter and its model', async ( { page } ) => {
+	await open( page, '&keys=openrouter' );
+	expect( await options( page ) ).toEqual( [ 'openrouter', 'mock' ] );
+	await expect( page.locator( '#flareo-provider .select__value' ) ).toHaveText( 'OpenRouter' );
+	await expect( page.locator( '#flareo-service-model' ) ).toHaveAttribute( 'data-value', 'openai/gpt-5-mini' );
 } );
 
 test( 'Setup\'s key goes to the provider store, then the chatbot points at it', async ( { page } ) => {
