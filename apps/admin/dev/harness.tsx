@@ -66,6 +66,8 @@ const PRELOAD: Record< string, string[] > = {
 	// 1.1 (PR 3): the AI API Provider page, as asked of WPD's Admin_Page::preload_paths( 'providers' ).
 	providers: [ '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ],
 	// 1.1 PR 6: the setup wizard, as asked of WPD's Admin_Page::preload_paths( 'setup' ).
+	// D15: Settings, as Admin_Page::preload_paths( 'plugin-settings' ).
+	'plugin-settings': [ '/p21-flareo/v1/features', '/p21-flareo/v1/admin/plugin' ],
 	setup: [ '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' ],
 	// 1.1 (PR 4a): MCP Server, per tab, as WPD's Admin_Page::preload_paths( 'mcp', $tab ).
 	mcp: [

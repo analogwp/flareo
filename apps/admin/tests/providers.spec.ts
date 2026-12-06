@@ -1,6 +1,6 @@
 // 1.1 (D8, D10, PR 3): the AI API Provider page (Core) holds every key and connection: the key by source (wp-config.php,
 // saved here, Connectors), the OpenAI-compatible connection, "Used by", Test and Load models. Removing a key in use is
-// blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget and Plugin data (/admin/plugin).
+// blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget (/admin/plugin); Plugin data moved to Settings (D15).
 // Keys never go to /admin/settings. Built admin.js against dev/mock-api.ts.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -135,9 +135,44 @@ test( 'OpenAI-compatible: a preset fills the base URL; the connection and key sa
 	await c.getByRole( 'button', { name: 'Save' } ).click();
 	expect( ( await posts( page, '/admin/providers/compatible' ) ).pop()?.data ).toEqual( { key: 'mk-abcd', preset: 'mistral', base_url: 'https://api.mistral.ai/v1', api_version: '', deployment: '' } );
 	await expect( c.locator( '.badge' ).first() ).toHaveText( 'Set up' ); // configured: the model is a feature's choice
-	await expect( c.getByText( 'No model picked yet' ) ).toBeVisible();
+	await expect( c.getByText( 'Load models to test' ) ).toBeVisible();
 	await c.getByRole( 'button', { name: 'Load models' } ).click();
-	await expect( c.getByText( '2 models to pick from in each feature.' ) ).toBeVisible();
+	await expect( c.getByText( '2 models loaded. Each feature picks its own.' ) ).toBeVisible();
+} );
+
+test( 'OpenAI-compatible, used by no feature: Test asks for a model, then tests with the one picked (D8)', async ( { page } ) => {
+	await open( page );
+	const c = section( page, 'compatible' );
+	// No base URL yet: only then does Test ask for it.
+	await c.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( c.locator( '.provider__result' ) ).toHaveText( 'Fill in the base URL first.' );
+
+	await page.locator( '#flareo-preset' ).selectOption( 'openrouter' );
+	await page.locator( '#flareo-key-compatible' ).fill( 'or-test-not-real' );
+	await c.getByRole( 'button', { name: 'Save' } ).click();
+	await expect( c.getByText( 'Not used by any feature yet' ) ).toBeVisible();
+	await c.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( c.locator( '.provider__result' ) ).toHaveText( 'Load models, then pick one to test with.' );
+	await expect( c.locator( '.provider__result' ) ).not.toContainText( 'base URL' );
+
+	await c.getByRole( 'button', { name: 'Load models' } ).click();
+	const pick = c.getByLabel( 'Model to test with' );
+	await expect( pick ).toHaveValue( 'mistral-large-latest' ); // the first listed
+	await pick.selectOption( 'mistral-small-latest' );
+	await c.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( c.locator( '.notice--success' ) ).toContainText( 'Connected. The provider answered in' );
+	expect( ( await posts( page, '/admin/providers/compatible/test' ) ).map( ( x ) => x.data ) ).toEqual( [ undefined, undefined, { model: 'mistral-small-latest' } ] );
+} );
+
+test( 'built-in providers test their default model while no feature uses them', async ( { page } ) => {
+	await open( page, '&keys=all' );
+	for ( const id of [ 'anthropic', 'openai', 'google' ] ) {
+		const s = section( page, id );
+		await s.getByRole( 'button', { name: 'Test connection' } ).click();
+		await expect( s.locator( '.notice--success' ) ).toContainText( 'Connected.' );
+		await expect( s.getByLabel( 'Model to test with' ) ).toHaveCount( 0 );
+	}
+	expect( ( await posts( page, '/test' ) ).map( ( x ) => x.data ) ).toEqual( [ undefined, undefined, undefined ] );
 } );
 
 test( 'OpenAI-compatible: Azure asks for the deployment and API version; Ollama needs no key; http only for this machine', async ( { page } ) => {
@@ -187,23 +222,23 @@ test( 'OpenAI-compatible saved key: a new host says the key will be removed', as
 	await expect( note ).toHaveCount( 0 );
 } );
 
-test( 'budget and Plugin data save to /admin/plugin (Core), not /admin/settings @mobile', async ( { page } ) => {
+test( 'the budget saves to /admin/plugin (Core), not /admin/settings; Plugin data is no longer here @mobile', async ( { page } ) => {
 	await open( page, '&usage=budget' );
 	const meter = page.locator( '#flareo-budget-state' );
 	await expect( meter ).toHaveClass( /progress--warning/ );
 	await expect( meter.getByRole( 'progressbar' ) ).toHaveAttribute( 'aria-valuenow', '92' );
 	await page.locator( '#flareo-budget' ).fill( '20' );
 	await expect( meter ).not.toHaveClass( /progress--warning/ );
-	await page.getByRole( 'checkbox', { name: /Delete all Flareo AI data/ } ).check( { force: true } );
+	await expect( page.getByRole( 'checkbox', { name: /Delete all Flareo AI data/ } ) ).toHaveCount( 0 );
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
-	expect( ( await posts( page, '/admin/plugin' ) ).pop()?.data ).toEqual( { budget_month_usd: 20, delete_on_uninstall: true } );
+	expect( ( await posts( page, '/admin/plugin' ) ).pop()?.data ).toEqual( { budget_month_usd: 20 } );
 	expect( await posts( page, '/admin/settings' ) ).toEqual( [] );
 	await expect( save ).toBeDisabled();
 } );
 
-test( 'Plugin data that fails to load shows the reason and "Try again"; the providers still work', async ( { page } ) => {
+test( 'the budget card that fails to load shows the reason and "Try again"; the providers still work', async ( { page } ) => {
 	await open( page, '&plugin=fail&preload=0' );
 	await expect( page.locator( '[data-provider]' ) ).toHaveCount( 4 );
 	const alert = page.getByRole( 'alert' ).filter( { hasText: 'critical error' } );

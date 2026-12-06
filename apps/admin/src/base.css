@@ -664,3 +664,16 @@
 .flareo-admin.flareo-admin .plugin-list__meta { display: block; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .plugin-list__empty { margin: 0; padding: 12px; border-radius: 12px; background: var(--flareo-a-sunken); font-size: var(--flareo-a-text-sm); color: var(--flareo-a-ink-muted); }
 @media (forced-colors: active) { .flareo-admin.flareo-admin :is(.plugin-list, .plugin-list__empty) { outline: 1px solid CanvasText; } }
+/* D15: Flareo AI → Settings (onboarding-spec §3b): plugin-wide cards, most used first, the destructive one last. */
+.flareo-admin.flareo-admin .plugin-settings { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.flareo-admin.flareo-admin .plugin-settings__cards { display: flex; flex-direction: column; gap: 16px; }
+.flareo-admin.flareo-admin .plugin-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.flareo-admin.flareo-admin .plugin-settings__row > p { margin: 0; }
+.flareo-admin.flareo-admin .plugin-settings .card__body { display: flex; flex-direction: column; gap: 14px; }
+.flareo-admin.flareo-admin .feature-switch { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.flareo-admin.flareo-admin .feature-switch__busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-sm); }
+@media (max-width: 781px) {
+	.flareo-admin.flareo-admin .plugin-settings__row { flex-direction: column; align-items: stretch; }
+	.flareo-admin.flareo-admin .plugin-settings__row > .button { justify-content: center; }
+}
+.flareo-admin.flareo-admin .plugin-settings .card__header { flex-direction: column; align-items: flex-start; gap: 4px; }

@@ -105,10 +105,22 @@ if ( q.get( 'keys' ) === 'anthropic' ) {
 	st.anthropic_key = { set: true, source: 'settings', last4: 'k3y9' };
 	st.provider = 'anthropic';
 }
+// ?keys=all: a saved key for each built-in provider, none used by a feature (Test still works, D8).
+if ( q.get( 'keys' ) === 'all' ) {
+	for ( const id of [ 'anthropic', 'openai', 'google' ] ) st[ id + '_key' ] = { set: true, source: 'settings', last4: 'a11k' };
+	st.provider = '';
+}
 if ( q.get( 'provider' ) === 'none' ) st.provider = '';
 if ( q.get( 'mock' ) === '0' ) st.mock_allowed = false;
 const chatbotOn = q.get( 'chatbot' ) !== 'off';
-const pluginState = { delete_on_uninstall: !! st.delete_on_uninstall, budget_month_usd: Number( st.budget_month_usd ) || 0, spent_month_usd: q.get( 'usage' ) === 'budget' ? 4.6 : 3.12, modules: { chatbot: chatbotOn, mcp: true } };
+// D15: ?usage_data=on|off|pending|unavailable (the Freemius SDK's state, WPD #91).
+const USAGE_DATA: Record< string, { status: string; action: string; url: string } > = {
+	on: { status: 'on', action: 'opt_out', url: '/wp-admin/plugins.php' },
+	off: { status: 'off', action: 'opt_in', url: '/wp-admin/admin.php?page=flareo-setup&fs_action=reconnect' },
+	pending: { status: 'pending', action: '', url: '' },
+	unavailable: { status: 'unavailable', action: '', url: '' },
+};
+const pluginState = { delete_on_uninstall: !! st.delete_on_uninstall, budget_month_usd: Number( st.budget_month_usd ) || 0, spent_month_usd: q.get( 'usage' ) === 'budget' ? 4.6 : 3.12, modules: { chatbot: chatbotOn, mcp: true }, usage_data: USAGE_DATA[ q.get( 'usage_data' ) || 'on' ] };
 const INDEX_PRESETS: Record< string, object > = {
 	building: { mode: 'keyword', reason: 'embedding_in_progress', chunks: 1840, embedded: 460, queue: { pending: 3, running: true, rebuilt: 20 } },
 	keyword: { mode: 'keyword', reason: 'no_embed_provider', embedded: 0, embed_model: '', dims: 0 },
@@ -166,7 +178,7 @@ const providersList = () => ( {
 		{ id: 'anthropic', label: 'Anthropic', can: { stream: true, embed: false }, key: st.anthropic_key, models: REGISTRY.anthropic },
 		{ id: 'openai', label: 'OpenAI', can: { stream: true, embed: true }, key: st.openai_key, models: REGISTRY.openai },
 		{ id: 'google', label: 'Google', can: { stream: true, embed: true }, key: st.google_key, models: REGISTRY.google },
-		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady(), configured: compatibleConfigured(), connection: { preset: st.compatible.preset, base_url: st.compatible.base_url, api_version: st.compatible.api_version ?? '', deployment: st.compatible.deployment ?? '' } },
+		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady(), configured: compatibleConfigured(), connection: { preset: st.compatible.preset, base_url: st.compatible.base_url, api_version: st.compatible.api_version ?? '', deployment: st.compatible.deployment ?? '', test_model: st.compatible.test_model ?? '' } },
 	].map( ( p ) => ( { ...p, used_by: usedBy( p.id ), ...( p.id === 'compatible' ? {} : { ready: !! p.key.set, configured: !! p.key.set } ) } ) ),
 } );
 const providerItem = ( id: string ) => providersList().providers.find( ( p ) => p.id === id );
@@ -361,6 +373,9 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
 	}
 	if ( p === '/admin/mcp/self-test/fix' && method === 'POST' ) return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
+	// D15 (?features=fail: POST /features answers a 500).
+	if ( p === '/features' && method === 'GET' ) return { chatbot: setupState.modules.chatbot, mcp: setupState.modules.mcp, assistant: false };
+	if ( p === '/features' && method === 'POST' && q.get( 'features' ) === 'fail' ) throw fail( 500, 'internal_server_error', 'There has been a critical error on this website.' );
 	if ( p === '/features' && method === 'POST' ) {
 		if ( body.module === 'mcp' || body.module === 'chatbot' ) setupState.modules[ body.module ] = !! body.on;
 		return { module: body.module, on: !! body.on };
@@ -477,7 +492,21 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	if ( prov && method === 'POST' ) {
 		const [ , id, action ] = prov;
 		if ( action === 'test' ) {
-			if ( id === 'compatible' && ! compatibleReady() ) return { ok: false, code: 'not_configured', message: 'Base URL and model are needed.', latency_ms: 0 };
+			// The D8 fix (WPD #89): an unused compatible provider tests with { model } or its saved test_model.
+			if ( id === 'compatible' ) {
+				const c = st.compatible;
+				const preset = PRESETS.find( ( x ) => x.id === c.preset );
+				if ( ! c.base_url ) return { ok: false, code: 'no_base_url', message: 'Fill in the base URL first.', latency_ms: 0 };
+				if ( ! st.compatible_key.set && ( ! preset || preset.needs_key ) ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
+				if ( c.preset === 'azure' ) {
+					if ( ! c.deployment || ! c.api_version ) return { ok: false, code: 'not_configured', message: 'Fill in the Azure deployment and API version first.', latency_ms: 0 };
+				} else {
+					const asked = typeof body.model === 'string' ? body.model : '';
+					if ( asked && ! liveCompatible.some( ( m ) => ( m as { id: string } ).id === asked ) ) return { ok: false, code: 'bad_model', message: 'That model isn\'t in the loaded list. Load models again.', latency_ms: 0 };
+					if ( asked ) c.test_model = asked;
+					if ( ! c.test_model ) return { ok: false, code: 'needs_model', message: 'Load models, then pick one to test with.', latency_ms: 0 };
+				}
+			}
 			if ( id !== 'compatible' && ! st[ id + '_key' ].set ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
 			if ( q.get( 'test' ) === 'fail' ) return { ok: false, code: 'status_401', message: 'Invalid API key.', latency_ms: 312 };
 			if ( q.get( 'test' ) === 'unreachable' ) return { ok: false, code: 'http_request_failed', message: 'cURL error 28: Connection timed out.', latency_ms: 10000 };
