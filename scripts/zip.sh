@@ -44,6 +44,8 @@ composer install --no-dev --no-interaction --no-progress --optimize-autoloader -
 rm -f "$STAGE/flareo/composer.lock" # composer.json stays: wp.org asks for it next to vendor/.
 mkdir -p "$STAGE/flareo/build"
 cp -R build/admin "$STAGE/flareo/build/admin"
+# 1.1 PR 4c: the waiting-requests notice and the profile's connected apps.
+if [[ -f build/admin-core/core-ui.js ]]; then cp -R build/admin-core "$STAGE/flareo/build/admin-core"; fi
 cp build/version.txt "$STAGE/flareo/build/version.txt"
 if [[ -f build/widget/widget.js ]]; then
 	cp -R build/widget "$STAGE/flareo/build/widget"
