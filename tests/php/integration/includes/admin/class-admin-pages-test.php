@@ -65,9 +65,9 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 
 	public function test_the_menu(): void {
 		global $submenu;
-		// D15: Settings is always last.
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
-		$this->assertSame( array( 'MCP Server', 'AI Chatbot', 'AI API Provider', 'Settings' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
+		// D19: Connections · Context · AI Chatbot · Settings (D15: Settings is always last).
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CONTEXT, Admin_Page::CHATBOT, Admin_Page::SETTINGS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
+		$this->assertSame( array( 'Connections', 'Context', 'AI Chatbot', 'Settings' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
 		$this->assertSame( 'manage_options', $submenu[ Admin_Page::SLUG ][3][1] );
 		$this->assertSame( admin_url( 'admin.php?page=flareo-settings' ), Admin_Page::url( Admin_Page::SETTINGS ) );
 		$this->assertContains( Admin_Page::SETTINGS, Admin_Page::slugs(), 'notices, the opt-in guard and Turn on\'s way back know it' );
@@ -163,6 +163,67 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'MCP Server', $html );
 	}
 
+	/**
+	 * D19: Connections' tabs, the 1.0 AI API Provider page and 1.1 development builds' ?tab=connect.
+	 */
+	public function test_connections_tabs_and_old_links(): void {
+		try {
+			foreach ( array( '' => 'mcp', 'connect' => 'mcp', 'mcp' => 'mcp', 'providers' => 'providers', 'changes' => 'changes', 'nope' => 'mcp' ) as $asked => $tab ) {
+				$_GET['tab'] = $asked;
+				$this->assertSame( $tab, Admin_Page::mcp_tab(), "tab={$asked}" );
+			}
+			$_GET['tab'] = array( 'providers' );
+			$this->assertSame( 'mcp', Admin_Page::mcp_tab() );
+			$_GET['tab'] = 'providers';
+			ob_start();
+			Admin_Page::render_mcp();
+			$html = (string) ob_get_clean();
+			$this->assertStringContainsString( 'data-screen="mcp" data-tab="providers"', $html );
+			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+				foreach ( array( 'MCP Server', 'API Providers', 'Change log' ) as $label ) {
+					$this->assertStringContainsString( '>' . $label . '</span>', $html, 'the skeleton\'s tab row' );
+				}
+			}
+			$this->assertSame( array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'mcp', 'providers' ) );
+
+			$_GET = array(
+				'page'  => Admin_Page::PROVIDERS,
+				'extra' => 'x',
+			);
+			$this->assertSame( admin_url( 'admin.php?page=flareo&tab=providers&extra=x' ), Admin_Page::hidden_target(), 'the 1.0 page goes to its tab' );
+			$this->assertNotFalse( has_action( 'load-' . get_plugin_page_hookname( Admin_Page::PROVIDERS, '' ), array( Admin_Page::class, 'redirect_hidden' ) ), 'a hidden redirect, no menu item' );
+		} finally {
+			$_GET = array();
+		}
+	}
+
+	public function test_context_page_and_its_tabs(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		try {
+			foreach ( array( '' => 'abilities', 'abilities' => 'abilities', 'skills' => 'skills', 'rules' => 'rules', 'nope' => 'abilities' ) as $asked => $tab ) {
+				$_GET['tab'] = $asked;
+				$this->assertSame( $tab, Admin_Page::context_tab(), "tab={$asked}" );
+			}
+			$_GET['tab'] = 'skills';
+			ob_start();
+			Admin_Page::render_context();
+			$html = (string) ob_get_clean();
+			$this->assertStringContainsString( 'data-screen="context" data-tab="skills"', $html );
+			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+				$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Skills<', $html, 'D19 (owner): Abilities · Skills · Rules' );
+				$this->assertStringContainsString( '>Abilities<', $html );
+				$this->assertStringContainsString( '>Rules<', $html );
+			}
+		} finally {
+			unset( $_GET['tab'] );
+		}
+		$this->assertSame( array( '/p21-flareo/v1/admin/context/abilities', '/p21-flareo/v1/admin/mcp/others' ), Admin_Page::preload_paths( 'context' ) );
+		$this->assertSame( Admin_Page::preload_paths( 'context' ), Admin_Page::preload_paths( 'context', 'abilities' ) );
+		$this->assertSame( array(), Admin_Page::preload_paths( 'context', 'skills' ), 'Coming soon: no data, no routes' );
+		$this->assertSame( array(), Admin_Page::preload_paths( 'context', 'rules' ) );
+		$this->assertSame( admin_url( 'admin.php?page=flareo-context&tab=rules' ), Admin_Page::url( Admin_Page::CONTEXT, 'rules' ) );
+	}
+
 	public function test_the_app_loads_on_the_plugin_pages_only(): void {
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh registry.
 		try {
@@ -172,13 +233,16 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 			}
 			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
 				Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
-				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'MCP Server (the module is on)' );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'Connections (D19, Core)' );
+				$boot = (string) wp_scripts()->get_data( 'flareo-admin', 'before' )[1];
+				$this->assertStringContainsString( '"modules":{"mcp":true,"chatbot":true,"assistant":false}', $boot, 'D19: the tabs\' off states' );
+				$this->assertStringContainsString( '"forcedOff":{"mcp":false,"chatbot":false,"assistant":false}', $boot );
 				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::SETUP, '' ) );
 				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'Setup (D9, Core)' );
 				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::PROVIDERS, Admin_Page::SLUG ) );
-				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'AI API Provider (D12, Core)' );
+				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CONTEXT, Admin_Page::SLUG ) );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'Context (D19, Core)' );
 				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ) );
@@ -198,7 +262,7 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 	public function test_notices_go_above_the_app_not_into_the_top_bar(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
-		Admin_Page::render_providers();
+		Admin_Page::render_context();
 		$_GET['tab'] = '';
 		Admin_Page::render();
 		unset( $_GET['tab'] );

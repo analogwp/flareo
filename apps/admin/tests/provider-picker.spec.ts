@@ -14,7 +14,7 @@ test( 'lists only providers that are set up, plus the local test provider; no ke
 	await open( page, '&keys=anthropic' );
 	expect( await options( page ) ).toEqual( [ 'anthropic', 'mock' ] );
 	await expect( page.locator( '.plugin__body input[type="password"]' ) ).toHaveCount( 0 );
-	await expect( page.getByRole( 'link', { name: 'Add or change providers and keys in AI API Provider →' } ) ).toHaveAttribute( 'href', /admin\.php\?page=flareo-providers$/ );
+	await expect( page.getByRole( 'link', { name: 'Add or change providers and keys in Connections → API Providers →' } ) ).toHaveAttribute( 'href', /admin\.php\?page=flareo&tab=providers$/ );
 	await expect( page.locator( '#flareo-model option' ).first() ).toHaveText( 'Claude Haiku 5.5 (claude-haiku-5-5) · $1 / $5' );
 } );
 
@@ -31,7 +31,7 @@ test( 'with no provider set up: the empty state links to AI API Provider and Set
 	await open( page, '&provider=none&mock=0' );
 	const empty = page.locator( '[data-empty="providers"]' );
 	await expect( empty ).toContainText( 'No AI provider is set up yet.' );
-	await expect( empty.getByRole( 'link', { name: 'Add a provider →' } ) ).toHaveAttribute( 'href', /page=flareo-providers$/ );
+	await expect( empty.getByRole( 'link', { name: 'Add a provider →' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers$/ );
 	await expect( empty.getByRole( 'link', { name: 'Run setup' } ) ).toHaveAttribute( 'href', /page=flareo-setup$/ );
 	await expect( page.locator( '#flareo-provider' ) ).toHaveCount( 0 );
 	await expect( page.locator( '#flareo-model' ) ).toHaveCount( 0 );

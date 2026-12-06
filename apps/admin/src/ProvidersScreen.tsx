@@ -1,5 +1,5 @@
 /**
- * 1.1 (D8, D10, D12): the AI API Provider page, Core and always on. Every provider's key and connection in one
+ * 1.1 (D8, D10, D12; D19: now Connections → API Providers): the provider keys, Core and always on. Every provider's key and connection in one
  * place: the key by where it comes from (wp-config.php, saved here, WordPress Connectors), the OpenAI-compatible
  * connection, "Used by" (which features point at it), Test and Load models (admin clicks only, §9a row 7: nothing
  * here calls a provider by itself). Below: the site's monthly budget and Plugin data (delete on uninstall).
@@ -11,7 +11,7 @@ import { chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { AppNotices, LoadError, MakerCard, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast } from './ui';
+import { LoadError, MakerCard, Modal, Notice, Row, Sections, SkeletonRows, Spinner } from './ui';
 
 type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
 const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
@@ -45,11 +45,11 @@ const hostOf = ( url = '' ) => {
 	}
 };
 
-export function ProvidersScreen() {
+/** D19: Connections → API Providers (the old AI API Provider page, unchanged inside). The page around it gives the h2. */
+export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void } ) {
 	const [ list, setList ] = useState< ProviderInfo[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
-	const [ toast, setToast ] = useState( '' );
 	// First paint uses the copy printed into the page (preloaded), so this resolves without a request.
 	useEffect( () => {
 		get< { providers: ProviderInfo[] } >( '/admin/providers' )
@@ -59,17 +59,14 @@ export function ProvidersScreen() {
 	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? item : p ) ) );
 
 	return (
-		<Shell>
-			<div className="plugin__body">
-				<AppNotices />
 				<div className="columns">
 					<div className="columns__main">
 						<section className="card card--flush" aria-labelledby="flareo-providers-title">
 							<div className="card__header">
 								<header className="page-header">
-									<h2 className="page-header__title" id="flareo-providers-title">
-										{ __( 'AI API Provider', 'flareo' ) }
-									</h2>
+									<h3 className="page-header__title" id="flareo-providers-title">
+										{ __( 'API Providers', 'flareo' ) }
+									</h3>
 									<p className="page-header__lead">{ __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) }</p>
 								</header>
 							</div>
@@ -102,9 +99,6 @@ export function ProvidersScreen() {
 						<MakerCard />
 					</aside>
 				</div>
-			</div>
-			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
-		</Shell>
 	);
 }
 

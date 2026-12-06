@@ -69,6 +69,7 @@ final class Plugin {
 		( new Rest\Providers_Controller() )->register_routes();
 		Rest\Plugin_Controller::routes();
 		Rest\Setup_Controller::routes();
+		Rest\Context_Controller::routes(); // D19: Context → Abilities.
 	}
 
 	/**

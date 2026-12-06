@@ -121,18 +121,57 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The MCP Server page shows the off state; the menu keeps all three pages.
+	 * D19: Connections (Core) opens on API Providers; the MCP tabs mount the app, which draws their off state
+	 * from FlareoAdmin.modules. Context lists no abilities (they're MCP code in 1.1). The menu keeps every page.
 	 */
-	public function test_off_page_and_menu(): void {
+	public function test_off_tabs_and_menu(): void {
 		global $submenu;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
-		ob_start();
-		Admin_Page::render_mcp();
-		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'MCP Server is turned off', $html );
-		$this->assertStringContainsString( 'configuration keeps it off', $html );
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CONTEXT, Admin_Page::CHATBOT, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
+		try {
+			unset( $_GET['tab'] );
+			$this->assertSame( 'providers', Admin_Page::mcp_tab(), 'no tab: API Providers' );
+			ob_start();
+			Admin_Page::render_mcp();
+			$html = (string) ob_get_clean();
+			$this->assertStringContainsString( 'data-screen="mcp" data-tab="providers"', $html );
+			$this->assertStringNotContainsString( 'is turned off', $html, 'no PHP off page: API Providers works' );
+			foreach ( array( 'mcp', 'changes', 'connect' ) as $tab ) {
+				$_GET['tab'] = $tab;
+				$this->assertSame( 'connect' === $tab ? 'mcp' : $tab, Admin_Page::mcp_tab(), 'an explicit MCP tab still opens: the app draws its off state' );
+				$this->assertSame( array(), Admin_Page::preload_paths( 'mcp', Admin_Page::mcp_tab() ), 'none of MCP\'s routes exist' );
+			}
+			$this->assertSame( array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'mcp', 'providers' ) );
+			$this->assertSame( array( '/p21-flareo/v1/admin/context/abilities' ), Admin_Page::preload_paths( 'context' ) );
+		} finally {
+			unset( $_GET['tab'] );
+		}
+
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/p21-flareo/v1/admin/context/abilities' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'items'     => array(),
+				'mcp'       => false,
+				'assistant' => false,
+			),
+			$response->get_data()
+		);
+
+		if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+			$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh registry.
+			try {
+				Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'Connections loads the app with MCP off' );
+				$boot = (string) wp_scripts()->get_data( 'flareo-admin', 'before' )[1];
+				$this->assertStringContainsString( '"modules":{"mcp":false,', $boot );
+				$this->assertStringContainsString( '"forcedOff":{"mcp":true,', $boot, 'this suite keeps MCP off in code: no Turn on' );
+			} finally {
+				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
 	}
 
 	/**

@@ -37,6 +37,8 @@ export interface PageTab {
 	id: string;
 	label: string;
 	href: string;
+	/** D19: the tab's module is off: an "Off" marker after the label (part of the link's name). */
+	off?: string;
 }
 
 export function PageNav( { label, current, tabs }: { label: string; current: string; tabs: PageTab[] } ) {
@@ -56,6 +58,7 @@ export function PageNav( { label, current, tabs }: { label: string; current: str
 			{ tabs.map( ( t ) => (
 				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ t.href } aria-current={ t.id === current ? 'page' : undefined }>
 					{ t.label }
+					{ t.off && <span className="tabs__off">{ t.off }</span> }
 				</a>
 			) ) }
 		</nav>
