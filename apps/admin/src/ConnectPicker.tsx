@@ -242,6 +242,7 @@ export function ConnectPicker( { platform, onPick, name }: { platform: Platform;
 	return (
 		<fieldset className="field">
 			<legend className="field__label">{ __( 'Pick your app', 'flareo' ) }</legend>
+			<div className="app-picker">
 			<div className="platforms" role="radiogroup" aria-label={ __( 'Pick your app', 'flareo' ) }>
 				{ PLATFORMS.map( ( [ id, label, kind, was ] ) => (
 					<label key={ id } className={ `platform${ platform === id ? ' is-on' : '' }` } data-platform={ id }>
@@ -254,6 +255,7 @@ export function ConnectPicker( { platform, onPick, name }: { platform: Platform;
 						</span>
 					</label>
 				) ) }
+			</div>
 			</div>
 		</fieldset>
 	);

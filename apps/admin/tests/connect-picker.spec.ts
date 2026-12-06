@@ -69,15 +69,24 @@ test( 'D26: ChatGPT says only Pro is read-only; Claude.ai has the Team/Enterpris
 	await expect( page.getByText( 'On a Team or Enterprise plan, an owner adds it first in Organization settings → Connectors. Then you choose Connect.' ) ).toBeVisible();
 } );
 
-// 1280: MCP Server 4 per row; the setup panel is narrower (664 px), so 3, which keeps every name whole.
-for ( const [ w, cols ] of [ [ 1280, { setup: 3, mcp: 4 } ], [ 960, { setup: 2, mcp: 2 } ], [ 375, { setup: 1, mcp: 1 } ] ] as const ) {
-	test( `D26 ${ w }: tiles per row on both screens, no sideways scroll @mobile`, async ( { page } ) => {
+// ARCH: 8 tiles split evenly on both screens, never 3 per row: 4 (stacked, logo on top) at 1280, 2 at 960, 1 at 375.
+for ( const [ w, cols ] of [ [ 1280, 4 ], [ 960, 2 ], [ 375, 1 ] ] as const ) {
+	test( `D26 ${ w }: ${ cols } per row on both screens, no partial last row, no sideways scroll @mobile`, async ( { page } ) => {
 		await page.setViewportSize( { width: w, height: 900 } );
-		for ( const [ screen, url ] of Object.entries( SCREENS ) as [ keyof typeof SCREENS, string ][] ) {
+		for ( const url of Object.values( SCREENS ) ) {
 			await page.goto( url );
 			await expect( group( page ).locator( '.platform' ) ).toHaveCount( 8 );
-			const tops = await group( page ).locator( '.platform' ).evaluateAll( ( els ) => els.map( ( e ) => Math.round( e.getBoundingClientRect().top ) ) );
-			expect( tops.filter( ( t ) => t === tops[ 0 ] ) ).toHaveLength( cols[ screen ] );
+			const boxes = await group( page ).locator( '.platform' ).evaluateAll( ( els ) =>
+				els.map( ( e ) => {
+					const logo = e.querySelector( '.platform__logo' )!.getBoundingClientRect();
+					const name = e.querySelector( '.platform__name' )!.getBoundingClientRect();
+					return { top: Math.round( e.getBoundingClientRect().top ), stacked: logo.bottom <= name.top + 1 };
+				} )
+			);
+			const rows = new Map< number, number >();
+			for ( const b of boxes ) rows.set( b.top, ( rows.get( b.top ) ?? 0 ) + 1 );
+			expect( [ ...rows.values() ], url ).toEqual( Array( 8 / cols ).fill( cols ) ); // every row full
+			expect( boxes.every( ( b ) => b.stacked === ( cols === 4 ) ), url ).toBe( true ); // logo on top only at 4 per row
 			expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
 		}
 	} );
