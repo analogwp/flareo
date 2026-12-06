@@ -661,7 +661,7 @@ msgid "none set"
 msgstr ""
 
 #: includes/class-settings.php:863
-#: includes/class-settings.php:1203
+#: includes/class-settings.php:1206
 msgid "Unknown AI provider."
 msgstr ""
 
@@ -770,70 +770,71 @@ msgid "Add the Turnstile site key and secret key, and test them, before switchin
 msgstr ""
 
 #: includes/class-settings.php:1196
+#: includes/class-settings.php:1202
 msgid "The models are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1210
-#: includes/class-settings.php:1258
+#: includes/class-settings.php:1213
+#: includes/class-settings.php:1261
 msgid "A model or deployment name has letters, digits and . _ : / - @ only."
 msgstr ""
 
-#: includes/class-settings.php:1227
+#: includes/class-settings.php:1230
 msgid "The OpenAI-compatible settings are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1233
+#: includes/class-settings.php:1236
 msgid "Unknown preset."
 msgstr ""
 
-#: includes/class-settings.php:1249
+#: includes/class-settings.php:1252
 msgid "The base URL must be https (http only for this server, such as Ollama)."
 msgstr ""
 
-#: includes/class-settings.php:1266
+#: includes/class-settings.php:1269
 msgid "The Azure api-version looks like 2024-10-21."
 msgstr ""
 
-#: includes/class-settings.php:1282
+#: includes/class-settings.php:1285
 msgid "The placement rules are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1286
+#: includes/class-settings.php:1289
 msgid "Show the chat on all pages or on chosen post types."
 msgstr ""
 
-#: includes/class-settings.php:1318
-#: includes/class-settings.php:1324
+#: includes/class-settings.php:1321
+#: includes/class-settings.php:1327
 msgid "The prices are not valid."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:1330
+#: includes/class-settings.php:1333
 msgid "The prices for %s must be numbers of dollars per million tokens."
 msgstr ""
 
-#: includes/class-settings.php:1419
+#: includes/class-settings.php:1422
 msgid "Port 465 usually means SSL (implicit TLS)."
 msgstr ""
 
-#: includes/class-settings.php:1422
+#: includes/class-settings.php:1425
 msgid "Port 587 usually means STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1425
+#: includes/class-settings.php:1428
 msgid "Port 25 is blocked by many hosts and cloud providers. Use 587 with STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1428
+#: includes/class-settings.php:1431
 msgid "Another plugin replaces wp_mail(), so the built-in SMTP may be skipped. Use Send test email to see which path works, or switch to WordPress mail."
 msgstr ""
 
-#: includes/class-settings.php:1431
+#: includes/class-settings.php:1434
 msgid "Without encryption the password crosses the network in the clear."
 msgstr ""
 
 #. translators: %s: From domain.
-#: includes/class-settings.php:1439
+#: includes/class-settings.php:1442
 msgid "The From domain (%s) is neither the site's domain nor the SMTP account's. Unless its SPF and DKIM records allow this server, receivers may reject the email or file it as spam (DMARC)."
 msgstr ""
 

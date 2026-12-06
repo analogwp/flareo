@@ -305,6 +305,12 @@ final class Providers_D30_Test extends Integration_Test_Case {
 		$this->assertSame( 403, $this->rest( 'DELETE', '/admin/providers/custom-3' )->get_status() );
 	}
 
+	/**
+	 * Constants can't be undefined: a process of its own, so no other test sees them.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_preset_key_constants_and_the_azure_host_pin(): void {
 		if ( ! defined( 'P21_FLAREO_PERPLEXITY_KEY' ) ) {
 			define( 'P21_FLAREO_PERPLEXITY_KEY', 'pplx-from-wp-config-5555' );
@@ -325,5 +331,71 @@ final class Providers_D30_Test extends Integration_Test_Case {
 		Providers::save( 'azure', array( 'base_url' => 'https://pinned-res.openai.azure.com' ) );
 		$this->assertSame( 'azure-from-wp-config-6666', Providers::key( 'azure' ) );
 		$this->assertTrue( Providers::status( 'azure' )['host_pinned'] );
+	}
+
+	public function test_the_search_index_embeds_with_the_model_picked_for_a_preset(): void {
+		$this->assertTrue( Providers::save( 'mistral', array( 'key' => 'mistral-key-0000' ) ) );
+		foreach ( array(
+			array( 'mistral' => str_repeat( 'm', 201 ) ),
+			array( 'mistral' => array( 'x' ) ),
+			array( 'mistral' => 'not a model!' ),
+			array( 'compatible' => 'mistral-embed' ),
+			array( 'nope' => 'mistral-embed' ),
+			'mistral-embed',
+		) as $bad ) {
+			$this->assertWPError( Settings::update( array( 'embed_models' => $bad ) ), (string) wp_json_encode( $bad ) );
+		}
+		$this->assertIsArray( Settings::update( array( 'embed_models' => array( 'mistral' => str_repeat( 'm', 200 ) ) ) ), '200 characters are fine' );
+
+		$this->settings(
+			array(
+				'sources'        => array( 'post' ),
+				'embed_provider' => 'mistral',
+				'embed_models'   => array( 'mistral' => 'mistral-embed' ),
+			)
+		);
+		$this->assertSame( array( 'mistral' => 'mistral-embed' ), Settings::get( 'embed_models' ) );
+		$this->assertSame( 'mistral', Providers::embed_provider() );
+		self::factory()->post->create(
+			array(
+				'post_title'   => 'Opening hours',
+				'post_content' => 'We open at nine and close at five on weekdays.',
+				'post_status'  => 'publish',
+			)
+		);
+		$this->answer_http(
+			static function ( string $url, array $args ): array {
+				$input = (array) json_decode( (string) $args['body'], true )['input'];
+				$data  = array();
+				foreach ( array_keys( $input ) as $i ) {
+					$data[] = array(
+						'index'     => $i,
+						'embedding' => array_fill( 0, \P21\Flareo\AI\Embeddings::DIMS, 0.5 ),
+					);
+				}
+				return self::json(
+					200,
+					array(
+						'data'  => $data,
+						'usage' => array( 'prompt_tokens' => 12 ),
+					)
+				);
+			}
+		);
+		\P21\Flareo\Knowledge\Index::rebuild_now();
+		while ( \P21\Flareo\Knowledge\Index::embed_step() > 0 ) {
+			// Embed every chunk.
+		}
+
+		$calls = array_values( array_filter( $this->http, static fn( array $c ): bool => str_ends_with( $c['url'], '/embeddings' ) ) );
+		$this->assertNotEmpty( $calls, 'the index embedded' );
+		$this->assertSame( 'https://api.mistral.ai/v1/embeddings', $calls[0]['url'] );
+		$this->assertSame( 'mistral-embed', json_decode( (string) $calls[0]['args']['body'], true )['model'] );
+		$this->assertSame( 'Bearer mistral-key-0000', $calls[0]['args']['headers']['authorization'] );
+		$this->assertSame( array(), \P21\Flareo\Knowledge\Chunks::unembedded( 'mistral-embed', \P21\Flareo\AI\Embeddings::DIMS, 10 ), 'every chunk has a mistral-embed vector' );
+
+		// No model picked: no embedder, so keyword search only (nothing is sent).
+		$this->settings( array( 'embed_models' => array( 'mistral' => '' ) ) );
+		$this->assertNull( \P21\Flareo\AI\Embeddings::current() );
 	}
 }

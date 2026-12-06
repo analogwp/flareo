@@ -1197,8 +1197,11 @@ Instructions:
 		}
 		$out = array_map( 'strval', $current );
 		foreach ( $input as $id => $model ) {
-			$id    = (string) $id;
-			$model = trim( (string) $model );
+			$id = (string) $id;
+			if ( ! is_string( $model ) ) {
+				return self::error( $name, __( 'The models are not valid.', 'flareo' ) );
+			}
+			$model = trim( $model );
 			if ( ! class_exists( AI\Providers::class, false ) || ! AI\Providers::is_compat( $id ) ) {
 				return self::error( $name, __( 'Unknown AI provider.', 'flareo' ) );
 			}
@@ -1206,7 +1209,7 @@ Instructions:
 				unset( $out[ $id ] );
 				continue;
 			}
-			if ( ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,150}$/', $model ) ) {
+			if ( ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,200}$/', $model ) ) { // ARCH D30: up to 200 characters.
 				return self::error( $name, __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
 			}
 			$out[ $id ] = $model;
