@@ -211,39 +211,39 @@ msgstr ""
 msgid "Choose review, later or never."
 msgstr ""
 
-#: includes/admin/class-optin.php:378
+#: includes/admin/class-optin.php:490
 msgid "That opt-in link was not valid or had expired, so nothing was shared. You can choose again."
 msgstr ""
 
-#: includes/admin/class-optin.php:383
+#: includes/admin/class-optin.php:495
 msgid "The opt-in did not finish because Freemius could not be reached. Try again in a few minutes."
 msgstr ""
 
-#: includes/admin/class-optin.php:453
+#: includes/admin/class-optin.php:565
 msgid "Share basic usage data with AnalogWP?"
 msgstr ""
 
-#: includes/admin/class-optin.php:460
+#: includes/admin/class-optin.php:572
 msgid "You can share basic usage data with AnalogWP through Freemius, the service we use for it. It helps us find and fix compatibility problems."
 msgstr ""
 
-#: includes/admin/class-optin.php:461
+#: includes/admin/class-optin.php:573
 msgid "If you allow it, Freemius receives: your WordPress user's first and last name and email address; this site's address and title, its language, and its WordPress and PHP versions; the Flareo AI and Freemius SDK versions; and whether Flareo AI is active, deactivated or uninstalled (with your reason, if you give one). The list of installed plugins and themes (names, slugs, versions, active or not) is shared only if you leave that switch on below."
 msgstr ""
 
-#: includes/admin/class-optin.php:462
+#: includes/admin/class-optin.php:574
 msgid "Your site content, your AI provider keys and your visitors' chats are never shared. If you opt in, AnalogWP may also email you about Flareo AI updates, tips and offers."
 msgstr ""
 
-#: includes/admin/class-optin.php:463
+#: includes/admin/class-optin.php:575
 msgid "Skip shares nothing, and Flareo AI works the same either way. You can opt out at any time from the Plugins screen."
 msgstr ""
 
-#: includes/admin/class-optin.php:477
+#: includes/admin/class-optin.php:589
 msgid "Flareo is now Flareo AI, a chat box for your site."
 msgstr ""
 
-#: includes/admin/class-optin.php:484
+#: includes/admin/class-optin.php:596
 msgid "So AnalogWP can reply if you contact us, and email you about Flareo AI updates, tips and offers."
 msgstr ""
 
