@@ -452,7 +452,6 @@
 
 /* 1.1 (PR 4a; DSGN mcp/reference/mcp.css, onboarding.css §adapter): MCP Server. Only the new components; the
  * rest is the kit. Spacing tokens the kit doesn't define yet (space-2/4/5, bw) are written as px. */
-.flareo-admin.flareo-admin .badge--warning { background: var(--flareo-a-warning-soft); color: var(--flareo-a-warning); }
 .flareo-admin.flareo-admin .mono { font-family: var(--flareo-a-font-mono); font-size: var(--flareo-a-text-xs); }
 .flareo-admin.flareo-admin .muted { color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .cluster--tight { gap: 4px; flex-wrap: wrap; white-space: normal; }
@@ -493,7 +492,6 @@
 .flareo-admin.flareo-admin .steps__item::before { content: counter(step); width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--flareo-a-band); color: var(--flareo-a-on-band); font-size: var(--flareo-a-text-xs); font-weight: 700; }
 .flareo-admin.flareo-admin .steps__body { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; min-width: 0; }
 .flareo-admin.flareo-admin .steps__path { font-weight: 600; }
-.flareo-admin.flareo-admin .segmented--wrap { flex-wrap: wrap; border-radius: 18px; }
 
 /* app identity, key/value, diff, change log */
 .flareo-admin.flareo-admin .client { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
@@ -596,14 +594,21 @@
 .flareo-admin.flareo-admin .choice--compact { flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; }
 .flareo-admin.flareo-admin .choice--compact .choice__title { font-size: var(--flareo-a-text-md); padding-inline-end: 0; }
 
-.flareo-admin.flareo-admin .platforms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+/* D26: as many 176 px tiles as fit, at most 4 (the setup panel fits 3, MCP Server 4), so a name never wraps or cuts. */
+.flareo-admin.flareo-admin .platforms { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(176px, calc((100% - 24px) / 4)), 1fr)); gap: 8px; }
 .flareo-admin.flareo-admin .platform { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--flareo-a-sunken); font-weight: 600; cursor: pointer; }
 .flareo-admin.flareo-admin .platform:hover { background: var(--flareo-a-hover); }
 .flareo-admin.flareo-admin .platform.is-on { background: var(--flareo-a-info-soft); box-shadow: inset 0 0 0 2px var(--flareo-a-check); }
 .flareo-admin.flareo-admin :is(.platform, .choice--compact):has(:focus-visible) { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
-.flareo-admin.flareo-admin .platform .client__avatar { width: 28px; height: 28px; font-size: var(--flareo-a-text-sm); }
+.flareo-admin.flareo-admin .platform__logo { flex: none; width: 22px; height: 22px; margin: 3px; color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .platform small { display: block; font-weight: 400; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .platform__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+/* D26: names never wrap ("Claude Desktop"); 2 per row at ≤ 960, 1 at ≤ 480. */
+.flareo-admin.flareo-admin .platform__text { min-width: 0; }
+.flareo-admin.flareo-admin .platform__name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tiles have min-width: 0, so 1fr never grows past the column. */
+@media (max-width: 960px) { .flareo-admin.flareo-admin .platforms { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .flareo-admin.flareo-admin .platforms { grid-template-columns: 1fr; } }
 
 .flareo-admin.flareo-admin .live { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .live > .notice { flex: 1; margin: 0; }
@@ -628,7 +633,6 @@
 	.flareo-admin.flareo-admin .wizard__band { padding: 0 16px; }
 	.flareo-admin.flareo-admin .wizard__body { padding: 20px 16px 0; }
 	.flareo-admin.flareo-admin .wizard__panel { padding: 18px; }
-	.flareo-admin.flareo-admin .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.flareo-admin.flareo-admin .wizard__stepper-item:not(.wizard__stepper-item--current) .wizard__stepper-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	.flareo-admin.flareo-admin .wizard__stepper-item:not(.wizard__stepper-item--current) { padding: 0 4px; }
 	.flareo-admin.flareo-admin .wizard__footer .wizard__primary { order: 3; flex: 1 1 100%; justify-content: center; }
@@ -638,6 +642,7 @@
 @media (forced-colors: active) {
 	.flareo-admin.flareo-admin :is(.choice, .platform, .wizard__stepper-item--current, .wizard__panel, .live) { outline: 1px solid CanvasText; }
 	.flareo-admin.flareo-admin :is(.choice.is-on, .platform.is-on) { outline: 3px solid Highlight; }
+	.flareo-admin.flareo-admin .platform__logo { color: CanvasText; }
 }
 
 /* D14 (4b-2): other plugins' abilities in the Safety card (DSGN mcp.css .other-abilities, .plugin-list). */

@@ -262,7 +262,7 @@ function FeaturesStep( { heading, modules, stepOf, onDone, onSkip }: { heading: 
 		}
 	};
 	const cards: { id: Module | 'assistant'; icon: 'sparkles-2' | 'message-circle' | 'assistant'; title: string; desc: string; badge: [ string, string ]; needs: string; disabled?: boolean }[] = [
-		{ id: 'mcp', icon: 'sparkles-2', title: __( 'MCP Server', 'flareo' ), desc: __( 'Let Claude, ChatGPT, Cursor or another AI app work on this site. Each app needs your approval to connect, can do anything you can, and most changes can be undone.', 'flareo' ), badge: [ 'badge badge--success', __( 'Uses your AI app', 'flareo' ) ], needs: __( 'Works with the AI app you already use. ChatGPT can make changes only on some plans.', 'flareo' ) },
+		{ id: 'mcp', icon: 'sparkles-2', title: __( 'MCP Server', 'flareo' ), desc: __( 'Let Claude, ChatGPT, Grok Build or another AI app work on this site. Each app needs your approval to connect, can do anything you can, and most changes can be undone.', 'flareo' ), badge: [ 'badge badge--success', __( 'Uses your AI app', 'flareo' ) ], needs: __( 'Works with the AI app you already use. ChatGPT can make changes only on some plans.', 'flareo' ) },
 		{ id: 'chatbot', icon: 'message-circle', title: __( 'AI Chatbot', 'flareo' ), desc: __( 'Answer visitors\' questions from your own pages, with links to the sources.', 'flareo' ), badge: [ 'badge', __( 'Needs an API key', 'flareo' ) ], needs: __( 'Runs on your own AI provider key. Visitors see it only once you add a key and choose to show it.', 'flareo' ) },
 		{ id: 'assistant', icon: 'assistant', title: __( 'AI Admin Assistant', 'flareo' ), desc: __( 'Ask for changes to this site in plain words, right in wp-admin and the editor.', 'flareo' ), badge: [ 'badge', __( 'Coming in 1.2', 'flareo' ) ], needs: __( 'Runs on your own AI provider key. Off until you turn it on.', 'flareo' ), disabled: true },
 	];
@@ -419,7 +419,7 @@ function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurned
 					</div>
 					{ ! mcp.https && (
 						<Notice kind="warning">
-							<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Claude Code, Cursor, Windsurf, VS Code or WP-CLI, or turn on HTTPS.', 'flareo' ) }
+							<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Claude Code, Grok Build, Devin Desktop, VS Code or WP-CLI, or turn on HTTPS.', 'flareo' ) }
 						</Notice>
 					) }
 					<ConnectPicker platform={ platform } onPick={ pick } name="flareo-setup-platform" />

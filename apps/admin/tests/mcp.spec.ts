@@ -40,11 +40,13 @@ test( 'Connect: the URL copies, the steps follow the app type, the CLI command n
 	expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toBe( 'https://example.com/wp-json/flareo/mcp' );
 
 	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow.' );
-	const group = page.getByRole( 'radiogroup', { name: 'Where you use AI' } );
+	// D26: the setup wizard's picker (ConnectPicker), 8 apps.
+	const group = page.getByRole( 'radiogroup', { name: 'Pick your app' } );
+	await expect( group.getByRole( 'radio' ) ).toHaveCount( 8 );
 	await expect( page.locator( '.steps__item' ) ).toHaveCount( 3 );
-	await group.getByText( 'Claude Desktop or Cursor' ).click();
+	await group.getByRole( 'radio', { name: 'Grok Build' } ).check();
 	await expect( page.locator( '.code-block code' ) ).toContainText( '"url": "https://example.com/wp-json/flareo/mcp"' );
-	await group.getByText( 'WP-CLI' ).click();
+	await group.getByRole( 'radio', { name: 'WP-CLI' } ).check();
 	await expect( page.locator( '.code-block code' ) ).toHaveText( /^wp mcp-adapter serve --server=flareo --user=/ );
 	// Remembered in this browser.
 	await page.reload();

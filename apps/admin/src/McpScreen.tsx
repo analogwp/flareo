@@ -209,14 +209,14 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 		<Card
 			id="flareo-mcp-server"
 			title={ __( 'Server', 'flareo' ) }
-			description={ __( 'Let your AI app (Claude, ChatGPT, Cursor and others) work on this site. Apps connect straight here once you approve them.', 'flareo' ) }
+			description={ __( 'Let your AI app (Claude, ChatGPT, Grok Build and others) work on this site. Apps connect straight here once you approve them.', 'flareo' ) }
 		>
 			{ /* D25 (owner): the switch is the first control in the body, so the description gets the full width. Off, this
 			   card isn't drawn: the tab shows the "MCP Server is turned off" card with Turn on (McpOff). */ }
 			{ state.can.manage && <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> }
 			{ ! state.https && (
 				<Notice kind="warning">
-					<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Cursor or WP-CLI, or turn on HTTPS.', 'flareo' ) }
+					<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Claude Code, Grok Build or WP-CLI, or turn on HTTPS.', 'flareo' ) }
 				</Notice>
 			) }
 			{ blocked ? (
@@ -233,7 +233,7 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 						<CopyField id="flareo-mcp-url" value={ state.url } />
 						<p className="field__hint">{ __( 'Paste this into your AI app. It\'s this site\'s own address: nothing passes through AnalogWP.', 'flareo' ) }</p>
 					</div>
-					{ ! state.oauth && <Notice kind="info">{ __( 'This site lives in a subfolder, so web apps can\'t sign in here. Use an Application Password from Users → Profile with Claude Desktop or Cursor.', 'flareo' ) }</Notice> }
+					{ ! state.oauth && <Notice kind="info">{ __( 'This site lives in a subfolder, so web apps can\'t sign in here. Use an Application Password from Users → Profile with Claude Desktop or Grok Build.', 'flareo' ) }</Notice> }
 					{ state.can.manage && <SelfTestRow /> }
 					<AdapterNewerNote adapter={ state.adapter } />
 				</>

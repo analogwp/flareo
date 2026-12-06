@@ -5,7 +5,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createInterpolateElement } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
+import { LOGOS } from './logos';
 import { Icon, Notice } from './ui';
 
 /** Read-only value + Copy (mcp-spec §6). Clipboard blocked: the value is selected and the hint says how to copy. */
@@ -81,8 +82,9 @@ export const PLATFORMS: [ Platform, string, string ][] = [
 	[ 'chatgpt', 'ChatGPT', __( 'web', 'flareo' ) ],
 	[ 'claude-desktop', 'Claude Desktop', __( 'app', 'flareo' ) ],
 	[ 'claude-code', 'Claude Code', __( 'terminal', 'flareo' ) ],
-	[ 'cursor', 'Cursor', __( 'editor', 'flareo' ) ],
-	[ 'windsurf', 'Windsurf', __( 'editor', 'flareo' ) ],
+	// D26: renamed apps keep their ids (a saved choice still works); the subtitle carries the old name for recognition.
+	[ 'cursor', 'Grok Build', __( 'editor · formerly Cursor', 'flareo' ) ],
+	[ 'windsurf', 'Devin Desktop', __( 'editor · formerly Windsurf', 'flareo' ) ],
 	[ 'vscode', 'VS Code', __( 'editor', 'flareo' ) ],
 	[ 'cli', 'WP-CLI', __( 'local sites', 'flareo' ) ],
 ];
@@ -102,33 +104,41 @@ export function PlatformSteps( { platform, url, login }: { platform: Platform; u
 	const json = ( o: unknown ) => JSON.stringify( o, null, 2 );
 	const copyConfig = __( 'Copy the configuration', 'flareo' );
 	const copyCommand = __( 'Copy the command', 'flareo' );
+	// D26: SMM 18 §12, checked against each app's docs on 2026-12-06.
+	const hint = ( text: string ) => <p className="field__hint">{ createInterpolateElement( text, { path: <span className="steps__path" /> } ) }</p>;
 	switch ( platform ) {
 		case 'claude-web':
 			return (
-				<ol className="steps">
-					<Step text={ __( 'In Claude.ai, open <path>Settings → Connectors → Add custom connector</path>.', 'flareo' ) } />
-					<Step text={ __( 'Paste the MCP server URL, then choose Add.', 'flareo' ) } />
-					<Step text={ APPROVE_LINE } />
-				</ol>
+				<>
+					<ol className="steps">
+						<Step text={ __( 'In Claude.ai, open <path>Customize → Connectors</path>, choose + Add, then Add custom connector.', 'flareo' ) } />
+						<Step text={ __( 'Paste the MCP server URL, then choose Continue and Add.', 'flareo' ) } />
+						<Step text={ APPROVE_LINE } />
+					</ol>
+					{ hint( __( 'On a Team or Enterprise plan, an owner adds it first in <path>Organization settings → Connectors</path>. Then you choose Connect.', 'flareo' ) ) }
+				</>
 			);
 		case 'chatgpt':
 			return (
 				<>
-					<Notice kind="info">{ __( 'ChatGPT can make changes only on Business, Enterprise and Edu plans. Other plans can read your site.', 'flareo' ) }</Notice>
+					<Notice kind="info">{ __( 'ChatGPT can make changes only on Business, Enterprise and Edu plans. On Pro, it can only read your site.', 'flareo' ) }</Notice>
 					<ol className="steps">
-						<Step text={ __( 'In ChatGPT, open <path>Settings → Plugins</path> and add a custom MCP server.', 'flareo' ) } />
-						<Step text={ __( 'Paste the MCP server URL, then choose Connect.', 'flareo' ) } />
+						<Step text={ __( 'In ChatGPT, open <path>Plugins</path>, choose +, then Add custom MCP server.', 'flareo' ) } />
+						<Step text={ __( 'Name it, paste the MCP server URL, and choose OAuth. Accept the warning, then choose Create.', 'flareo' ) } />
 						<Step text={ APPROVE_LINE } />
 					</ol>
 				</>
 			);
 		case 'claude-desktop':
 			return (
-				<ol className="steps">
-					<Step text={ __( 'In Claude Desktop, open <path>Settings → Connectors → Add custom connector</path>.', 'flareo' ) } />
-					<Step text={ __( 'Paste the MCP server URL, then choose Add.', 'flareo' ) } />
-					<Step text={ APPROVE_LINE } />
-				</ol>
+				<>
+					<ol className="steps">
+						<Step text={ __( 'In Claude Desktop, open <path>Customize → Connectors</path>, choose + Add, then Add custom connector.', 'flareo' ) } />
+						<Step text={ __( 'Paste the MCP server URL, then choose Continue and Add.', 'flareo' ) } />
+						<Step text={ APPROVE_LINE } />
+					</ol>
+					{ hint( __( 'Added it in Claude.ai already? It\'s in Claude Desktop too.', 'flareo' ) ) }
+				</>
 			);
 		case 'claude-code':
 			return (
@@ -145,25 +155,24 @@ export function PlatformSteps( { platform, url, login }: { platform: Platform; u
 					<Step text={ __( 'Add this to ~/.cursor/mcp.json:', 'flareo' ) }>
 						<CodeBlock code={ json( { mcpServers: { [ slug ]: { url } } } ) } label={ copyConfig } />
 					</Step>
-					<Step text={ __( 'Cursor shows the server under <path>Settings → MCP</path>. Choose Connect, then approve on this site.', 'flareo' ) } />
+					<Step text={ __( 'Turn the server on in <path>Customize</path>. When Grok Build asks you to sign in, this site opens to approve.', 'flareo' ) } />
 				</ol>
 			);
 		case 'windsurf':
 			return (
 				<ol className="steps">
-					<Step text={ __( 'Add this to ~/.codeium/windsurf/mcp_config.json:', 'flareo' ) }>
-						<CodeBlock code={ json( { mcpServers: { [ slug ]: { serverUrl: url } } } ) } label={ copyConfig } />
+					<Step text={ /* translators: 1: the config file on macOS and Linux, 2: the same file on Windows. */ sprintf( __( 'Add this to %1$s (on Windows, %2$s):', 'flareo' ), '~/.config/devin/mcp_config.json', '%APPDATA%\\devin\\mcp_config.json' ) }>
+						<CodeBlock code={ json( { mcpServers: { [ slug ]: { url, transport: 'http' } } } ) } label={ copyConfig } />
 					</Step>
-					<Step text={ __( 'Refresh the MCP servers in Windsurf, then approve on this site.', 'flareo' ) } />
+					<Step text={ __( 'In Devin Desktop, open <path>Customize → MCPs</path> and refresh the list, then approve on this site.', 'flareo' ) } />
 				</ol>
 			);
 		case 'vscode':
 			return (
 				<ol className="steps">
-					<Step text={ __( 'Add this to .vscode/mcp.json in your project:', 'flareo' ) }>
-						<CodeBlock code={ json( { servers: { [ slug ]: { type: 'http', url } } } ) } label={ copyConfig } />
-					</Step>
-					<Step text={ __( 'Choose Start above the server in the file, then approve on this site.', 'flareo' ) } />
+					<Step text={ __( 'In VS Code, run <path>MCP: Add Server</path> from the Command Palette and choose HTTP.', 'flareo' ) } />
+					<Step text={ /* translators: %s: a short name for this site's server, e.g. "acme". */ sprintf( __( 'Paste the MCP server URL and give it the name %s.', 'flareo' ), slug ) } />
+					<Step text={ __( 'When VS Code asks you to sign in, this site opens to approve.', 'flareo' ) } />
 				</ol>
 			);
 		default:
@@ -172,7 +181,7 @@ export function PlatformSteps( { platform, url, login }: { platform: Platform; u
 					<Step text={ __( 'For local and development sites. Run this on the server:', 'flareo' ) }>
 						<CodeBlock code={ `wp mcp-adapter serve --server=flareo --user=${ login }` } label={ copyCommand } />
 					</Step>
-					<Step text={ __( 'Set it as your app\'s STDIO command. The app acts as the user you name after --user.', 'flareo' ) } />
+					<Step text={ __( 'Set it as your app\'s STDIO command. The app acts as the user you name after --user. If the app runs outside your WordPress folder, add --path=/path/to/your/site.', 'flareo' ) } />
 				</ol>
 			);
 	}
@@ -215,12 +224,15 @@ export function usePlatform(): [ Platform, ( p: Platform ) => void ] {
 	return [ platform, pick ];
 }
 
-/** The tile's mark. D26: the brand's logo (local SVG, decorative); until DSGN's files land, the letter tile. */
-function PlatformMark( { name }: { name: string } ) {
+const LOGO: Record< Platform, string > = { 'claude-web': 'claude', chatgpt: 'openai', 'claude-desktop': 'claude', 'claude-code': 'claude', cursor: 'grok', windsurf: 'devin', vscode: 'vscode', cli: 'wp' };
+
+/** The tile's logo: decorative (the name is next to it), one colour, the tile's ink. */
+function PlatformMark( { id }: { id: Platform } ) {
+	const [ box, d, evenodd ] = LOGOS[ LOGO[ id ] ];
 	return (
-		<span className="client__avatar" aria-hidden="true">
-			{ name.charAt( 0 ) }
-		</span>
+		<svg className="platform__logo" viewBox={ box } aria-hidden="true" focusable="false">
+			<path fill="currentColor" fillRule={ evenodd ? 'evenodd' : undefined } d={ d } />
+		</svg>
 	);
 }
 
@@ -233,9 +245,9 @@ export function ConnectPicker( { platform, onPick, name }: { platform: Platform;
 				{ PLATFORMS.map( ( [ id, label, kind ] ) => (
 					<label key={ id } className={ `platform${ platform === id ? ' is-on' : '' }` } data-platform={ id }>
 						<input className="platform__input" type="radio" name={ name } checked={ platform === id } onChange={ () => onPick( id ) } />
-						<PlatformMark name={ label } />
-						<span>
-							{ label }
+						<PlatformMark id={ id } />
+						<span className="platform__text">
+							<span className="platform__name">{ label }</span>
 							<small>{ kind }</small>
 						</span>
 					</label>
