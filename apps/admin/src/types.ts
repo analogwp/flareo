@@ -481,6 +481,8 @@ export interface ContextAbility {
 	area: string;
 	/** D22: a read ability (a Read connection can run it). */
 	readonly?: boolean;
+	/** D24: another plugin's allowed ability (area `other`): which plugin. */
+	plugin?: { id: string; label: string };
 }
 
 export interface OthersState {

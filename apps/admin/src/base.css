@@ -199,7 +199,7 @@
 .flareo-admin.flareo-admin .button--link, .flareo-admin.flareo-admin .button--link:hover { height: auto; padding: 0; border-radius: 0; background: none; color: var(--flareo-a-link); text-decoration: underline 2px; text-underline-offset: 3px; }
 .flareo-admin.flareo-admin .button--link:hover { text-decoration-thickness: 3px; }
 .flareo-admin.flareo-admin .button--small { height: var(--flareo-a-control-h-sm); padding: 0 12px; font-size: var(--flareo-a-text-sm); }
-.flareo-admin.flareo-admin .button:disabled, .flareo-admin.flareo-admin .button--disabled, .flareo-admin.flareo-admin .button:disabled:hover { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); box-shadow: none; cursor: not-allowed; }
+.flareo-admin.flareo-admin .button:disabled, .flareo-admin.flareo-admin .button:disabled:hover { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); box-shadow: none; cursor: not-allowed; }
 .flareo-admin.flareo-admin .button--link:disabled, .flareo-admin.flareo-admin .button--link:disabled:hover { background: none; }
 
 /* ---------- fields ---------- */
@@ -219,8 +219,6 @@
 .flareo-admin.flareo-admin .field__message { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--flareo-a-text-xs); font-weight: 600; }
 .flareo-admin.flareo-admin .field--error :is(.field__input, .field__select, .field__textarea), .flareo-admin.flareo-admin .field--error :is(.field__input, .field__select, .field__textarea):focus { border-color: var(--flareo-a-danger); box-shadow: 0 0 0 1px var(--flareo-a-danger); }
 .flareo-admin.flareo-admin .field--error .field__message { color: var(--flareo-a-danger); }
-.flareo-admin.flareo-admin .field--success :is(.field__input, .field__select, .field__textarea) { border-color: var(--flareo-a-success); }
-.flareo-admin.flareo-admin .field--success .field__message { color: var(--flareo-a-success); }
 
 /* ---------- checkbox, radio, toggle ---------- */
 .flareo-admin.flareo-admin :is(.checkbox, .radio, .toggle) { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
@@ -232,7 +230,7 @@
 .flareo-admin.flareo-admin .radio__input:checked { border: 6px solid var(--flareo-a-check); }
 .flareo-admin.flareo-admin :is(.checkbox__input, .radio__input):focus-visible, .flareo-admin.flareo-admin .toggle__input:focus-visible + .toggle__track { outline: 0; box-shadow: 0 0 0 2px var(--flareo-a-surface), 0 0 0 4px var(--flareo-a-focus); }
 .flareo-admin.flareo-admin :is(.checkbox__input, .radio__input):disabled { opacity: .55; cursor: not-allowed; }
-.flareo-admin.flareo-admin :is(.checkbox__hint, .radio__hint, .toggle__hint) { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin :is(.checkbox__hint, .toggle__hint) { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin :is(.checkbox--hint-below .checkbox__hint, .toggle--hint-below .toggle__hint) { display: block; }
 .flareo-admin.flareo-admin .toggle__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .flareo-admin.flareo-admin .toggle__track { position: relative; width: 40px; height: 24px; flex: none; border: 1.5px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-surface); transition: background-color var(--flareo-a-fast); }
@@ -294,7 +292,6 @@
 .flareo-admin.flareo-admin .list-table__check-cell { width: 44px; padding-inline-start: 16px; }
 .flareo-admin.flareo-admin :is(.list-table__cell--muted, .table__cell--muted) { color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin :is(.list-table__row, .table__row):hover > * { background: var(--flareo-a-hover); }
-.flareo-admin.flareo-admin .list-table__row--selected > * { background: var(--flareo-a-info-soft); }
 .flareo-admin.flareo-admin .list-table__row--danger > * { background: var(--flareo-a-danger-soft); }
 .flareo-admin.flareo-admin .list-table__primary { display: block; color: var(--flareo-a-ink); font-weight: 700; text-decoration: none; }
 .flareo-admin.flareo-admin .list-table__primary:hover { color: var(--flareo-a-link); text-decoration: underline; text-underline-offset: 3px; }
@@ -311,7 +308,6 @@
 .flareo-admin.flareo-admin .stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .stat__label { order: -1; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .stat__value { font-size: var(--flareo-a-text-stat); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.flareo-admin.flareo-admin .stat__meta { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .progress { display: flex; flex-direction: column; gap: 6px; }
 .flareo-admin.flareo-admin .progress__head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--flareo-a-text-xs); }
 .flareo-admin.flareo-admin .progress__label { font-weight: 600; }
@@ -325,7 +321,7 @@
 .flareo-admin.flareo-admin .disclosure__summary { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; color: var(--flareo-a-link); font-weight: 600; }
 .flareo-admin.flareo-admin .disclosure__summary:hover { text-decoration: underline; }
 .flareo-admin.flareo-admin .disclosure__body { padding: 8px 0 4px; padding-inline-start: 16px; color: var(--flareo-a-ink-muted); }
-.flareo-admin.flareo-admin :is(.disclosure, .panel)[open] > summary :is(.disclosure__chevron, .panel__chevron) { transform: rotate(180deg); }
+.flareo-admin.flareo-admin :is(.disclosure, .panel)[open] > summary .panel__chevron { transform: rotate(180deg); }
 .flareo-admin.flareo-admin .panel { border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .panel__header { display: flex; align-items: center; gap: 8px; padding: 14px 16px; font-size: var(--flareo-a-text-md); font-weight: 600; }
 .flareo-admin.flareo-admin .panel__header:focus-visible { outline-offset: -2px; border-radius: 14px; }
@@ -353,7 +349,7 @@
 .flareo-admin.flareo-admin .upload__input::file-selector-button { height: 32px; margin-inline-end: 8px; padding: 0 12px; border: 0; border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-soft); color: var(--flareo-a-ink); font: 600 var(--flareo-a-text-sm) var(--flareo-a-font); cursor: pointer; }
 .flareo-admin.flareo-admin .upload__input:hover::file-selector-button { background: var(--flareo-a-soft-hover); }
 .flareo-admin.flareo-admin .upload--dropzone { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 24px; border: 1.5px dashed var(--flareo-a-border-control); border-radius: 14px; background: var(--flareo-a-sunken); text-align: center; cursor: pointer; }
-.flareo-admin.flareo-admin :is(.upload--dropzone:hover, .upload--over, .upload--dragover) { border-color: var(--flareo-a-focus); background: var(--flareo-a-soft); }
+.flareo-admin.flareo-admin :is(.upload--dropzone:hover, .upload--over) { border-color: var(--flareo-a-focus); background: var(--flareo-a-soft); }
 .flareo-admin.flareo-admin .upload--dropzone:focus-within { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
 .flareo-admin.flareo-admin .upload--dropzone .upload__input { position: absolute; width: 0; height: 0; opacity: 0; }
 .flareo-admin.flareo-admin .upload__text { font-size: var(--flareo-a-text-md); font-weight: 600; }
@@ -459,7 +455,6 @@
 .flareo-admin.flareo-admin .mono { font-family: var(--flareo-a-font-mono); font-size: var(--flareo-a-text-xs); }
 .flareo-admin.flareo-admin .muted { color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .cluster--tight { gap: 4px; flex-wrap: wrap; white-space: normal; }
-.flareo-admin.flareo-admin .text-danger-strong { color: var(--flareo-a-danger); font-weight: 600; }
 .flareo-admin.flareo-admin .spinner--sm { border-color: currentColor; border-top-color: transparent; opacity: .7; }
 .flareo-admin.flareo-admin .button .spinner--sm { margin-inline-end: 6px; }
 
