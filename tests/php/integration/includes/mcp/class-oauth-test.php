@@ -274,7 +274,8 @@ final class OAuth_Test extends Integration_Test_Case {
 		$this->assertFalse( OAuth::bearer_user( false ), 'never on other routes' );
 
 		$_SERVER['REQUEST_URI']        = (string) wp_parse_url( OAuth::resource(), PHP_URL_PATH );
-		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . substr( $t['access_token'], 0, -1 ) . '0';
+		// Change the last hex digit (always: a token that already ends in 0 stayed valid, 1 run in 16).
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . substr( $t['access_token'], 0, -1 ) . ( '0' === substr( $t['access_token'], -1 ) ? '1' : '0' );
 		$this->assertFalse( OAuth::bearer_user( 7 ), 'a bad bearer never falls back to the cookie user' );
 	}
 
