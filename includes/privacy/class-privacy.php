@@ -265,6 +265,10 @@ final class Privacy {
 			$parts[] = $p( esc_html__( 'You can dictate a question instead of typing it. Your browser turns your speech into text: depending on the browser, on your device or with the browser maker\'s speech service (Google for Chrome, Microsoft for Edge, Apple for Safari). This site never receives the audio, only the text you choose to send.', 'flareo' ) );
 		}
 		$parts[] = $p( esc_html__( 'If you send a message to our team from the chat, we store your name and email address with the chat and email the conversation to our team, so they can reply to you by email. If you gave us your email address, you can ask us to export or erase your chats. Chats without an email address can\'t be linked to you; they are deleted after the period above.', 'flareo' ) );
+		if ( \P21\Flareo\Features::enabled( 'mcp' ) ) {
+			// 1.1 (ARCH, #94): with the MCP Server on too, the site's team can read chats through their AI app.
+			$parts[] = $p( esc_html__( 'Our team may use an AI app (such as Claude or ChatGPT) to review chats. When they open a chat that way, your messages in it are sent to that AI app\'s provider so the app can read them. Lists of chats hide email addresses, and each time a full chat is opened this way, it is recorded on this site.', 'flareo' ) );
+		}
 		$parts[] = $p( esc_html__( 'While you chat, your browser keeps the conversation in this tab\'s session storage so it stays visible as you move between pages; it is removed when you close the tab. Your browser also keeps a random key for the chat for 24 hours so you can continue it. The key contains nothing about you.', 'flareo' ) );
 		$text    = implode( '', $parts );
 		wp_add_privacy_policy_content( __( 'Flareo AI', 'flareo' ), wp_kses_post( $text ) );

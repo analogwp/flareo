@@ -23,7 +23,16 @@ final class Privacy_Test extends Integration_Test_Case {
 
 	private function handed_off( string $email ): string {
 		[ $uuid, $token ] = $this->conversation();
-		$this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => $email, 'text' => 'My question' ), array( 'X-Flareo-Token' => $token ) );
+		$this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => $email,
+				'text'  => 'My question',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		return $uuid;
 	}
 
@@ -44,6 +53,19 @@ final class Privacy_Test extends Integration_Test_Case {
 			$store->setValue( null, array() );
 			set_current_screen( 'front' );
 		}
+	}
+
+	public function test_the_policy_text_says_the_team_may_read_chats_through_an_ai_app_only_with_mcp_on(): void {
+		$line = 'Our team may use an AI app (such as Claude or ChatGPT) to review chats.';
+		update_option( \P21\Flareo\Features::OPTION, array( 'mcp' => true ) );
+		$text = self::policy();
+		$this->assertStringContainsString( $line, $text );
+		$this->assertStringContainsString( 'each time a full chat is opened this way, it is recorded on this site.', $text );
+		$this->assertGreaterThan( strpos( $text, 'export or erase your chats' ), strpos( $text, $line ), 'after the hand-off paragraph (SMM string 5)' );
+		$this->assertLessThan( strpos( $text, 'session storage' ), strpos( $text, $line ), 'before the browser storage one (string 6)' );
+		update_option( \P21\Flareo\Features::OPTION, array( 'mcp' => false ) );
+		$this->assertStringNotContainsString( $line, self::policy() );
+		delete_option( \P21\Flareo\Features::OPTION );
 	}
 
 	public function test_the_policy_text_names_the_processors_actually_used(): void {

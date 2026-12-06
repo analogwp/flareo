@@ -93,6 +93,7 @@ final class Features {
 			'includes/mcp/tools/class-extension-tools.php',
 			'includes/mcp/tools/class-seo-tools.php',
 			'includes/mcp/tools/class-woo-tools.php',
+			'includes/mcp/tools/class-chatbot-tools.php',
 			'includes/mcp/class-others.php',
 			'includes/mcp/class-gateway.php',
 			'includes/mcp/class-server.php',
