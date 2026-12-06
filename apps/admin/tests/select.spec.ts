@@ -14,6 +14,8 @@ test( 'keyboard: arrows open and move, Enter picks, Escape keeps the value, lett
 	await page.goto( '/?screen=settings#chat-box' );
 	const t = page.locator( '#flareo-scheme' );
 	await expect( t ).toHaveAttribute( 'data-value', 'auto' );
+	// The name says the field and its value, as a native select does.
+	await expect( t ).toHaveAccessibleName( 'Colour scheme Follow the page' );
 	await t.focus();
 	await page.keyboard.press( 'ArrowDown' );
 	await expect( t ).toHaveAttribute( 'aria-expanded', 'true' );
@@ -34,6 +36,7 @@ test( 'keyboard: arrows open and move, Enter picks, Escape keeps the value, lett
 	await page.keyboard.press( 'Enter' );
 	await expect( t ).toHaveAttribute( 'data-value', 'light' );
 	await expect( t ).toHaveAttribute( 'aria-expanded', 'false' );
+	await expect( t ).toHaveAccessibleName( 'Colour scheme Light' );
 	await expect( t ).toBeFocused();
 	await page.keyboard.press( 'd' ); // type-ahead while closed
 	await expect( t ).toHaveAttribute( 'data-value', 'dark' );
@@ -93,6 +96,9 @@ test( '500 rows: windowed, grouped by vendor, and each keystroke filters in unde
 	const rendered = await opts( page ).count();
 	expect( rendered ).toBeGreaterThan( 5 );
 	expect( rendered ).toBeLessThan( 60 ); // of 501
+	// Screen readers get the full count and each row's place, not just the rendered rows.
+	await expect( opts( page ).first() ).toHaveAttribute( 'aria-setsize', '501' );
+	expect( Number( await opts( page ).last().getAttribute( 'aria-posinset' ) ) ).toBeGreaterThan( 400 ); // opens at the saved row, near the end
 	// It opens on the saved id, which isn't in the loaded list, so it sits under "Other", chosen.
 	const saved = list( page ).locator( '[role="option"][aria-selected="true"]' );
 	await expect( saved ).toHaveAttribute( 'data-value', 'mistral-small-latest' );

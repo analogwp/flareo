@@ -141,6 +141,12 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 	}, [ options, keys, q, custom ] );
 	const picks = useMemo( () => rows.map( ( r, k ) => ( r.kind === 'head' || ( r.kind === 'opt' && r.opt.disabled ) ? -1 : k ) ).filter( ( k ) => k >= 0 ), [ rows ] );
 	const hitCount = rows.filter( ( r ) => r.kind === 'opt' ).length;
+	// Each option's place among the options (heads skipped), for aria-posinset/setsize: windowed lists render only some.
+	const pos = useMemo( () => {
+		let n = 0;
+		return rows.map( ( r ) => ( r.kind === 'head' ? 0 : ++n ) );
+	}, [ rows ] );
+	const setSize = pos.length ? Math.max( ...pos ) : 0;
 
 	// Row offsets, for windowing and scrolling the active row into view.
 	const height = ( r: Row ) => ( r.kind === 'head' ? H.head : tall && r.kind === 'opt' ? H.tall : H.row );
@@ -168,6 +174,14 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 		else if ( offsets[ k + 1 ] > el.scrollTop + el.clientHeight ) el.scrollTop = offsets[ k + 1 ] - el.clientHeight;
 		setTop( el.scrollTop );
 	};
+	// The name is the field's label and the chosen value ("Font System font"), like a native select.
+	const valueId = `${ uid }-value`;
+	const [ nameId, setNameId ] = useState< string >();
+	useLayoutEffect( () => {
+		const l = document.querySelector( `label[for="${ CSS.escape( id ) }"]` );
+		if ( l && ! l.id ) l.id = `${ id }-label`;
+		setNameId( l ? l.id : ariaLabel ? id : undefined );
+	}, [ id, ariaLabel ] );
 	const fromEnd = useRef( false );
 	/** Opens it; `seed` starts the search with a typed key, `atEnd` opens on the last row (↑). */
 	const openList = ( seed = '', atEnd = false ) => {
@@ -274,6 +288,9 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 	};
 
 	const current = options.find( ( o ) => o.value === value );
+	const shown = current?.label ?? ( value || placeholder || __( 'Choose an option', 'flareo' ) );
+	// Not "Bulk actions Bulk actions": the value is left out when it only repeats the name.
+	const labelledBy = nameId && ( shown === ( ariaLabel ?? label ) ? nameId : `${ nameId } ${ valueId }` );
 	const shownId = current?.id && current.id !== current.label ? current.id : '';
 	const optId = ( k: number ) => `${ uid }-o${ k }`;
 	const count = hitCount
@@ -296,6 +313,7 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 				aria-expanded={ open }
 				aria-controls={ open ? listId : undefined }
 				aria-label={ ariaLabel }
+				aria-labelledby={ labelledBy || undefined }
 				aria-describedby={ describedBy }
 				aria-invalid={ invalid || undefined }
 				disabled={ disabled }
@@ -303,8 +321,8 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 				onClick={ () => ( open ? close() : openList() ) }
 				onKeyDown={ onTriggerKey }
 			>
-				<span className={ `select__value${ current || value ? '' : ' is-placeholder' }` } title={ current ? [ current.label, shownId ].filter( Boolean ).join( ' ' ) : undefined }>
-					{ current?.label ?? ( value || placeholder || __( 'Choose an option', 'flareo' ) ) }
+				<span id={ valueId } className={ `select__value${ current || value ? '' : ' is-placeholder' }` } title={ current ? [ current.label, shownId ].filter( Boolean ).join( ' ' ) : undefined }>
+					{ shown }
 					{ shownId && <span className="select__id">{ shownId }</span> }
 				</span>
 				<span className="select__chevron" aria-hidden="true" />
@@ -377,6 +395,8 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 											data-value={ r.kind === 'custom' ? r.value : r.opt.value }
 											className={ `select__option${ r.kind === 'custom' ? ' select__custom' : '' }${ k === active ? ' is-active' : '' }${ tall ? ' select__option--tall' : '' }${ r.kind === 'opt' && r.opt.sub ? ' select__option--sub' : '' }` }
 											aria-selected={ sel }
+											aria-setsize={ setSize }
+											aria-posinset={ pos[ k ] }
 											aria-disabled={ r.kind === 'opt' && r.opt.disabled ? true : undefined }
 											/* translators: %s: a model id the user typed. */
 											aria-label={ r.kind === 'custom' ? sprintf( __( 'Use model ID “%s”', 'flareo' ), r.value ) : undefined }

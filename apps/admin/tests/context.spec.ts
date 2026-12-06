@@ -298,7 +298,7 @@ test( 'D24 375: the Category select replaces the chips; choosing one narrows the
 	await expect( nav( page ) ).toBeHidden();
 	const select = page.locator( '#flareo-ab-cat' ); // the D16 Select
 	await expect( select ).toBeVisible();
-	await expect( select ).toHaveAccessibleName( 'Category' );
+	await expect( select ).toHaveAccessibleName( 'Category All (17)' ); // the label and the value, as a native select
 	await expect( select ).toHaveAttribute( 'data-value', 'all' );
 	const labels = await optionsOf( select );
 	expect( labels ).toHaveLength( 12 );
