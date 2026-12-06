@@ -106,7 +106,9 @@ export function SettingsScreen() {
 			// server words it (provider not ready, test the keys first…); a network or server error is the title only.
 			const err = e as ApiError;
 			const status = err?.data?.status ?? 0;
-			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ), ...( status >= 400 && status < 500 && err.message ? { detail: err.message } : {} ) } );
+			// SMM 18 §16, DSGN: a refusal drops "so try again" (retrying won't help until the owner fixes what it names).
+			const why = status >= 400 && status < 500 ? new DOMParser().parseFromString( err.message ?? '', 'text/html' ).body.textContent?.trim() ?? '' : '';
+			showToast( why ? { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here.', 'flareo' ), detail: why } : { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ) } );
 			return false;
 		} finally {
 			setBusy( false );

@@ -96,13 +96,12 @@ test( 'a failed save stays dirty; the danger toast sits 16 px or more above the 
 	await expect( t.locator( '.toast__detail' ) ).toHaveCount( 0 ); // a server error: the title only (SMM 18 §16)
 	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 	await expect( saveBtn( page ) ).toHaveAttribute( 'aria-disabled', 'false' );
-	const b = ( await bar( page ).boundingBox() )!;
-	const r = ( await t.boundingBox() )!;
-	expect( b.y - ( r.y + r.height ) ).toBeGreaterThanOrEqual( 16 );
-	// It stacks above the preview launcher, not under it.
+	// Above the bar by 16 px or more, and above the preview launcher (polled: the toast and launcher animate in).
 	await expect.poll( async () => {
+		const b = ( await bar( page ).boundingBox() )!;
+		const r = ( await t.boundingBox() )!;
 		const l = await page.locator( 'flareo-chat .flareo-launcher' ).boundingBox();
-		return ! l || r.y + r.height <= l.y;
+		return b.y - ( r.y + r.height ) >= 16 && ( ! l || r.y + r.height <= l.y );
 	} ).toBe( true );
 } );
 
@@ -219,6 +218,8 @@ test( 'a refused save (4xx) shows the server\'s reason under the title', async (
 	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 	await saveBtn( page ).click();
 	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } );
-	await expect( t.locator( '.toast__detail' ) ).toHaveText( 'Add a key for this provider first.' );
+	await expect( t.locator( '.toast__title' ) ).toHaveText( 'Couldn\'t save. Your changes are still here.' ); // no "so try again"
+	await expect( t.locator( '.toast__detail' ) ).toHaveText( 'Add a key for this provider first.' ); // plain text
+	await expect( t.locator( '.toast__detail strong' ) ).toHaveCount( 0 );
 	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 } );
