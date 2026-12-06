@@ -67,6 +67,9 @@ test( '375: Title and Status only; source, length and updated under the title; f
 	const xs = ( await facts( page ) ).map( ( b ) => Math.round( b.x ) );
 	expect( new Set( xs ).size ).toBe( 1 );
 	expect( await sideways( page ) ).toBeLessThanOrEqual( 0 );
+	// Linux CI fonts run wider: the header buttons and the search row still fit at 320.
+	await page.setViewportSize( { width: 320, height: 900 } );
+	expect( await sideways( page ) ).toBeLessThanOrEqual( 0 );
 	// Wider screens show the columns and not the line under the title.
 	await page.setViewportSize( { width: 1280, height: 900 } );
 	await expect( first.locator( '.knowledge__row-meta' ) ).toBeHidden();
