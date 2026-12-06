@@ -21,6 +21,9 @@ final class OAuth {
 	/** View (read), Edit (write, reversible), Permanent (destructive, each call waits for approval). */
 	public const SCOPES = array( 'flareo.read', 'flareo.write', 'flareo.destructive' );
 
+	/** Not asked for by apps: the user's own limit on Edit, set on the approve screen (PLAN-MCP §17). */
+	public const DRAFTS_ONLY = 'flareo.drafts_only';
+
 	public const ACCESS_TTL  = HOUR_IN_SECONDS;
 	public const REFRESH_TTL = 30 * DAY_IN_SECONDS;
 	public const CODE_TTL    = 60;

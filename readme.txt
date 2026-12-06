@@ -258,8 +258,12 @@ Privacy: https://www.google.com/chrome/privacy/, https://www.microsoft.com/en-us
 
 = WordPress.org (MCP Adapter) =
 
-Only when an administrator clicks Install MCP Adapter on the MCP Server page: WordPress's own plugin installer downloads that plugin from WordPress.org, as when you install any plugin. The AI apps you connect to the MCP Server (for example Claude or ChatGPT) talk to your site directly; Flareo AI sends them nothing on its own.
+Only when an administrator clicks Install MCP Adapter on the MCP Server page: WordPress's own plugin installer downloads that plugin from WordPress.org, as when you install any plugin. The same happens when a connected AI app asks to install or update a plugin or theme and an administrator approves it in wp-admin: WordPress's installer asks WordPress.org (api.wordpress.org, downloads.wordpress.org) for it. The AI apps you connect to the MCP Server (for example Claude or ChatGPT) talk to your site directly; Flareo AI sends them nothing on its own.
 Terms and privacy: https://wordpress.org/about/privacy/
+
+= Files a connected AI app asks for =
+
+Only when a connected AI app with Edit access uploads media from a web address: the site downloads that one file from the https address the app gives, like "upload from URL" in other tools. Private, local and cloud-metadata addresses are refused. Nothing about your site is sent along beyond a normal download request.
 
 = Your mail server (SMTP) =
 

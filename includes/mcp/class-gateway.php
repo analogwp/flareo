@@ -25,7 +25,7 @@ final class Gateway {
 		'execute-ability'    => 'flareo/execute-ability',
 	);
 
-	/** Class (Tools::CLASSES) to the word the app reads. */
+	/** Class (Tools::classes()) to the word the app reads. */
 	private const KIND = array(
 		'view'      => 'read',
 		'edit'      => 'write',
@@ -185,7 +185,7 @@ final class Gateway {
 	 * @return array<string, string>
 	 */
 	public static function catalog(): array {
-		$catalog = (array) apply_filters( 'p21_flareo_mcp_catalog', Tools::CLASSES );
+		$catalog = (array) apply_filters( 'p21_flareo_mcp_catalog', Tools::classes() );
 		foreach ( self::TOOLS as $own ) {
 			unset( $catalog[ $own ] ); // Never the gateway itself.
 		}
@@ -250,6 +250,7 @@ final class Gateway {
 				'roles' => array_values( $user->roles ),
 			),
 			'access'       => $access,
+			'drafts_only'  => in_array( OAuth::DRAFTS_ONLY, $scopes, true ),
 			'abilities'    => $counts,
 			'how_it_works' => array(
 				'Find abilities with discover-abilities, read one with get-ability-info, run it with execute-ability.',
@@ -258,6 +259,7 @@ final class Gateway {
 				'Write abilities change content at once; an administrator can undo them from the change log.',
 				'Destructive abilities never run at once: they return waiting_for_approval and a link. Tell the user an administrator must approve it in wp-admin within 1 hour. Do not retry.',
 				'Hidden values (shown as a placeholder) can\'t be written back.',
+				'With drafts_only true, writes work only on drafts and new media uploads; anything live is refused.',
 			),
 			'next'         => in_array( 'write', $access, true )
 				? 'Call discover-abilities, then e.g. flareo/posts-list to see the content before you change anything.'
@@ -363,6 +365,9 @@ final class Gateway {
 		}
 		$args = $input['input'] ?? array();
 		$args = is_object( $args ) ? get_object_vars( $args ) : (array) $args;
+		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && ! Tools::drafts_allow( $name, $args ) ) {
+			return new \WP_Error( 'drafts_only', __( 'This connection may only work on drafts: it can\'t change or publish live content, or change anything outside posts except new media uploads. Ask the user to reconnect without "Drafts only" for this.', 'flareo' ) );
+		}
 		if ( Mask::carries_placeholder( $args ) ) {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
 		}

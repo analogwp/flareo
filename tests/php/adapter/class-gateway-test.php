@@ -72,6 +72,22 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		return $names;
 	}
 
+	/**
+	 * Every ability discover lists, over all pages.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function all(): array {
+		$out    = array();
+		$cursor = null;
+		do {
+			$page   = Gateway::discover( array( 'per_page' => 50 ) + ( null === $cursor ? array() : array( 'cursor' => $cursor ) ) );
+			$out    = array_merge( $out, $page['abilities'] );
+			$cursor = $page['next_cursor'];
+		} while ( null !== $cursor );
+		return $out;
+	}
+
 	public function test_the_four_abilities_and_their_tool_names(): void {
 		foreach ( Gateway::TOOLS as $tool => $name ) {
 			$ability = wp_get_ability( $name );
@@ -85,12 +101,15 @@ final class Gateway_Test extends \WP_UnitTestCase {
 
 	public function test_discover_follows_the_apps_access(): void {
 		$this->app( array( 'flareo.read' ) );
-		$this->assertSame( array( 'flareo/post-get', 'flareo/posts-list', 'flareo/site-info' ), self::names(), 'View only: the read abilities' );
+		$kinds = static fn(): array => array_values( array_unique( array_column( self::all(), 'kind' ) ) );
+		$this->assertSame( array( 'read' ), $kinds(), 'View only: the read abilities' );
+		$this->assertContains( 'flareo/posts-list', array_column( self::all(), 'name' ) );
 		$this->app( array( 'flareo.read', 'flareo.write' ) );
-		$this->assertNotContains( 'flareo/post-delete', self::names() );
-		$this->assertContains( 'flareo/post-create', self::names() );
+		$this->assertNotContains( 'destructive', $kinds() );
+		$this->assertContains( 'flareo/post-create', array_column( self::all(), 'name' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->app( OAuth::SCOPES );
-		$this->assertSame( array_keys( Tools::CLASSES ), array_column( Gateway::discover( array( 'per_page' => 50 ) )['abilities'], 'name' ) );
+		$this->assertEqualsCanonicalizing( array_keys( Tools::classes() ), array_column( self::all(), 'name' ), 'an administrator with every access sees them all' );
 	}
 
 	public function test_discover_follows_the_users_role(): void {
@@ -99,24 +118,25 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertSame( array(), self::names(), 'a role that can\'t connect apps sees nothing' );
 		$this->assertSame( 'not_allowed', Gateway::execute( array( 'ability' => 'flareo/site-info' ) )->get_error_code() );
 		$this->assertInstanceOf( \WP_Error::class, wp_get_ability( 'flareo/discover-abilities' )->execute( array() ), 'nor the tool itself' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'contributor' ) ) );
+		$this->app( OAuth::SCOPES );
+		$this->assertNotContains( 'flareo/options-get', array_column( self::all(), 'name' ), 'abilities the role can\'t use are not listed' );
+		$this->assertContains( 'flareo/posts-list', array_column( self::all(), 'name' ) );
+		$this->assertSame( 'not_allowed', Gateway::execute( array( 'ability' => 'flareo/options-get' ) )->get_error_code(), 'nor run' );
 	}
 
 	public function test_discover_search_kind_and_cursor(): void {
 		$this->assertSame( array( 'flareo/post-find-replace' ), self::names( array( 'search' => 'FIND-REPLACE' ) ) );
-		$this->assertSame( array( 'flareo/post-delete' ), self::names( array( 'kind' => 'destructive' ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->app( OAuth::SCOPES );
+		$this->assertContains( 'flareo/post-delete', self::names( array( 'kind' => 'destructive' ) ) );
+		$this->assertSame( array_keys( array_filter( Tools::classes(), static fn( $c ) => 'permanent' === $c ) ), array_values( array_intersect( array_keys( Tools::classes() ), self::names( array( 'kind' => 'destructive' ) ) ) ) );
 		$this->assertSame( array(), self::names( array( 'category' => 'other' ) ) );
 		$first = Gateway::discover( array( 'per_page' => 3 ) );
 		$this->assertCount( 3, $first['abilities'] );
-		$this->assertSame( count( Tools::CLASSES ), $first['total'] );
+		$this->assertSame( count( Tools::classes() ), $first['total'] );
 		$this->assertSame( '3', $first['next_cursor'] );
-		$rest = Gateway::discover(
-			array(
-				'per_page' => 50,
-				'cursor'   => $first['next_cursor'],
-			)
-		);
-		$this->assertCount( count( Tools::CLASSES ) - 3, $rest['abilities'] );
-		$this->assertNull( $rest['next_cursor'] );
+		$this->assertCount( count( Tools::classes() ), self::all(), 'the cursor reaches every one' );
 	}
 
 	public function test_info_and_unknown_abilities(): void {
@@ -203,11 +223,46 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertInstanceOf( \WP_Error::class, Gateway::execute( array( 'ability' => 'flareo/post-get', 'input' => array( 'nope' => 1 ) ) ), 'the ability\'s own schema still applies' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
+	public function test_drafts_only_is_enforced_in_execute(): void {
+		$this->app( array( 'flareo.read', 'flareo.write', OAuth::DRAFTS_ONLY ) );
+		$draft     = self::factory()->post->create(
+			array(
+				'post_author' => $this->editor,
+				'post_status' => 'draft',
+				'post_title'  => 'Draft',
+			)
+		);
+		$published = self::factory()->post->create(
+			array(
+				'post_author' => $this->editor,
+				'post_status' => 'publish',
+				'post_title'  => 'Live',
+			)
+		);
+		$edit      = static fn( int $id ) => Gateway::execute(
+			array(
+				'ability' => 'flareo/post-update',
+				'input'   => array(
+					'id'    => $id,
+					'title' => 'Changed',
+				),
+			)
+		);
+		$this->assertIsArray( $edit( $draft ), 'a draft can be edited' );
+		$this->assertSame( 'drafts_only', $edit( $published )->get_error_code(), 'live content is refused' );
+		$this->assertSame( 'Live', get_post( $published )->post_title );
+		$this->assertSame( 'drafts_only', Gateway::execute( array( 'ability' => 'flareo/post-trash', 'input' => array( 'id' => $published ) ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'drafts_only', Gateway::execute( array( 'ability' => 'flareo/term-create', 'input' => array( 'name' => 'X' ) ) )->get_error_code(), 'outside posts counts as live' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertIsArray( Gateway::execute( array( 'ability' => 'flareo/post-create', 'input' => array( 'title' => 'New', 'content' => 'x' ) ) ), 'new drafts are fine' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertIsArray( Gateway::execute( array( 'ability' => 'flareo/posts-list' ) ), 'reads are never limited' );
+		$this->assertTrue( Gateway::get_started()['drafts_only'] );
+	}
+
 	public function test_get_started_says_what_this_connection_may_do(): void {
 		$this->app( array( 'flareo.read' ) );
 		$brief = Gateway::get_started();
 		$this->assertSame( array( 'read' ), $brief['access'] );
-		$this->assertSame( array( 'read' => 3 ), $brief['abilities'] );
+		$this->assertSame( array( 'read' => count( self::all() ) ), $brief['abilities'], 'what discover lists for this user' );
 		$this->assertStringContainsString( 'only read', $brief['next'] );
 		$this->app( OAuth::SCOPES );
 		$this->assertSame( array( 'read', 'write', 'destructive' ), Gateway::get_started()['access'] );
