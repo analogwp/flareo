@@ -259,18 +259,19 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 			}
 		};
 		self::as_app( array( 'flareo.read' ) );
-		$this->assertSame( 'insufficient_scope', Server::guard( array( 'id' => 1 ), 'flareo-post-update', null, $server )->get_error_code() );
-		$this->assertSame( array( 'id' => 1 ), Server::guard( array( 'id' => 1 ), 'flareo-post-get', null, $server ) );
-		self::as_app( array( 'flareo.read', 'flareo.write' ) );
-		$this->assertSame( 'insufficient_scope', Server::guard( array( 'id' => 1 ), 'flareo-post-delete', null, $server )->get_error_code(), 'Permanent was not ticked' );
+		$this->assertSame( 'unknown_tool', Server::guard( array( 'id' => 1 ), 'flareo-post-update', null, $server )->get_error_code(), 'D14: only the four tools' );
+		$this->assertSame( array( 'ability' => 'flareo/post-get' ), Server::guard( array( 'ability' => 'flareo/post-get' ), 'execute-ability', null, $server ) );
 		$this->assertSame(
 			'masked_value',
 			Server::guard(
 				array(
-					'id'      => 1,
-					'content' => 'key: ' . Mask::PLACEHOLDER,
+					'ability' => 'flareo/post-update',
+					'input'   => array(
+						'id'      => 1,
+						'content' => 'key: ' . Mask::PLACEHOLDER,
+					),
 				),
-				'flareo-post-update',
+				'execute-ability',
 				null,
 				$server
 			)->get_error_code()

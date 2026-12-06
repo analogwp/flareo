@@ -112,6 +112,21 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * The structured content of a tools/call result.
+	 *
+	 * @param array<string, mixed> $r The JSON-RPC response.
+	 * @return array<string, mixed>
+	 */
+	private function structured( array $r ): array {
+		$this->assertFalse( (bool) ( $r['result']['isError'] ?? isset( $r['error'] ) ), (string) wp_json_encode( $r ) );
+		$result = (array) ( $r['result'] ?? array() );
+		if ( isset( $result['structuredContent'] ) ) {
+			return (array) json_decode( (string) wp_json_encode( $result['structuredContent'] ), true );
+		}
+		return (array) json_decode( (string) ( $result['content'][0]['text'] ?? '' ), true );
+	}
+
+	/**
 	 * A tool's structured result (or its error).
 	 *
 	 * @param array<string, mixed> $args Arguments.
@@ -208,18 +223,24 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$this->assertSame( $editor, get_current_user_id() );
 
 		$session = $this->session();
+		$this->assertSame( array( 'discover-abilities', 'execute-ability', 'get-ability-info', 'get-started' ), $this->tool_names( $session ), 'D14: exactly four tools' );
+		$found = array_column( (array) $this->structured( $this->call_tool( $session, 'discover-abilities', array( 'per_page' => 50 ) ) )['abilities'], 'name' );
+		sort( $found );
 		$this->assertSame(
-			array( 'flareo-post-create', 'flareo-post-find-replace', 'flareo-post-get', 'flareo-post-trash', 'flareo-post-update', 'flareo-posts-list', 'flareo-site-info' ),
-			$this->tool_names( $session ),
+			array( 'flareo/post-create', 'flareo/post-find-replace', 'flareo/post-get', 'flareo/post-trash', 'flareo/post-update', 'flareo/posts-list', 'flareo/site-info' ),
+			$found,
 			'View and Edit: no permanent delete (trash can be undone)'
 		);
 
 		$created = $this->call_tool(
 			$session,
-			'flareo-post-create',
+			'execute-ability',
 			array(
-				'title'   => 'From the adapter',
-				'content' => 'Hello',
+				'ability' => 'flareo/post-create',
+				'input'   => array(
+					'title'   => 'From the adapter',
+					'content' => 'Hello',
+				),
 			)
 		);
 		$this->assertArrayNotHasKey( 'error', $created, (string) wp_json_encode( $created ) );
@@ -229,7 +250,15 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'Claude', $row['client_name'] );
 		$this->assertSame( Changes::APPLIED, $row['status'] );
 
-		$denied = $this->call_tool( $session, 'flareo-post-delete', array( 'id' => (int) $row['object_id'] ) );
+		$denied = $this->call_tool(
+			$session,
+			'execute-ability',
+			array(
+				'ability' => 'flareo/post-delete',
+				'input'   => array( 'id' => (int) $row['object_id'] ),
+			)
+		);
+		$this->assertStringContainsString( 'Reconnect and allow Permanent', (string) wp_json_encode( $denied ), 'not discoverable, so refused' );
 		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'a tool outside the grant never runs' );
 		$this->assertTrue( isset( $denied['error'] ) || ! empty( $denied['result']['isError'] ), (string) wp_json_encode( $denied ) );
 	}
@@ -245,9 +274,18 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 			)
 		);
 		$session = $this->session();
-		$this->assertContains( 'flareo-post-delete', $this->tool_names( $session ) );
+		$info    = $this->structured( $this->call_tool( $session, 'get-ability-info', array( 'ability' => 'flareo/post-delete' ) ) );
+		$this->assertSame( 'destructive', $info['kind'] );
+		$this->assertTrue( $info['annotations']['destructive'] );
 		$post = self::factory()->post->create( array( 'post_author' => $editor ) );
-		$held = $this->call_tool( $session, 'flareo-post-delete', array( 'id' => $post ) );
+		$held = $this->call_tool(
+			$session,
+			'execute-ability',
+			array(
+				'ability' => 'flareo/post-delete',
+				'input'   => array( 'id' => $post ),
+			)
+		);
 		$this->assertNotNull( get_post( $post ), 'not deleted yet' );
 		$text = (string) wp_json_encode( $held );
 		$this->assertStringContainsString( 'waiting_for_approval', $text );

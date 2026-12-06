@@ -12,7 +12,7 @@ namespace P21\Flareo\Mcp;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers the server with the adapter, and keeps each tool inside the app's access: View, Edit, Permanent.
+ * Registers the server with the adapter: four tools (D14, Gateway), every capability behind them an ability.
  */
 final class Server {
 
@@ -30,13 +30,13 @@ final class Server {
 		}
 		OAuth::hooks();
 		Tools::hooks();
+		Gateway::hooks();
 		add_action( 'mcp_adapter_init', array( self::class, 'register' ) );
 		add_filter( 'mcp_adapter_pre_tool_call', array( self::class, 'guard' ), 10, 4 );
-		add_filter( 'mcp_adapter_tools_list', array( self::class, 'visible_tools' ), 10, 2 );
 	}
 
 	/**
-	 * The server: Flareo's tools only.
+	 * The server: the four gateway tools only (D14).
 	 *
 	 * @param \WP\MCP\Core\McpAdapter $adapter The adapter.
 	 */
@@ -46,12 +46,12 @@ final class Server {
 			self::NS,
 			self::ROUTE,
 			'Flareo AI',
-			__( 'Work on this WordPress site with your own AI app. Every change is logged; permanent ones wait for an administrator.', 'flareo' ),
+			Gateway::instructions(), // The adapter sends the description as the server's instructions.
 			P21_FLAREO_VERSION,
 			array( \WP\MCP\Transport\HttpTransport::class ),
 			\WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler::class,
 			null,
-			array_keys( Tools::CLASSES ),
+			array_values( Gateway::TOOLS ),
 			array(),
 			array(),
 			static fn(): bool => current_user_can( Caps::CONNECT )
@@ -68,10 +68,11 @@ final class Server {
 	}
 
 	/**
-	 * Before a tool runs: its class within the app's access, and no masked value written back.
+	 * Before a tool runs on Flareo's server: only the four gateway tools, and no masked value in the arguments.
+	 * The rest of the gates (access, role, approvals) are in execute-ability (Gateway::execute()).
 	 *
 	 * @param mixed  $args      Tool arguments.
-	 * @param string $tool_name Tool name (the ability name with "/" as "-").
+	 * @param string $tool_name Tool name.
 	 * @param mixed  $tool      The MCP tool.
 	 * @param mixed  $server    The MCP server.
 	 * @return mixed The arguments, or a WP_Error that stops the call.
@@ -80,45 +81,12 @@ final class Server {
 		if ( ! self::ours( $server ) ) {
 			return $args;
 		}
-		$class = Tools::class_of( (string) $tool_name );
-		if ( null === $class ) {
-			return $args;
-		}
-		if ( ! in_array( Tools::SCOPE[ $class ], Context::scopes(), true ) ) {
-			return new \WP_Error(
-				'insufficient_scope',
-				'edit' === $class
-					? __( 'This connection may only read. Reconnect and allow Edit to use this tool.', 'flareo' )
-					: __( 'This connection can\'t make permanent changes. Reconnect and allow Permanent to use this tool.', 'flareo' )
-			);
+		if ( ! isset( Gateway::TOOLS[ (string) $tool_name ] ) ) {
+			return new \WP_Error( 'unknown_tool', __( 'This server has four tools: get-started, discover-abilities, get-ability-info and execute-ability.', 'flareo' ) );
 		}
 		if ( Mask::carries_placeholder( $args ) ) {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
 		}
 		return $args;
-	}
-
-	/**
-	 * The tools/list answer shows only the tools this connection may use.
-	 *
-	 * @param mixed $tools  Tools.
-	 * @param mixed $server The MCP server.
-	 * @return mixed
-	 */
-	public static function visible_tools( $tools, $server ) {
-		if ( ! self::ours( $server ) || ! is_array( $tools ) ) {
-			return $tools;
-		}
-		$scopes = Context::scopes();
-		return array_values(
-			array_filter(
-				$tools,
-				static function ( $tool ) use ( $scopes ): bool {
-					$name  = is_object( $tool ) && method_exists( $tool, 'getName' ) ? (string) $tool->getName() : ( is_array( $tool ) ? (string) ( $tool['name'] ?? '' ) : '' );
-					$class = Tools::class_of( $name );
-					return null === $class || in_array( Tools::SCOPE[ $class ], $scopes, true );
-				}
-			)
-		);
 	}
 }
