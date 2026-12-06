@@ -254,7 +254,7 @@ const mcpState = {
 	https: q.get( 'http' ) !== '1',
 	oauth: q.get( 'subfolder' ) !== '1',
 	settings: { default_server: false, retention_days: 90, rate_per_minute: 60 },
-	can: { approve: true, connect: true },
+	can: { manage: true, connect: true },
 	// D14: the abilities behind the 4 MCP tools, as Tools::CLASSES names them.
 	tools: { 'flareo/site-info': 'view', 'flareo/posts-list': 'view', 'flareo/post-get': 'view', 'flareo/post-create': 'edit', 'flareo/post-update': 'edit', 'flareo/post-find-replace': 'edit', 'flareo/post-trash': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
 };

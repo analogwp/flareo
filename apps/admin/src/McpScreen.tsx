@@ -105,7 +105,7 @@ function ConnectTab( { state, setState, setToast }: { state: McpState; setState:
 				<AppsCard setToast={ setToast } blocked={ blocked } />
 			</div>
 			<aside className="columns__aside" aria-label={ __( 'Safety', 'flareo' ) }>
-				{ state.can.approve && state.settings && <SafetyCard settings={ state.settings } onSaved={ ( settings ) => setState( { ...state, settings } ) } setToast={ setToast } /> }
+				{ state.can.manage && state.settings && <SafetyCard settings={ state.settings } onSaved={ ( settings ) => setState( { ...state, settings } ) } setToast={ setToast } /> }
 				<MakerCard />
 			</aside>
 		</div>
@@ -148,7 +148,7 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 		<Card
 			id="flareo-mcp-server"
 			title={ __( 'Server', 'flareo' ) }
-			action={ state.can.approve ? <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> : undefined }
+			action={ state.can.manage ? <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> : undefined }
 		>
 			{ ! state.https && (
 				<Notice kind="warning">
@@ -170,7 +170,7 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 						<p className="field__hint">{ __( 'Paste this into your AI app. It\'s this site\'s own address: nothing passes through AnalogWP.', 'flareo' ) }</p>
 					</div>
 					{ ! state.oauth && <Notice kind="info">{ __( 'This site lives in a subfolder, so web apps can\'t sign in here. Use an Application Password from Users → Profile with Claude Desktop or Cursor.', 'flareo' ) }</Notice> }
-					{ state.can.approve && <SelfTestRow /> }
+					{ state.can.manage && <SelfTestRow /> }
 					<AdapterNewerNote adapter={ state.adapter } />
 				</>
 			) }
