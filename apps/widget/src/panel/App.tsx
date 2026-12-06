@@ -9,7 +9,7 @@ import type { ChatMessage, MountContext, SiteConfig, Source } from '../types';
 import { ApiError, createApi, createPreviewApi, minutes, uuid4, type AskResult, type Session } from './api';
 import { Icon } from './icons';
 import { Markdown, REL, linkKey, safeHref, streamCites } from './markdown';
-import { byLabel, citeMap, labelCites } from './cite';
+import { byLabel, citableText, citedIn, citeMap, labelCites } from './cite';
 import { OFF_KEY } from '../keys';
 import { loadTurnstile } from './turnstile';
 import * as store from './storage';
@@ -1190,6 +1190,10 @@ function Message(props: {
 	// §10b: a link in the text is clickable only if the server listed it (links or a source), or it's on the site's own host.
 	const listed = [...links.map((l) => l.href!), ...[...(cites?.values() || [])].map((c) => (c.url && safeHref(c.url)) || '').filter(Boolean)];
 	const scope = { allowed: new Set(listed.map(linkKey)), host: siteHost };
+	// 1.0.1 item 1: models sometimes end a correct, cited answer with the not-in-docs marker (#65). With at least one
+	// citation chip in the text (a number that maps to a source), a quiet line replaces the card; with none, the card
+	// stays. A request for a person always keeps its card. The flag itself is unchanged (admin Conversations shows it).
+	const quiet = !!m.notInDocs && !m.handoffRequested && !!cites && citedIn(citableText(m.body), cites).length > 0;
 	return (
 		<div class={`flareo-msg flareo-msg--${m.sender}${m.intro ? ' flareo-msg--intro' : ''}`}>
 			{m.sender === 'agent' ? <span class="flareo-msg__label">{t('Support')}</span> : <AiLabel />}
@@ -1213,7 +1217,15 @@ function Message(props: {
 					</ul>
 				</div>
 			) : null}
-			{(m.notInDocs || m.handoffRequested) && human ? (
+			{quiet && human ? (
+				<p class="flareo-help">
+					{t('Still need help?')}{' '}
+					{/* SMM21000x: the same label as every hand-off (an email form, not a live chat); opens the same form. */}
+					<button type="button" class="flareo-link-btn" data-fk={'h' + m.id} onClick={() => onHuman('h' + m.id)}>
+						{t('Email the team')}
+					</button>
+				</p>
+			) : (m.notInDocs || m.handoffRequested) && human ? (
 				<div class={`flareo-notice${m.handoffRequested ? ' flareo-notice--request' : ''}`}>
 					<Icon n="person" />
 					{/* §8.7 v1.14: a request for a person wins over not-in-docs (both can be set). */}
