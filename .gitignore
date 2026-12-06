@@ -13,3 +13,6 @@ playwright-report/
 
 # Logs from local runs (a stray runner.log once reached the release zip).
 *.log
+
+# The MCP Adapter fetched for tests (tests/bin/fetch-mcp-adapter.mjs).
+tests/.cache/
