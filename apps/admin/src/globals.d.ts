@@ -5,6 +5,8 @@ interface AppNoticeData {
 	title?: string;
 	/** Plain text; `backticks` mark code. */
 	text: string;
+	/** D33: extra lines, each shown muted under the text (the 1.1 upgrade notice: "Chatbot colours updated…"). */
+	details?: string[];
 	dismissible: boolean;
 	action?: { label: string; url: string };
 	/**
