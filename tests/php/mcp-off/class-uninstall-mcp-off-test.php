@@ -33,7 +33,7 @@ final class Uninstall_Mcp_Off_Test extends \WP_UnitTestCase {
 		$post = self::factory()->post->create();
 		update_post_meta( $post, '_p21_flareo_seo_title', 'Own title' );
 		update_post_meta( $post, '_yoast_wpseo_title', 'Yoast title' );
-		Mcp_Options::update( array( 'bypass_approvals' => true ) );
+		Mcp_Options::update( array( 'rate_per_minute' => 30 ) );
 		update_user_meta( $admin, 'p21_flareo_oauth_grant_0123456789abcdef', array( 'client_name' => 'Claude' ) );
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			Schema::changes(),

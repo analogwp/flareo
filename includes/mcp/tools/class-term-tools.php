@@ -412,7 +412,7 @@ final class Term_Tools extends Group {
 		/* translators: %s: a term name. */
 		$summary = sprintf( __( 'Delete the term “%s” permanently', 'flareo' ), $term->name );
 		$before  = self::item( $term );
-		$done = wp_delete_term( $term->term_id, $term->taxonomy );
+		$done    = wp_delete_term( $term->term_id, $term->taxonomy );
 		if ( true !== $done ) {
 			return is_wp_error( $done ) ? $done : new \WP_Error( 'failed', __( 'The term could not be deleted (the default category can\'t be).', 'flareo' ) );
 		}

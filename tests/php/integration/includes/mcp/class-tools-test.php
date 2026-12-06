@@ -1,6 +1,6 @@
 <?php
 /**
- * The MCP tools, the change log, undo and approvals (D3).
+ * The MCP tools, the change log and undo (D3; D18: no approvals).
  *
  * @package P21\Flareo\Tests
  */
@@ -9,7 +9,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Mask;
 use P21\Flareo\Mcp\OAuth;
@@ -22,7 +21,6 @@ use P21\Flareo\Tests\Support\Integration_Test_Case;
  * Tools.
  *
  * @covers \P21\Flareo\Mcp\Tools
- * @covers \P21\Flareo\Mcp\Approvals
  * @covers \P21\Flareo\Mcp\Changes
  */
 final class Mcp_Tools_Test extends Integration_Test_Case {
@@ -175,6 +173,7 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 	public function test_the_user_s_own_rights_apply(): void {
 		$author = self::factory()->user->create( array( 'role' => 'author' ) );
 		$theirs = self::factory()->post->create( array( 'post_author' => $this->editor ) );
+		$before = Changes::counts();
 		wp_set_current_user( $author );
 		$this->assertSame(
 			'forbidden',
@@ -187,66 +186,36 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		);
 		$this->assertSame( 'forbidden', Tools::post_get( array( 'id' => $theirs ) )->get_error_code() );
 		$this->assertSame( 'forbidden', Tools::post_delete( array( 'id' => $theirs ) )->get_error_code() );
-		$this->assertSame( 0, Changes::counts()['pending'], 'nothing is held for a request the user could not make' );
+		$this->assertSame( $before, Changes::counts(), 'nothing logged for a request the user could not make' );
 	}
 
-	public function test_permanent_delete_waits_for_approval(): void {
+	public function test_permanent_delete_runs_at_once_and_is_logged_without_undo(): void {
 		$id = self::factory()->post->create( array( 'post_author' => $this->editor ) );
 		$r  = Tools::post_delete( array( 'id' => $id ) );
-		$this->assertSame( 'waiting_for_approval', $r['status'] );
-		$this->assertStringContainsString( 'page=flareo&tab=approvals#request-' . $r['approval_id'], $r['approval_url'] );
-		$this->assertNotNull( get_post( $id ), 'nothing deleted yet' );
-		$this->assertCount( 1, Approvals::pending() );
-
-		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		wp_set_current_user( $admin );
-		OAuth::set_grant( null );
-		$row = Approvals::approve( $r['approval_id'] );
+		$this->assertSame(
+			array(
+				'id'      => $id,
+				'deleted' => true,
+			),
+			$r,
+			'D18: no hold; the gateway already required Permanent access'
+		);
+		$this->assertNull( get_post( $id ) );
+		$row = self::last();
+		$this->assertSame( 'flareo/post-delete', $row['ability'] );
 		$this->assertSame( Changes::APPLIED, $row['status'] );
-		$this->assertNull( get_post( $id ), 'deleted on approval' );
-		$this->assertSame( $this->editor, $row['user_id'], 'it ran as the user who asked' );
 		$this->assertSame( 'Claude', $row['client_name'] );
-		$this->assertSame( $admin, $row['decided_by'] );
-		$this->assertSame( 'not_pending', Approvals::approve( $r['approval_id'] )->get_error_code(), 'never twice' );
+		$this->assertArrayNotHasKey( 'decided_by', $row );
 		$this->assertSame( 'not_undoable', Tools::undo( $row['id'] )->get_error_code() );
 	}
 
-	public function test_a_disconnected_apps_requests_cannot_be_approved(): void {
-		$a     = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
-		$b     = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
-		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
-
-		// Gone without revoke_grant() (e.g. the meta deleted elsewhere): approve() checks.
-		delete_user_meta( $this->editor, OAuth::GRANT_META . '0123456789abcdef' );
-		wp_set_current_user( $admin );
-		$row = Approvals::approve( $a['approval_id'] );
-		$this->assertSame( Changes::DECLINED, $row['status'] );
-		$this->assertSame( 'The app was disconnected.', $row['note'] );
-		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'nothing ran' );
-
-		// Revoked: its waiting requests are declined at once.
-		wp_set_current_user( $this->editor );
-		self::as_app( array( 'flareo.read', 'flareo.write', 'flareo.destructive' ) );
-		$this->assertTrue( OAuth::revoke_grant( $this->editor, '0123456789abcdef' ) );
-		$this->assertSame( Changes::DECLINED, Changes::get( $b['approval_id'] )['status'] );
-		$this->assertSame( array(), Approvals::pending() );
-	}
-
-	public function test_decline_expire_and_bypass(): void {
-		$a = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
-		$b = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( Changes::DECLINED, Approvals::decline( $a['approval_id'] )['status'] );
-		global $wpdb;
-		$wpdb->update( \P21\Flareo\Schema::changes(), array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 2 * HOUR_IN_SECONDS ) ), array( 'id' => $b['approval_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$this->assertSame( array(), Approvals::pending() );
-		$this->assertSame( Changes::EXPIRED, Changes::get( $b['approval_id'] )['status'] );
-
-		Mcp_Options::update( array( 'bypass_approvals' => true ) );
-		wp_set_current_user( $this->editor );
-		$id = self::factory()->post->create( array( 'post_author' => $this->editor ) );
-		$this->assertTrue( Tools::post_delete( array( 'id' => $id ) )['deleted'] );
-		$this->assertSame( Changes::APPLIED, self::last()['status'], 'bypassed, still logged' );
+	public function test_no_approval_code_or_setting_is_left(): void {
+		$this->assertFalse( class_exists( 'P21\\Flareo\\Mcp\\Approvals' ) );
+		$this->assertFalse( method_exists( Tools::class, 'hold' ) || method_exists( Tools::class, 'run_approved' ) );
+		$this->assertSame( array( Changes::APPLIED, Changes::UNDONE ), Changes::STATUSES );
+		$this->assertArrayNotHasKey( 'bypass_approvals', Mcp_Options::all() );
+		update_option( Mcp_Options::OPTION, array( 'bypass_approvals' => true ) );
+		$this->assertArrayNotHasKey( 'bypass_approvals', Mcp_Options::all(), 'a stored dev-build value is ignored' );
 	}
 
 	public function test_the_guard_enforces_access_and_masking(): void {
@@ -299,20 +268,26 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( '', $masked['secret_hash'], 'an empty value has nothing to hide' );
 	}
 
-	public function test_retention_prunes_but_keeps_pending(): void {
+	public function test_retention_prunes_old_rows(): void {
 		Tools::post_create(
 			array(
 				'title'   => 'Old',
 				'content' => 'x',
 			)
 		);
-		$old  = self::last()['id'];
-		$held = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $this->editor ) ) ) );
+		$old = self::last()['id'];
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'UPDATE ' . \P21\Flareo\Schema::changes() . ' SET created_at = %s', gmdate( 'Y-m-d H:i:s', time() - 100 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		Tools::post_create(
+			array(
+				'title'   => 'New',
+				'content' => 'x',
+			)
+		);
+		$new = self::last()['id'];
 		Changes::prune();
 		$this->assertNull( Changes::get( $old ) );
-		$this->assertNotNull( Changes::get( $held['approval_id'] ), 'a pending request is not pruned (it expires instead)' );
+		$this->assertNotNull( Changes::get( $new ) );
 	}
 
 	public function test_list_and_read(): void {

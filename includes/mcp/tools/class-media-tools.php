@@ -433,7 +433,7 @@ final class Media_Tools extends Group {
 		}
 		/* translators: %s: a media title. */
 		$summary = sprintf( __( 'Delete media “%s” permanently', 'flareo' ), $post->post_title );
-		$before = self::item( $post, true );
+		$before  = self::item( $post, true );
 		if ( ! wp_delete_attachment( $post->ID, true ) ) {
 			return new \WP_Error( 'failed', __( 'The media item could not be deleted.', 'flareo' ) );
 		}

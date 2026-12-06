@@ -252,7 +252,7 @@ final class Extension_Tools extends Group {
 		}
 		/* translators: %s: a plugin name. */
 		$summary = sprintf( __( 'Activate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
-		$done = activate_plugin( $file, '', false, false ); // Not silent: its activation step runs (tables, roles, rewrite rules).
+		$done    = activate_plugin( $file, '', false, false ); // Not silent: its activation step runs (tables, roles, rewrite rules).
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
@@ -370,7 +370,7 @@ final class Extension_Tools extends Group {
 	}
 
 	/**
-	 * Run an upgrader quietly and give its result.
+	 * Run an upgrader quietly (no output, no buffer left open) and give its result.
 	 *
 	 * @param callable $run ( WP_Upgrader_Skin $skin ) => mixed.
 	 * @return true|\WP_Error
@@ -378,8 +378,18 @@ final class Extension_Tools extends Group {
 	private static function upgrade( callable $run ) {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		self::admin_includes();
-		$skin   = new \WP_Ajax_Upgrader_Skin();
-		$result = $run( $skin );
+		$skin  = new \WP_Ajax_Upgrader_Skin();
+		$level = ob_get_level();
+		// Nothing an upgrader prints may reach the MCP reply, and a buffer it leaves open (as a failed
+		// download can) is closed here.
+		ob_start();
+		try {
+			$result = $run( $skin );
+		} finally {
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+		}
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

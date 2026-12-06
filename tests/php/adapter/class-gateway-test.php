@@ -1,7 +1,7 @@
 <?php
 /**
  * D14: the four tools. Discover is filtered by the app's access and the user's role; execute refuses anything
- * discover doesn't list; approvals and undo work through execute; an unknown ability is a clean error.
+ * discover doesn't list; Permanent access (D18) and undo work through execute; an unknown ability is a clean error.
  *
  * @package P21\Flareo\Tests
  */
@@ -10,7 +10,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Adapter;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Gateway;
 use P21\Flareo\Mcp\Mask;
@@ -212,20 +211,43 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'trash', get_post_status( (int) $row['object_id'] ) );
 	}
 
-	public function test_a_permanent_change_waits_for_approval_through_execute(): void {
-		$post = self::factory()->post->create( array( 'post_author' => $this->editor ) );
-		$held = Gateway::execute(
+	/**
+	 * D18: every permanent ability (each one an approval used to hold) is refused without Permanent access,
+	 * with needs_permanent_access, and runs at once with it.
+	 */
+	public function test_permanent_abilities_need_permanent_access_and_then_run_at_once(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->app( array( 'flareo.read', 'flareo.write' ) );
+		$permanent = array_keys( array_filter( Gateway::catalog(), static fn( string $class ): bool => 'permanent' === $class ) );
+		foreach ( array( 'flareo/post-delete', 'flareo/media-delete', 'flareo/term-delete', 'flareo/comment-delete', 'flareo/plugin-install', 'flareo/plugin-update', 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-install', 'flareo/theme-update', 'flareo/theme-activate', 'flareo/knowledge-delete', 'flareo/knowledge-reindex' ) as $name ) {
+			$this->assertContains( $name, $permanent, $name . ' needs Permanent' );
+		}
+		$this->assertSame( 'edit', Gateway::catalog()['flareo/post-trash'], 'an undoable delete stays under Edit' );
+		foreach ( $permanent as $name ) {
+			$refused = Gateway::execute(
+				array(
+					'ability' => $name,
+					'input'   => array( 'id' => 1 ),
+				)
+			);
+			$this->assertWPError( $refused, $name );
+			$this->assertSame( 'needs_permanent_access', $refused->get_error_code(), $name );
+			$this->assertSame( 403, $refused->get_error_data()['status'] ?? 0, $name );
+			$this->assertStringContainsString( 'Permanent access', $refused->get_error_message() );
+		}
+
+		$post = self::factory()->post->create();
+		$this->app( OAuth::SCOPES );
+		$done = Gateway::execute(
 			array(
 				'ability' => 'flareo/post-delete',
 				'input'   => array( 'id' => $post ),
 			)
 		);
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
-		$this->assertNotNull( get_post( $post ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		OAuth::set_grant( null );
-		$this->assertSame( Changes::APPLIED, Approvals::approve( $held['approval_id'] )['status'] );
+		$this->assertTrue( $done['deleted'], 'with Permanent: runs at once' );
 		$this->assertNull( get_post( $post ) );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$this->assertSame( array( 'flareo/post-delete', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ), 'logged, as the app' );
 	}
 
 	public function test_masked_values_and_bad_input(): void {

@@ -1,7 +1,7 @@
 <?php
 /**
- * PR 4c: the waiting-requests notice and menu count, connected apps on the profile, the no-JS revoke,
- * the dismiss route, and where core-ui.js loads.
+ * PR 4c: connected apps on the profile, the no-JS revoke, and where core-ui.js loads. D18: no
+ * waiting-requests notice, menu count or dismiss route.
  *
  * @package P21\Flareo\Tests
  */
@@ -10,10 +10,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
-use P21\Flareo\Admin\Admin_Page;
 use P21\Flareo\Mcp\Admin_Ui;
-use P21\Flareo\Mcp\Changes;
-use P21\Flareo\Mcp\Context;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Schema;
 use P21\Flareo\Tests\Support\Integration_Test_Case;
@@ -45,11 +42,10 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		parent::set_up();
 		global $wpdb, $plugin_page, $pagenow;
 		$wpdb->query( 'DELETE FROM ' . Schema::changes() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$plugin_page = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		$pagenow     = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$plugin_page  = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$pagenow      = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$this->admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$this->editor = self::factory()->user->create( array( 'role' => 'editor' ) );
-		Admin_Ui::reset();
 	}
 
 	public function tear_down(): void {
@@ -59,38 +55,7 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		unset( $_GET['user'], $_GET['id'], $_GET['_wpnonce'], $_REQUEST['_wpnonce'], $_GET['p21_flareo_revoked'], $_GET['user_id'] );
 		wp_dequeue_script( Admin_Ui::HANDLE );
 		wp_deregister_script( Admin_Ui::HANDLE );
-		Admin_Ui::reset();
 		parent::tear_down();
-	}
-
-	/**
-	 * A pending request from Claude, as the editor.
-	 *
-	 * @param string $summary Summary.
-	 * @param int    $age     Seconds ago.
-	 */
-	private function waiting_request( string $summary = 'Delete “About” permanently', int $age = 0 ): int {
-		$id = (int) Context::run_as(
-			array(
-				'id'   => self::GRANT,
-				'name' => 'Claude',
-			),
-			static fn(): int => Changes::add(
-				array(
-					'ability'     => 'flareo/post-delete',
-					'object_type' => 'page',
-					'object_id'   => 1,
-					'summary'     => $summary,
-					'status'      => Changes::PENDING,
-				)
-			)
-		);
-		if ( $age ) {
-			global $wpdb;
-			$wpdb->update( Schema::changes(), array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - $age ) ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		}
-		Admin_Ui::reset();
-		return $id;
 	}
 
 	/**
@@ -112,12 +77,6 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		);
 	}
 
-	private function notice(): string {
-		ob_start();
-		Admin_Ui::notice();
-		return (string) ob_get_clean();
-	}
-
 	/**
 	 * The profile section for a user, as the current user.
 	 *
@@ -130,89 +89,13 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 	}
 
 	public function test_hooks_are_on_with_the_module(): void {
-		$this->assertNotFalse( has_action( 'admin_notices', array( Admin_Ui::class, 'notice' ) ) );
+		$this->assertFalse( has_action( 'admin_notices', array( Admin_Ui::class, 'notice' ) ), 'D18: no waiting-requests notice' );
+		$this->assertFalse( has_action( 'admin_menu', array( Admin_Ui::class, 'menu_count' ) ), 'D18: no menu count' );
+		$this->assertFalse( method_exists( Admin_Ui::class, 'notice' ) || method_exists( Admin_Ui::class, 'menu_count' ) );
+		$this->assertArrayNotHasKey( '/' . \P21\Flareo\Plugin::REST_NS . '/admin/mcp/notice/dismiss', rest_get_server()->get_routes() );
 		$this->assertNotFalse( has_action( 'show_user_profile', array( Admin_Ui::class, 'profile' ) ) );
 		$this->assertNotFalse( has_action( 'edit_user_profile', array( Admin_Ui::class, 'profile' ) ) );
 		$this->assertNotFalse( has_action( 'admin_post_' . Admin_Ui::REVOKE_ACTION, array( Admin_Ui::class, 'revoke' ) ) );
-	}
-
-	public function test_one_request_names_the_app_and_the_operation(): void {
-		$id = $this->waiting_request();
-		wp_set_current_user( $this->admin );
-		$html = $this->notice();
-		$this->assertStringContainsString( 'class="notice notice-warning is-dismissible" data-flareo-pending="' . $id . '"', $html );
-		$this->assertStringContainsString( '<strong>Flareo AI:</strong> Claude is waiting for your approval to delete “About” permanently.', $html );
-		$this->assertStringContainsString( 'href="' . esc_url( Admin_Page::url( Admin_Page::SLUG, 'approvals' ) ) . '">Review it</a>', $html );
-	}
-
-	public function test_more_requests_are_counted(): void {
-		$this->waiting_request();
-		$newest = $this->waiting_request( 'Delete “Contact” permanently' );
-		wp_set_current_user( $this->admin );
-		$html = $this->notice();
-		$this->assertStringContainsString( 'data-flareo-pending="' . $newest . '"', $html, 'the newest ID, for the dismiss' );
-		$this->assertStringContainsString( '2 requests from AI apps are waiting for your approval.', $html );
-		$this->assertStringContainsString( '>Review them</a>', $html );
-	}
-
-	public function test_the_notice_is_only_for_approvers_and_never_on_flareo_screens(): void {
-		$this->waiting_request();
-		wp_set_current_user( $this->editor );
-		$this->assertSame( '', $this->notice(), 'an editor cannot approve' );
-		wp_set_current_user( $this->admin );
-		foreach ( Admin_Page::slugs() as $slug ) {
-			$GLOBALS['plugin_page'] = $slug; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-			$this->assertSame( '', $this->notice(), $slug . ': the Approvals count is the signal there' );
-		}
-		$GLOBALS['plugin_page'] = 'other-plugin'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		$this->assertNotSame( '', $this->notice() );
-	}
-
-	public function test_expired_and_answered_requests_do_not_count(): void {
-		$this->waiting_request( 'Old', Changes::PENDING_TTL + 60 );
-		wp_set_current_user( $this->admin );
-		$this->assertSame( 0, Admin_Ui::waiting()['count'], 'past the hour: nothing to answer' );
-		$this->assertSame( '', $this->notice() );
-	}
-
-	public function test_dismiss_hides_it_until_a_newer_request(): void {
-		$first = $this->waiting_request();
-		wp_set_current_user( $this->admin );
-		$response = $this->rest( 'POST', '/admin/mcp/notice/dismiss', array( 'id' => $first ) );
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame( $first, (int) get_user_meta( $this->admin, Admin_Ui::DISMISSED_META, true ) );
-		Admin_Ui::reset();
-		$this->assertSame( '', $this->notice(), 'dismissed for this request' );
-		$this->rest( 'POST', '/admin/mcp/notice/dismiss', array( 'id' => 1 ) );
-		$this->assertSame( $first, (int) get_user_meta( $this->admin, Admin_Ui::DISMISSED_META, true ), 'never goes back' );
-		$this->waiting_request( 'Delete “Contact” permanently' );
-		$this->assertNotSame( '', $this->notice(), 'a new request brings it back' );
-
-		wp_set_current_user( $this->editor );
-		$this->assertSame( 403, $this->rest( 'POST', '/admin/mcp/notice/dismiss', array( 'id' => $first ) )->get_status() );
-		wp_set_current_user( $this->admin );
-		$this->assertSame( 400, $this->rest( 'POST', '/admin/mcp/notice/dismiss', array( 'id' => 0 ) )->get_status() );
-	}
-
-	public function test_the_menu_count_bubble(): void {
-		global $menu, $submenu;
-		$menu    = array( array( 'Flareo AI', 'manage_options', Admin_Page::SLUG ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		$submenu = array( Admin_Page::SLUG => array( array( 'MCP Server', 'manage_options', Admin_Page::SLUG ), array( 'AI Chatbot', 'manage_options', Admin_Page::CHATBOT ) ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		wp_set_current_user( $this->admin );
-		Admin_Ui::menu_count();
-		$this->assertSame( 'Flareo AI', $menu[0][0], 'nothing waiting: no bubble' );
-
-		$this->waiting_request();
-		$this->waiting_request();
-		Admin_Ui::menu_count();
-		$this->assertStringContainsString( '<span class="awaiting-mod count-2"><span class="pending-count" aria-hidden="true">2</span><span class="screen-reader-text">2 requests waiting for approval</span></span>', $menu[0][0] );
-		$this->assertStringContainsString( 'awaiting-mod count-2', $submenu[ Admin_Page::SLUG ][0][0], 'MCP Server too' );
-		$this->assertSame( 'AI Chatbot', $submenu[ Admin_Page::SLUG ][1][0] );
-
-		$menu[0][0] = 'Flareo AI'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		wp_set_current_user( $this->editor );
-		Admin_Ui::menu_count();
-		$this->assertSame( 'Flareo AI', $menu[0][0], 'not for users who cannot approve' );
 	}
 
 	public function test_profile_lists_the_users_own_apps_with_revoke(): void {
@@ -262,7 +145,7 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 				throw new \RuntimeException( 'redirected' );
 			}
 		);
-		$run = static function () {
+		$run          = static function () {
 			try {
 				Admin_Ui::revoke();
 			} catch ( \WPDieException $e ) {
@@ -292,8 +175,8 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		$this->assertSame( array(), OAuth::grants( $this->editor ) );
 		$this->assertStringContainsString( 'profile.php?p21_flareo_revoked=1#flareo-apps', $redirect );
 
-		$GLOBALS['pagenow']           = 'profile.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		$_GET['p21_flareo_revoked']   = '1';
+		$GLOBALS['pagenow']         = 'profile.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['p21_flareo_revoked'] = '1';
 		ob_start();
 		Admin_Ui::revoked_notice();
 		$this->assertStringContainsString( 'notice-success', (string) ob_get_clean() );
@@ -321,10 +204,9 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 			Admin_Ui::enqueue( 'profile.php' );
 			$this->assertFalse( wp_script_is( Admin_Ui::HANDLE, 'enqueued' ), 'no section, no script' );
 
-			$this->waiting_request();
 			wp_set_current_user( $this->admin );
 			Admin_Ui::enqueue( 'edit.php' );
-			$this->assertTrue( wp_script_is( Admin_Ui::HANDLE, 'enqueued' ), 'the notice' );
+			$this->assertFalse( wp_script_is( Admin_Ui::HANDLE, 'enqueued' ), 'D18: no notice to enhance' );
 		} finally {
 			if ( $created ) {
 				wp_delete_file( $file );

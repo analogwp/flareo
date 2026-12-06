@@ -1,7 +1,7 @@
 <?php
 /**
  * PR 4b-2: other plugins' abilities through the four tools. The switch and the per-plugin checklist; reads
- * run under View and are masked; every write is held each time (bypass or not) and runs only once approved;
+ * run under View and are masked; every write needs Permanent access (D18), then runs at once and is logged;
  * Drafts only refuses them; the adapter's own abilities never pass through; the REST fields WAD's screen uses.
  *
  * @package P21\Flareo\Tests
@@ -11,7 +11,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Adapter;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Gateway;
 use P21\Flareo\Mcp\Mask;
@@ -157,7 +156,7 @@ final class Others_Test extends \WP_UnitTestCase {
 	public function test_classes_come_from_the_annotations_and_opt_outs_and_the_adapter_stay_out(): void {
 		$catalog = Gateway::catalog();
 		$this->assertSame( 'view', $catalog['acme/read-thing'] );
-		$this->assertSame( 'edit', $catalog['acme/write-thing'], 'no annotations: a write' );
+		$this->assertSame( 'permanent', $catalog['acme/write-thing'], 'no annotations: a write, and Flareo can\'t undo it (D18)' );
 		$this->assertSame( 'permanent', $catalog['acme/nuke'] );
 		$this->assertArrayNotHasKey( 'acme/hidden', $catalog, 'mcp.public false opts out' );
 		$this->assertSame( array(), preg_grep( '#^mcp-adapter/#', array_keys( $catalog ) ), 'the adapter\'s own gateway never passes through' );
@@ -191,43 +190,35 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'acme/read-thing', $out['ran'] );
 		$this->assertSame( 3, $out['n'] );
 		$this->assertSame( Mask::PLACEHOLDER, $out['api_key'], 'secrets in another plugin\'s answer are hidden' );
-		$this->assertSame( 'insufficient_scope', self::call( 'acme/write-thing' )->get_error_code(), 'View only: no writes' );
+		$this->assertSame( 'needs_permanent_access', self::call( 'acme/write-thing' )->get_error_code(), 'View only: no writes' );
 		$this->assertSame( 'not_allowed', self::call( 'beta/locked' )->get_error_code(), 'the ability\'s own permission check' );
 		$this->assertNotContains( 'beta/locked', array_column( Gateway::discover( array( 'per_page' => 50 ) )['abilities'], 'name' ) );
 		$this->assertInstanceOf( \WP_Error::class, self::call( 'acme/read-thing', array( 'n' => 'x' ) ), 'its schema still applies' );
 		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'reads are not logged' );
 	}
 
-	public function test_every_write_is_held_each_time_even_with_bypass_and_runs_once_approved(): void {
-		Mcp_Options::update( array( 'bypass_approvals' => true ) );
-		$held = self::call( 'acme/write-thing', array( 'n' => 7 ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
-		$this->assertSame( 0, self::$calls['acme/write-thing'] ?? 0, 'nothing ran' );
-		$again = self::call( 'acme/write-thing', array( 'n' => 7 ) );
-		$this->assertNotSame( $held['approval_id'], $again['approval_id'], 'held again: no remembered approval' );
-		$row = Changes::get( $held['approval_id'] );
-		$this->assertSame( Changes::PENDING, $row['status'] );
-		$this->assertSame( 'acme', $row['before_data']['plugin_label'], 'the approvals screen names the plugin' );
-		$this->assertSame( array( 'n' => 7 ), $row['args'] );
+	public function test_writes_need_permanent_then_run_at_once_and_are_logged(): void {
+		$this->app( array( 'flareo.read', 'flareo.write' ) );
+		foreach ( array( 'acme/write-thing', 'acme/nuke' ) as $name ) {
+			$this->assertSame( 'needs_permanent_access', self::call( $name, array( 'n' => 7 ) )->get_error_code(), $name . ': Edit is not enough' );
+		}
+		$this->assertSame( array(), self::$calls, 'nothing ran' );
 
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		OAuth::set_grant( null );
-		$done = Approvals::approve( $held['approval_id'] );
-		$this->assertSame( Changes::APPLIED, $done['status'] );
+		$this->app( OAuth::SCOPES );
+		$out = self::call( 'acme/write-thing', array( 'n' => 7 ) );
+		$this->assertSame( 'acme/write-thing', $out['ran'] );
+		$this->assertSame( Mask::PLACEHOLDER, $out['api_key'], 'secrets in its answer are hidden' );
 		$this->assertSame( 1, self::$calls['acme/write-thing'] );
-		$this->assertSame( Mask::PLACEHOLDER, $done['after_data']['api_key'], 'the log keeps no secret' );
-		$this->assertSame( $this->editor, (int) $done['user_id'], 'ran as the user who asked' );
-		$this->assertSame( 'not_undoable', Tools::undo( $held['approval_id'] )->get_error_code(), 'Flareo can\'t undo another plugin\'s change' );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$this->assertSame( array( 'acme/write-thing', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ) );
+		$this->assertSame( Mask::PLACEHOLDER, $row['after_data']['api_key'], 'the log keeps no secret' );
+		$this->assertSame( 'not_undoable', Tools::undo( (int) $row['id'] )->get_error_code(), 'Flareo can\'t undo another plugin\'s change' );
+		$this->assertSame( 'acme/write-thing', self::call( 'acme/write-thing', array( 'meta_key' => '_price' ) )['ran'], 'any input: nothing is stored to run later' );
 	}
 
-	public function test_an_approval_for_a_plugin_turned_off_since_does_not_run(): void {
-		$held = self::call( 'acme/nuke' );
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
+	public function test_a_plugin_turned_off_is_refused(): void {
 		Others::update( array( 'sources' => array( 'acme' => false ) ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		OAuth::set_grant( null );
-		$done = Approvals::approve( $held['approval_id'] );
-		$this->assertSame( Changes::FAILED, $done['status'] );
+		$this->assertSame( 'unknown_ability', self::call( 'acme/nuke' )->get_error_code() );
 		$this->assertSame( 0, self::$calls['acme/nuke'] ?? 0 );
 	}
 
@@ -236,31 +227,13 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'drafts_only', self::call( 'acme/write-thing' )->get_error_code() );
 		$this->assertSame( 'drafts_only', self::call( 'acme/nuke' )->get_error_code() );
 		$this->assertSame( 'acme/read-thing', self::call( 'acme/read-thing' )['ran'] );
-		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing held' );
+		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing ran' );
 	}
 
-	public function test_input_storage_would_change_is_never_held_and_a_damaged_row_never_runs(): void {
-		$refused = self::call( 'acme/write-thing', array( 'meta_key' => '_price' ) );
-		$this->assertSame( 'cannot_hold', $refused->get_error_code(), 'meta_key would be stored masked and run as the placeholder' );
-		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing held' );
-
-		$id = Changes::add(
-			array(
-				'ability' => 'acme/write-thing',
-				'summary' => 'damaged',
-				'status'  => Changes::PENDING,
-				'args'    => array( 'api_key' => 'x' ), // Stored masked.
-			)
-		);
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		OAuth::set_grant( null );
-		$this->assertSame( Changes::FAILED, Approvals::approve( $id )['status'] );
-		$this->assertSame( 0, self::$calls['acme/write-thing'] ?? 0 );
-	}
-
-	public function test_readonly_and_destructive_is_held_and_foreign_flareo_names_stay_out(): void {
+	public function test_readonly_and_destructive_needs_permanent_and_foreign_flareo_names_stay_out(): void {
 		$this->assertSame( 'permanent', Gateway::catalog()['acme/both'], 'destructive wins' );
-		$this->assertSame( 'waiting_for_approval', self::call( 'acme/both' )['status'] );
+		$this->app( array( 'flareo.read', 'flareo.write' ) );
+		$this->assertSame( 'needs_permanent_access', self::call( 'acme/both' )->get_error_code() );
 		$this->assertSame( 0, self::$calls['acme/both'] ?? 0 );
 		$this->assertArrayNotHasKey( 'flareo/foreign-x', Gateway::catalog(), 'Flareo\'s namespace is Flareo\'s own abilities only' );
 		$this->assertSame( 'unknown_ability', self::call( 'flareo/foreign-x' )->get_error_code() );
@@ -277,7 +250,8 @@ final class Others_Test extends \WP_UnitTestCase {
 	}
 
 	public function test_get_started_says_so(): void {
-		$this->assertContains( 'Abilities from other plugins (not flareo/…) that change anything always wait for an administrator\'s approval, and can\'t be undone from Flareo.', Gateway::get_started()['how_it_works'] );
+		$this->assertContains( 'Abilities from other plugins (not flareo/…) that change anything need Permanent access: Flareo can\'t undo them.', Gateway::get_started()['how_it_works'] );
+		$this->assertSame( array(), preg_grep( '/approv/i', Gateway::get_started()['how_it_works'] ), 'D18: no approvals' );
 	}
 
 	public function test_the_rest_fields(): void {

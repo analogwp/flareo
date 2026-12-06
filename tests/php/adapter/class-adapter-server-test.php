@@ -170,7 +170,7 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 
 	/**
 	 * Register, code, token, then the whole MCP conversation with the bearer: initialize, tools/list
-	 * filtered by the grant's scopes, a write that's logged, and a delete held for approval.
+	 * filtered by the grant's scopes, a write that's logged, and a delete refused without Permanent access.
 	 */
 	public function test_the_oauth_flow_and_tools_through_the_adapter(): void {
 		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
@@ -258,12 +258,12 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 				'input'   => array( 'id' => (int) $row['object_id'] ),
 			)
 		);
-		$this->assertStringContainsString( 'Reconnect and allow Permanent', (string) wp_json_encode( $denied ), 'not discoverable, so refused' );
+		$this->assertStringContainsString( 'needs Permanent access', (string) wp_json_encode( $denied ), 'D18: refused without Permanent' );
 		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'a tool outside the grant never runs' );
 		$this->assertTrue( isset( $denied['error'] ) || ! empty( $denied['result']['isError'] ), (string) wp_json_encode( $denied ) );
 	}
 
-	public function test_a_permanent_change_waits_for_approval(): void {
+	public function test_a_permanent_change_runs_at_once_with_permanent_access(): void {
 		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $editor );
 		OAuth::set_grant(
@@ -278,7 +278,7 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'destructive', $info['kind'] );
 		$this->assertTrue( $info['annotations']['destructive'] );
 		$post = self::factory()->post->create( array( 'post_author' => $editor ) );
-		$held = $this->call_tool(
+		$done = $this->call_tool(
 			$session,
 			'execute-ability',
 			array(
@@ -286,9 +286,9 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 				'input'   => array( 'id' => $post ),
 			)
 		);
-		$this->assertNotNull( get_post( $post ), 'not deleted yet' );
-		$text = (string) wp_json_encode( $held );
-		$this->assertStringContainsString( 'waiting_for_approval', $text );
-		$this->assertSame( 1, Changes::counts()[ Changes::PENDING ] ?? 0 );
+		$this->assertFalse( (bool) ( $done['result']['isError'] ?? false ), (string) wp_json_encode( $done ) );
+		$this->assertNull( get_post( $post ), 'D18: deleted at once' );
+		$this->assertStringNotContainsString( 'approval', (string) wp_json_encode( $done ) );
+		$this->assertSame( 'flareo/post-delete', Changes::query( array( 'per_page' => 1 ) )['items'][0]['ability'] );
 	}
 }

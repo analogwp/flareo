@@ -1,7 +1,7 @@
 <?php
 /**
  * The MCP module around the tools: the adapter (absent, old, ok, newer), its default server, the switch
- * declining pending approvals, the admin REST routes and their permissions.
+ * stopping the jobs, the admin REST routes and their permissions.
  *
  * @package P21\Flareo\Tests
  */
@@ -71,28 +71,22 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 		$this->assertNotContains( 'includes/mcp/class-options.php', Features::FILES['mcp'] );
 	}
 
-	public function test_turning_mcp_off_declines_pending_approvals(): void {
-		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
-		wp_set_current_user( $editor );
-		OAuth::set_grant(
+	public function test_turning_mcp_off_stops_the_jobs_and_keeps_the_log(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		Tools::post_create(
 			array(
-				'id'          => '0123456789abcdef',
-				'client_name' => 'Claude',
-				'scope'       => OAuth::SCOPES,
+				'title'   => 'Kept',
+				'content' => 'x',
 			)
 		);
-		$held = Tools::post_delete( array( 'id' => self::factory()->post->create( array( 'post_author' => $editor ) ) ) );
-		OAuth::set_grant( null );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
 		wp_schedule_event( time() + 60, 'daily', Changes::CRON );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		$this->assertTrue( Features::set( 'mcp', false ) );
-		$row = Changes::get( $held['approval_id'] );
-		$this->assertSame( Changes::DECLINED, $row['status'] );
-		$this->assertSame( 'Declined: MCP Server turned off', $row['note'] );
 		$this->assertFalse( wp_next_scheduled( Changes::CRON ) );
+		$this->assertSame( Changes::APPLIED, Changes::get( $row['id'] )['status'], 'the change log is kept' );
 		$this->assertTrue( Features::set( 'mcp', true ) );
-		$this->assertSame( Changes::DECLINED, Changes::get( $held['approval_id'] )['status'], 'never runs later by surprise' );
 	}
 
 	public function test_core_knows_the_mcp_crons(): void {
@@ -106,15 +100,28 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 		$this->assertSame( rest_url( 'flareo/v1/mcp' ), $state->get_data()['url'] );
 		$this->assertSame( 'ok', $state->get_data()['adapter']['status'] );
 		$this->assertFalse( $state->get_data()['settings']['default_server'] );
+		$this->assertTrue( $state->get_data()['can']['manage'] );
+		$this->assertArrayNotHasKey( 'pending', $state->get_data(), 'D18: no approvals' );
+		$this->assertArrayNotHasKey( 'bypass_approvals', $state->get_data()['settings'] );
+		$this->assertArrayNotHasKey( '/' . \P21\Flareo\Plugin::REST_NS . '/admin/mcp/approvals', rest_get_server()->get_routes() );
 
 		$this->assertSame( 400, $this->rest( 'POST', '/admin/mcp/settings', array( 'retention_days' => 7 ) )->get_status() );
-		$this->assertTrue( $this->rest( 'POST', '/admin/mcp/settings', array( 'bypass_approvals' => true ) )->get_data()['bypass_approvals'] );
+		$saved = $this->rest(
+			'POST',
+			'/admin/mcp/settings',
+			array(
+				'bypass_approvals' => true,
+				'rate_per_minute'  => 30,
+			)
+		)->get_data();
+		$this->assertSame( 30, $saved['rate_per_minute'] );
+		$this->assertArrayNotHasKey( 'bypass_approvals', $saved, 'an old setting is ignored' );
 
 		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $editor );
 		$this->assertNull( $this->rest( 'GET', '/admin/mcp' )->get_data()['settings'], 'settings are for administrators' );
-		$this->assertSame( 403, $this->rest( 'POST', '/admin/mcp/settings', array( 'bypass_approvals' => false ) )->get_status() );
-		$this->assertSame( 403, $this->rest( 'GET', '/admin/mcp/approvals' )->get_status() );
+		$this->assertSame( 403, $this->rest( 'POST', '/admin/mcp/settings', array( 'rate_per_minute' => 30 ) )->get_status() );
+		$this->assertFalse( $this->rest( 'GET', '/admin/mcp' )->get_data()['can']['manage'] );
 		$this->assertSame( 403, $this->rest( 'POST', '/admin/mcp/apps/revoke-all' )->get_status() );
 		$this->assertSame( 403, $this->rest( 'DELETE', '/admin/mcp/apps/1/0123456789abcdef' )->get_status(), 'not their app' );
 		$this->assertSame( 200, $this->rest( 'GET', '/admin/mcp/changes' )->get_status(), 'their own changes' );
@@ -143,15 +150,17 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 
 	public function test_the_mcp_screen_mounts_the_app_with_its_tab(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$_GET['tab'] = 'approvals';
+		$_GET['tab'] = 'changes';
 		ob_start();
 		\P21\Flareo\Admin\Admin_Page::render_mcp();
 		$html = (string) ob_get_clean();
 		unset( $_GET['tab'] );
-		$this->assertStringContainsString( 'data-screen="mcp" data-tab="approvals"', $html );
+		$this->assertStringContainsString( 'data-screen="mcp" data-tab="changes"', $html );
 		$this->assertStringContainsString( '<div class="wrap"><hr class="wp-header-end">', $html );
 		$this->assertStringContainsString( 'flareo-legacy-hash', $html, 'the 1.0 hashes still forward' );
-		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Approvals<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ) );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Change log<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'changes' ) );
+		$this->assertStringNotContainsString( 'Approvals', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'connect' ), 'D18: no Approvals tab' );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ), 'an old link opens Connect' );
 		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'nope' ) );
 		$this->assertSame( 'connect', \P21\Flareo\Admin\Admin_Page::mcp_tab() );
 		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps', '/p21-flareo/v1/admin/mcp/others' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'connect' ) );
@@ -173,7 +182,12 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 			)
 		);
 		wp_set_current_user( $editor );
-		Tools::post_create( array( 'title' => 'Hello & bye', 'content' => 'x' ) );
+		Tools::post_create(
+			array(
+				'title'   => 'Hello & bye',
+				'content' => 'x',
+			)
+		);
 		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
 		$this->assertSame( 'Ed Itor', $row['user'] );
 		$this->assertSame( 'Hello & bye', $row['object_title'] );

@@ -1,7 +1,8 @@
 <?php
 /**
  * PR 4b-1: the core WordPress abilities (media, terms, menus, comments, users, settings, plugins and themes):
- * each write logged and undone, each permanent one held, the role × ability matrix, and Drafts only.
+ * each write logged and undone, each permanent one run at once and logged (D18: the gateway requires
+ * Permanent access), the role × ability matrix, and Drafts only.
  *
  * @package P21\Flareo\Tests
  */
@@ -10,7 +11,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Mcp_Options;
 use P21\Flareo\Mcp\OAuth;
@@ -60,6 +60,9 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 
 	public function set_up(): void {
 		parent::set_up();
+		// D18: installs run at once now. No WordPress.org call in tests (plugins_api warns when HTTP fails).
+		add_filter( 'plugins_api', static fn() => new \WP_Error( 'no_network', 'No network in tests.' ) );
+		add_filter( 'themes_api', static fn() => new \WP_Error( 'no_network', 'No network in tests.' ) );
 		delete_option( Mcp_Options::OPTION );
 		$this->admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$this->as( $this->admin );
@@ -112,7 +115,7 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		return Changes::query( array( 'per_page' => 1 ) )['items'][0];
 	}
 
-	public function test_every_group_is_registered_with_a_class_and_writes_have_undo_or_approval(): void {
+	public function test_every_group_is_registered_with_a_class_and_edits_have_undo(): void {
 		$defs = Tools::defs();
 		foreach ( array( 'flareo/media-upload', 'flareo/term-create', 'flareo/menu-item-add', 'flareo/comment-moderate', 'flareo/users-list', 'flareo/options-update', 'flareo/plugin-activate', 'flareo/theme-activate' ) as $name ) {
 			$this->assertArrayHasKey( $name, $defs );
@@ -123,8 +126,8 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 			if ( 'edit' === $def['class'] ) {
 				$this->assertNotNull( $def['undo'], $name . ': every edit can be undone' );
 			}
-			if ( 'permanent' === $def['class'] && ! in_array( $name, array( 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-activate', 'flareo/woo-products-bulk-update' ), true ) ) {
-				$this->assertNull( $def['undo'], $name . ': permanent means no undo (switches are held, and still undoable)' );
+			if ( 'permanent' === $def['class'] && ! in_array( $name, array( 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-activate' ), true ) ) {
+				$this->assertNull( $def['undo'], $name . ': permanent means no undo (switches run code, so they need Permanent, and are still undoable)' );
 			}
 			$this->assertLessThanOrEqual( Tools::PAGE_MAX, $def['properties']['per_page']['maximum'] ?? Tools::PAGE_MAX, $name . ': lists cap at 50 (§8)' );
 		}
@@ -215,7 +218,7 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertNull( get_post( (int) $row['object_id'] ), 'undo of an upload deletes it' );
 	}
 
-	public function test_media_update_undo_and_delete_held(): void {
+	public function test_media_update_undo_and_delete(): void {
 		$id = self::factory()->attachment->create(
 			array(
 				'post_title'     => 'Old',
@@ -237,12 +240,10 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertSame( 'Old', get_post( $id )->post_title );
 		$this->assertSame( '', get_post_meta( $id, '_wp_attachment_image_alt', true ) );
 
-		$held = self::ability( 'flareo/media-delete', array( 'id' => $id ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
-		$this->assertNotNull( get_post( $id ) );
-		OAuth::set_grant( null );
-		$this->assertSame( Changes::APPLIED, Approvals::approve( $held['approval_id'] )['status'] );
-		$this->assertNull( get_post( $id ) );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/media-delete', array( 'id' => $id ) ) ) );
+		$this->assertNull( get_post( $id ), 'D18: runs at once' );
+		$this->assertSame( 'flareo/media-delete', self::last()['ability'] );
+		$this->assertSame( 'not_undoable', Tools::undo( self::last()['id'] )->get_error_code() );
 	}
 
 	public function test_terms(): void {
@@ -297,9 +298,9 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertSame( array( '2024' ), wp_get_object_terms( $post, 'post_tag', array( 'fields' => 'names' ) ), '"2024" is a name, not term 2024' );
 		$this->assertSame( 'bad_taxonomy', self::ability( 'flareo/terms-list', array( 'taxonomy' => 'nav_menu' ) )->get_error_code(), 'private taxonomies are out of reach' );
 
-		$held = self::ability( 'flareo/term-delete', array( 'id' => $made['id'] ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
-		$this->assertInstanceOf( \WP_Term::class, get_term( $made['id'] ) );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/term-delete', array( 'id' => $made['id'] ) ) ) );
+		$this->assertNull( get_term( $made['id'] ), 'D18: runs at once' );
+		$this->assertSame( 'flareo/term-delete', self::last()['ability'] );
 	}
 
 	public function test_menus(): void {
@@ -453,7 +454,9 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		Tools::undo( self::last()['id'] );
 		$this->assertSame( 'trash', wp_get_comment_status( $reply['id'] ) );
 
-		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/comment-delete', array( 'id' => $comment ) )['status'] );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/comment-delete', array( 'id' => $comment ) ) ) );
+		$this->assertNull( get_comment( $comment ), 'D18: runs at once' );
+		$this->assertSame( 'flareo/comment-delete', self::last()['ability'] );
 	}
 
 	public function test_users_are_read_only_and_without_secrets(): void {
@@ -504,37 +507,68 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 				++$ran;
 			}
 		);
-		$held = self::ability( 'flareo/plugin-activate', array( 'plugin' => 'flareo-test-dummy' ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'], 'activating loads code: held' );
-		$this->assertFalse( is_plugin_active( 'flareo-test-dummy.php' ) );
-		OAuth::set_grant( null );
-		$this->assertSame( Changes::APPLIED, Approvals::approve( $held['approval_id'] )['status'] );
-		$this->assertTrue( is_plugin_active( 'flareo-test-dummy.php' ) );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/plugin-activate', array( 'plugin' => 'flareo-test-dummy' ) ) ) );
+		$this->assertTrue( is_plugin_active( 'flareo-test-dummy.php' ), 'D18: runs at once (the gateway required Permanent)' );
 		$this->assertSame( 1, $ran, 'its activation step ran (not silent)' );
-		Tools::undo( $held['approval_id'] );
+		Tools::undo( self::last()['id'] );
 		$this->assertFalse( is_plugin_active( 'flareo-test-dummy.php' ), 'undo deactivates' );
 		$this->as( $this->admin );
 		$this->assertSame( 'protected', self::ability( 'flareo/plugin-deactivate', array( 'plugin' => plugin_basename( P21_FLAREO_FILE ) ) )->get_error_code(), 'never cuts its own connection' );
 		$this->assertSame( 'not_found', self::ability( 'flareo/plugin-activate', array( 'plugin' => 'nope' ) )->get_error_code() );
 		activate_plugin( 'flareo-test-dummy.php' );
-		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/plugin-deactivate', array( 'plugin' => 'flareo-test-dummy' ) )['status'], 'deactivating runs its deactivation step: held' );
-		$this->assertTrue( is_plugin_active( 'flareo-test-dummy.php' ) );
-		deactivate_plugins( 'flareo-test-dummy.php' );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/plugin-deactivate', array( 'plugin' => 'flareo-test-dummy' ) ) ) );
+		$this->assertFalse( is_plugin_active( 'flareo-test-dummy.php' ) );
 
 		add_filter( 'filesystem_method', static fn() => 'direct' ); // CI's checkout may be owned by another user.
-		$held = self::ability( 'flareo/plugin-install', array( 'slug' => 'akismet' ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'], 'installs wait for approval' );
-		$this->assertSame( 'up_to_date', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )->get_error_code(), 'nothing to update: nothing held' );
-		$updates                                         = (object) array( 'response' => array() );
-		$updates->response['flareo-test-dummy.php']      = (object) array(
+		$install = self::ability( 'flareo/plugin-install', array( 'slug' => 'akismet' ) );
+		$this->assertWPError( $install, 'runs at once; the tests\' no-HTTP guard stops the WordPress.org call' );
+		$this->assertNotSame( 'forbidden', $install->get_error_code() );
+		$this->assertSame( 'up_to_date', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )->get_error_code(), 'nothing to update' );
+		// D18: updates run at once, so wp_update_plugins() asks WordPress.org: answer it here, and refuse
+		// every download (nothing is fetched in tests).
+		$package = 'https://downloads.wordpress.org/plugin/flareo-test-dummy.2.0.zip';
+		$this->answer_http(
+			static function ( string $url ) use ( &$package ) {
+				if ( ! str_contains( $url, 'api.wordpress.org/plugins/update-check' ) ) {
+					return new \WP_Error( 'no_network', 'No downloads in tests.' );
+				}
+				$plugins = array(
+					'flareo-test-dummy.php'            => array(
+						'new_version' => '2.0',
+						'package'     => $package,
+					),
+					plugin_basename( P21_FLAREO_FILE ) => array( 'new_version' => '9.9' ),
+				);
+				return array(
+					'headers'  => array(),
+					'body'     => (string) wp_json_encode(
+						array(
+							'plugins'      => $plugins,
+							'translations' => array(),
+							'no_update'    => array(),
+						)
+					),
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'cookies'  => array(),
+				);
+			}
+		);
+		$updates                                    = (object) array( 'response' => array() );
+		$updates->response['flareo-test-dummy.php'] = (object) array(
 			'new_version' => '2.0',
-			'package'     => 'https://downloads.wordpress.org/plugin/flareo-test-dummy.2.0.zip',
+			'package'     => $package,
 		);
 		$updates->response[ plugin_basename( P21_FLAREO_FILE ) ] = (object) array( 'new_version' => '9.9' );
 		set_site_transient( 'update_plugins', $updates );
-		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )['status'] );
+		$update = self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) );
+		$this->assertWPError( $update, 'runs at once; the download is stopped by the no-HTTP guard' );
+		$this->assertSame( '1.0', get_plugin_data( $this->dummy, false, false )['Version'], 'not updated' );
 		$this->assertSame( 'protected', self::ability( 'flareo/plugin-update', array( 'plugin' => plugin_basename( P21_FLAREO_FILE ) ) )->get_error_code(), 'never updates its own connection mid-request' );
-		$updates->response['flareo-test-dummy.php']->package = 'https://evil.example/x.zip';
+		$package = 'https://evil.example/x.zip';
+		$updates->response['flareo-test-dummy.php']->package = $package;
 		set_site_transient( 'update_plugins', $updates );
 		$this->assertSame( 'not_wporg', self::ability( 'flareo/plugin-update', array( 'plugin' => 'flareo-test-dummy' ) )->get_error_code(), 'packages only from downloads.wordpress.org' );
 		delete_site_transient( 'update_plugins' );
@@ -553,13 +587,9 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		if ( '' === $other ) {
 			$this->markTestIncomplete( 'No second theme installed.' );
 		}
-		$held = self::ability( 'flareo/theme-activate', array( 'theme' => $other ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'], 'a theme switch is held' );
-		$this->assertSame( $current, get_stylesheet() );
-		OAuth::set_grant( null );
-		Approvals::approve( $held['approval_id'] );
-		$this->assertSame( $other, get_stylesheet() );
-		Tools::undo( $held['approval_id'] );
+		$this->assertFalse( is_wp_error( self::ability( 'flareo/theme-activate', array( 'theme' => $other ) ) ) );
+		$this->assertSame( $other, get_stylesheet(), 'D18: runs at once' );
+		Tools::undo( self::last()['id'] );
 		$this->assertSame( $current, get_stylesheet(), 'undo switches back' );
 	}
 

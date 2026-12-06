@@ -26,9 +26,9 @@ final class Mcp_Options {
 	public const MAX_ROWS = 10000;
 
 	public const DEFAULTS = array(
-		'default_server'   => false, // D1 amended: the adapter's own server stays off unless the admin allows it.
-		'retention_days'   => 90,
-		'rate_per_minute'  => 60, // Per connected app.
+		'default_server'  => false, // D1 amended: the adapter's own server stays off unless the admin allows it.
+		'retention_days'  => 90,
+		'rate_per_minute' => 60, // Per connected app.
 	);
 
 	/**

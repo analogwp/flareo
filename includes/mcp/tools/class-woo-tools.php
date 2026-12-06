@@ -662,10 +662,10 @@ final class Woo_Tools extends Group {
 		$fields = array_keys( array_merge( ...array_map( static fn( array $p ): array => $p['changes'], $changing ) ) );
 		/* translators: 1: number of products, 2: field names. */
 		$summary = sprintf( _n( 'Change %1$d product (%2$s)', 'Change %1$d products (%2$s)', count( $changing ), 'flareo' ), count( $changing ), implode( ', ', $fields ) );
-		$before = array();
-		$after  = array();
-		$done   = array();
-		$failed = array();
+		$before  = array();
+		$after   = array();
+		$done    = array();
+		$failed  = array();
 		foreach ( $changing as $p ) {
 			$keys  = array_keys( $p['values'] );
 			$was   = self::snapshot( $p['product'], $keys );

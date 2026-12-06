@@ -746,7 +746,7 @@ final class Tools {
 		}
 		/* translators: %s: a post title. */
 		$summary = sprintf( __( 'Delete “%s” permanently', 'flareo' ), $post->post_title );
-		$before = self::snapshot( $post );
+		$before  = self::snapshot( $post );
 		if ( ! wp_delete_post( $post->ID, true ) ) {
 			return new \WP_Error( 'failed', __( 'The post could not be deleted.', 'flareo' ) );
 		}

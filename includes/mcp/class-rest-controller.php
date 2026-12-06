@@ -33,7 +33,7 @@ final class Rest_Controller {
 	 */
 	public static function routes(): void {
 		$ns      = Plugin::REST_NS;
-		$manage = static fn(): bool => current_user_can( Caps::MANAGE );
+		$manage  = static fn(): bool => current_user_can( Caps::MANAGE );
 		$connect = static fn(): bool => current_user_can( Caps::CONNECT );
 		$id      = array(
 			'type'     => 'integer',
@@ -57,12 +57,12 @@ final class Rest_Controller {
 				'callback'            => array( self::class, 'save_settings' ),
 				'permission_callback' => $manage,
 				'args'                => array(
-					'default_server'   => array( 'type' => 'boolean' ),
-					'retention_days'   => array(
+					'default_server'  => array( 'type' => 'boolean' ),
+					'retention_days'  => array(
 						'type' => 'integer',
 						'enum' => Mcp_Options::RETENTION,
 					),
-					'rate_per_minute'  => array(
+					'rate_per_minute' => array(
 						'type'    => 'integer',
 						'minimum' => 1,
 						'maximum' => 600,

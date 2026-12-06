@@ -406,8 +406,8 @@ final class Chatbot_Tools extends Group {
 		}
 		/* translators: %s: an entry title. */
 		$summary = sprintf( __( 'Delete knowledge entry “%s”', 'flareo' ), $post->post_title );
-		$before = self::entry_state( $post->ID );
-		$done   = Knowledge_Base::delete( $post->ID );
+		$before  = self::entry_state( $post->ID );
+		$done    = Knowledge_Base::delete( $post->ID );
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
