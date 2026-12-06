@@ -160,6 +160,13 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	}
 
 	public function test_knowledge_and_conversations_frames(): void {
+		foreach ( array( 'settings', 'knowledge', 'conversations' ) as $screen ) {
+			$html = Admin_Page::skeleton( $screen );
+			$this->assertStringContainsString( '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">', $html, 'the page tabs, as ChatbotNav draws them' );
+			$this->assertSame( 3, substr_count( (string) strstr( (string) strstr( $html, 'plugin__pagenav' ), '</nav>', true ), 'class="tabs__tab' ) );
+			$this->assertSame( 1, substr_count( $html, 'tabs__tab--current' ), $screen );
+		}
+		$this->assertStringContainsString( 'tabs__tab--current">Knowledge<', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading entries"', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading conversations"', Admin_Page::skeleton( 'conversations' ) );
 		$this->assertStringContainsString( 'This screen couldn&#039;t load.', Admin_Page::failed_notice() );

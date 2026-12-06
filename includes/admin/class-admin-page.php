@@ -318,7 +318,19 @@ final class Admin_Page {
 				. $title( __( 'Conversations', 'flareo' ), __( 'Read-only transcripts.', 'flareo' ) )
 				. '<div class="card__body">' . $rows( 6, __( 'Loading conversations', 'flareo' ) ) . '</div></section></div>';
 		}
-		return '<div class="flareo-admin">' . $header . $body . '</div>';
+		// The AI Chatbot page's own tabs, as ui.tsx ChatbotNav draws them: no jump when the app mounts.
+		$nav = '';
+		foreach (
+			array(
+				'settings'      => __( 'Settings', 'flareo' ),
+				'knowledge'     => __( 'Knowledge', 'flareo' ),
+				'conversations' => __( 'Conversations', 'flareo' ),
+			) as $id => $label
+		) {
+			$nav .= '<span class="tabs__tab' . ( $id === $screen ? ' tabs__tab--current' : '' ) . '">' . esc_html( $label ) . '</span>';
+		}
+		$nav = '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>';
+		return '<div class="flareo-admin">' . $header . $nav . $body . '</div>';
 	}
 
 	/**
