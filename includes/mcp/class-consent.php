@@ -72,6 +72,9 @@ final class Consent {
 					$scope[] = $s;
 				}
 			}
+			if ( in_array( 'flareo.write', $scope, true ) && ! empty( $_POST['drafts'] ) ) {
+				$scope[] = OAuth::DRAFTS_ONLY;
+			}
 			$code = OAuth::issue_code(
 				array(
 					'client_id'      => $req['client_id'],
@@ -233,6 +236,7 @@ final class Consent {
 		echo '<label><input type="checkbox" checked disabled> <strong>' . esc_html__( 'View', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'See posts, pages, media, settings and users. Passwords and keys stay hidden.', 'flareo' ) . '</span></label>';
 		if ( in_array( 'flareo.write', $req['scope'], true ) ) {
 			echo '<label><input type="checkbox" name="edit" value="1" checked> <strong>' . esc_html__( 'Edit', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Create and edit content. Every change is logged, and most can be undone.', 'flareo' ) . '</span></label>';
+			echo '<label style="margin-left:24px"><input type="checkbox" name="drafts" value="1"> <strong>' . esc_html__( 'Drafts only', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Can\'t change or publish live content. New media uploads are allowed.', 'flareo' ) . '</span></label>';
 		}
 		if ( in_array( 'flareo.destructive', $req['scope'], true ) ) {
 			echo '<label><input type="checkbox" name="permanent" value="1"> <strong>' . esc_html__( 'Permanent', 'flareo' ) . '</strong><span class="badge">' . esc_html__( 'Needs your approval each time', 'flareo' ) . '</span><br><span class="m">' . esc_html__( 'Delete for good. Each request waits in wp-admin until you approve it.', 'flareo' ) . '</span></label>';

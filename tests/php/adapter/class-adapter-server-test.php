@@ -226,11 +226,11 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( 'discover-abilities', 'execute-ability', 'get-ability-info', 'get-started' ), $this->tool_names( $session ), 'D14: exactly four tools' );
 		$found = array_column( (array) $this->structured( $this->call_tool( $session, 'discover-abilities', array( 'per_page' => 50 ) ) )['abilities'], 'name' );
 		sort( $found );
-		$this->assertSame(
-			array( 'flareo/post-create', 'flareo/post-find-replace', 'flareo/post-get', 'flareo/post-trash', 'flareo/post-update', 'flareo/posts-list', 'flareo/site-info' ),
-			$found,
-			'View and Edit: no permanent delete (trash can be undone)'
-		);
+		foreach ( array( 'flareo/post-create', 'flareo/post-find-replace', 'flareo/post-get', 'flareo/post-trash', 'flareo/post-update', 'flareo/posts-list', 'flareo/site-info' ) as $name ) {
+			$this->assertContains( $name, $found );
+		}
+		$this->assertNotContains( 'flareo/post-delete', $found, 'View and Edit: no permanent delete (trash can be undone)' );
+		$this->assertNotContains( 'flareo/options-update', $found, 'an editor can\'t change site settings' );
 
 		$created = $this->call_tool(
 			$session,

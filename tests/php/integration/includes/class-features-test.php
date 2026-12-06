@@ -276,10 +276,11 @@ final class Features_Test extends Integration_Test_Case {
 	 */
 	public function test_mcp_folders_are_all_in_the_module(): void {
 		$owned = Features::FILES['mcp'];
-		$found = (array) glob( P21_FLAREO_DIR . '/includes/mcp/*.php' );
+		$found = array_merge( (array) glob( P21_FLAREO_DIR . '/includes/mcp/*.php' ), (array) glob( P21_FLAREO_DIR . '/includes/mcp/*/*.php' ) );
 		$this->assertNotEmpty( $found );
 		foreach ( $found as $file ) {
-			$this->assertContains( 'includes/mcp/' . basename( (string) $file ), $owned, basename( (string) $file ) . ' is in includes/mcp but not in Features::FILES[\'mcp\'].' );
+			$rel = substr( (string) $file, strlen( P21_FLAREO_DIR ) + 1 );
+			$this->assertContains( $rel, $owned, $rel . ' is in includes/mcp but not in Features::FILES[\'mcp\'].' );
 		}
 		$this->assertSame( 'includes/modules/class-mcp.php', end( $owned ), 'The module class loads last.' );
 		$main = (string) file_get_contents( P21_FLAREO_FILE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents

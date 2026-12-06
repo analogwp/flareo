@@ -21,7 +21,7 @@ final class Tools {
 
 	public const CATEGORY = 'flareo';
 
-	/** Each tool's class: view (read), edit (reversible write), permanent (destructive, needs approval). */
+	/** The posts tools' classes: view (read), edit (reversible write), permanent (destructive, needs approval). */
 	public const CLASSES = array(
 		'flareo/site-info'         => 'view',
 		'flareo/posts-list'        => 'view',
@@ -42,6 +42,27 @@ final class Tools {
 
 	/** Batch tools return at most this many items per call, with a cursor (PLAN-MCP §8). */
 	public const PAGE_MAX = 50;
+
+	/**
+	 * The tool groups beyond the posts set (PR 4b, PR 5), each with defs(): name => def (see def()).
+	 * A group's available() decides whether its tools exist on this site (WooCommerce, the chatbot module).
+	 */
+	public const GROUPS = array(
+		Tools\Media_Tools::class,
+		Tools\Term_Tools::class,
+		Tools\Menu_Tools::class,
+		Tools\Comment_Tools::class,
+		Tools\User_Tools::class,
+		Tools\Option_Tools::class,
+		Tools\Extension_Tools::class,
+	);
+
+	/**
+	 * Every tool's definition, built once per request.
+	 *
+	 * @var array<string, array<string, mixed>>|null
+	 */
+	private static ?array $defs = null;
 
 	/**
 	 * Set while an approved request runs: its pending row becomes the applied row.
@@ -65,7 +86,7 @@ final class Tools {
 	 */
 	public static function class_of( string $name ): ?string {
 		$ability = str_starts_with( $name, 'flareo-' ) ? 'flareo/' . substr( $name, 7 ) : $name;
-		return self::CLASSES[ $ability ] ?? null;
+		return self::classes()[ $ability ] ?? null;
 	}
 
 	/**
@@ -98,21 +119,115 @@ final class Tools {
 	}
 
 	/**
-	 * Register the tools.
+	 * One tool's definition.
+	 *
+	 * @param string               $kind        view|edit|permanent.
+	 * @param string               $label       Label (translated).
+	 * @param string               $description What the AI app reads (English, as the schema).
+	 * @param array<string, mixed> $properties  Input properties (JSON Schema).
+	 * @param string[]             $required    Required properties.
+	 * @param callable             $callback    Runs the tool: ( array $input ) => array|WP_Error.
+	 * @param callable|null        $undo        Undoes a logged change: ( array $row, bool $force ) => true|WP_Error.
+	 * @param callable|null        $drafts      For a write: ( array $input ) => bool, whether it may run under "Drafts only"
+	 *                                          (it touches no live content). Without it, a write is live: refused there.
+	 * @return array<string, mixed>
 	 */
-	public static function register(): void {
-		$id    = array(
+	public static function def( string $kind, string $label, string $description, array $properties, array $required, callable $callback, ?callable $undo = null, ?callable $drafts = null ): array {
+		return array(
+			'class'       => $kind,
+			'label'       => $label,
+			'description' => $description,
+			'properties'  => $properties,
+			'required'    => $required,
+			'callback'    => $callback,
+			'undo'        => $undo,
+			'drafts'      => $drafts,
+			'cap'         => null, // A capability the user's role needs for this ability to be listed and run (Group::needs()).
+		);
+	}
+
+	/**
+	 * Under "Drafts only": a post that isn't live (not published, scheduled or private).
+	 *
+	 * @param array<string, mixed> $input Input with id.
+	 */
+	public static function draft_post( $input ): bool {
+		$post = get_post( (int) ( ( (array) $input )['id'] ?? 0 ) );
+		return $post instanceof \WP_Post && ! in_array( $post->post_status, array( 'publish', 'future', 'private' ), true );
+	}
+
+	/**
+	 * Whether a write may run under "Drafts only" (Gateway::execute()).
+	 *
+	 * @param string               $ability Ability.
+	 * @param array<string, mixed> $input   Input.
+	 */
+	public static function drafts_allow( string $ability, array $input ): bool {
+		$def = self::defs()[ $ability ] ?? null;
+		return null !== $def && ( 'view' === $def['class'] || ( null !== $def['drafts'] && (bool) call_user_func( $def['drafts'], $input ) ) );
+	}
+
+	/**
+	 * Every tool on this site: the posts set and each available group.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function defs(): array {
+		if ( null !== self::$defs ) {
+			return self::$defs;
+		}
+		$defs = self::posts_defs();
+		foreach ( self::groups() as $group ) {
+			$defs += $group::defs();
+		}
+		self::$defs = $defs;
+		return $defs;
+	}
+
+	/**
+	 * The groups available on this site (filterable, so the chatbot module adds its own).
+	 *
+	 * @return list<class-string>
+	 */
+	public static function groups(): array {
+		$groups = (array) apply_filters( 'p21_flareo_mcp_tool_groups', self::GROUPS );
+		return array_values( array_filter( $groups, static fn( $g ): bool => is_string( $g ) && class_exists( $g ) && $g::available() ) );
+	}
+
+	/**
+	 * Forget the built definitions (tests, or a group that became available).
+	 */
+	public static function reset(): void {
+		self::$defs = null;
+	}
+
+	/**
+	 * Every tool's class, by ability name (the MCP Server screen's badges, the guard).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function classes(): array {
+		return array_map( static fn( array $d ): string => $d['class'], self::defs() );
+	}
+
+	/**
+	 * The posts set (PR 4a).
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function posts_defs(): array {
+		$id     = array(
 			'type'        => 'integer',
 			'description' => 'The post ID.',
 			'minimum'     => 1,
 		);
-		$text  = static fn( string $desc, int $max ): array => array(
+		$text   = static fn( string $desc, int $max ): array => array(
 			'type'        => 'string',
 			'description' => $desc,
 			'maxLength'   => $max,
 		);
-		$types = self::post_types();
-		$tools = array(
+		$types  = self::post_types();
+		$tools  = array(
 			'flareo/site-info'         => array(
 				__( 'Site info', 'flareo' ),
 				'Returns the site name, tagline, address, language, time zone, WordPress version, active theme, post counts, and the user the app acts as.',
@@ -215,25 +330,43 @@ final class Tools {
 				'post_delete',
 			),
 		);
+		$out    = array();
+		$undo   = array( self::class, 'undo_post' );
+		$drafts = array(
+			'flareo/post-create' => '__return_true', // Always a draft.
+		);
 		foreach ( $tools as $name => list( $label, $description, $properties, $required, $callback ) ) {
-			$class  = self::CLASSES[ $name ];
+			$class        = self::CLASSES[ $name ];
+			$out[ $name ] = self::def( $class, $label, $description, $properties, $required, array( self::class, $callback ), 'permanent' === $class ? null : $undo, 'view' === $class ? null : ( $drafts[ $name ] ?? array( self::class, 'draft_post' ) ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * Register the tools.
+	 */
+	public static function register(): void {
+		foreach ( self::defs() as $name => $def ) {
+			$class  = $def['class'];
 			$schema = array(
 				'type'                 => 'object',
-				'properties'           => array() === $properties ? new \stdClass() : $properties,
+				'properties'           => array() === $def['properties'] ? new \stdClass() : $def['properties'],
 				'additionalProperties' => false,
 			);
-			if ( array() !== $required ) {
-				$schema['required'] = $required;
+			if ( array() !== $def['required'] ) {
+				$schema['required'] = $def['required'];
 			}
 			wp_register_ability(
 				$name,
 				array(
-					'label'               => $label,
-					'description'         => $description,
+					'label'               => $def['label'],
+					'description'         => $def['description'],
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
-					'execute_callback'    => array( self::class, $callback ),
-					'permission_callback' => array( self::class, 'can_' . ( 'view' === $class ? 'view' : 'edit' ) ),
+					'execute_callback'    => $def['callback'],
+					'permission_callback' => null === $def['cap']
+						? array( self::class, 'can_' . ( 'view' === $class ? 'view' : 'edit' ) )
+						: static fn(): bool => current_user_can( Caps::CONNECT ) && current_user_can( (string) $def['cap'] ),
 					'meta'                => array(
 						'annotations'  => array(
 							'readonly'    => 'view' === $class,
@@ -410,7 +543,7 @@ final class Tools {
 	 *
 	 * @param array<string, mixed> $row Change row.
 	 */
-	private static function log( array $row ): int {
+	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
 			Changes::transition( self::$approving, Changes::PENDING, Changes::APPLIED, array( 'after' => $row['after'] ?? null ) );
 			return self::$approving;
@@ -611,22 +744,23 @@ final class Tools {
 		}
 		/* translators: %s: a post title. */
 		$summary = sprintf( __( 'Delete “%s” permanently', 'flareo' ), $post->post_title );
-		if ( 0 === self::$approving && ! Mcp_Options::get( 'bypass_approvals' ) ) {
-			return Approvals::hold(
-				array(
-					'ability'     => 'flareo/post-delete',
-					'object_type' => $post->post_type,
-					'object_id'   => $post->ID,
-					'summary'     => $summary,
-					'args'        => $input,
-					'before'      => array(
-						'title'     => $post->post_title,
-						'status'    => $post->post_status,
-						'revisions' => count( wp_get_post_revisions( $post->ID, array( 'fields' => 'ids' ) ) ),
-						'comments'  => (int) get_comments_number( $post->ID ),
-					),
-				)
-			);
+		$held    = self::hold(
+			array(
+				'ability'     => 'flareo/post-delete',
+				'object_type' => $post->post_type,
+				'object_id'   => $post->ID,
+				'summary'     => $summary,
+				'args'        => $input,
+				'before'      => array(
+					'title'     => $post->post_title,
+					'status'    => $post->post_status,
+					'revisions' => count( wp_get_post_revisions( $post->ID, array( 'fields' => 'ids' ) ) ),
+					'comments'  => (int) get_comments_number( $post->ID ),
+				),
+			)
+		);
+		if ( null !== $held ) {
+			return $held;
 		}
 		$before = self::snapshot( $post );
 		if ( ! wp_delete_post( $post->ID, true ) ) {
@@ -649,6 +783,20 @@ final class Tools {
 	}
 
 	/**
+	 * A permanent tool's gate: the hold result to return now (pending, for an administrator), or null when
+	 * it may run (an approved request running, or approvals bypassed by an administrator's setting).
+	 *
+	 * @param array<string, mixed> $row ability, object_type, object_id, summary, args, before.
+	 * @return array<string, mixed>|null
+	 */
+	public static function hold( array $row ): ?array {
+		if ( self::$approving > 0 || Mcp_Options::get( 'bypass_approvals' ) ) {
+			return null;
+		}
+		return Approvals::hold( $row );
+	}
+
+	/**
 	 * Run an approved request (Approvals::approve()): the tool runs again, now without holding.
 	 *
 	 * @param int                  $row_id The pending row.
@@ -657,13 +805,13 @@ final class Tools {
 	 * @return mixed The tool's result.
 	 */
 	public static function run_approved( int $row_id, string $ability, array $args ) {
-		$callbacks = array( 'flareo/post-delete' => 'post_delete' );
-		if ( ! isset( $callbacks[ $ability ] ) ) {
+		$def = self::defs()[ $ability ] ?? null;
+		if ( null === $def || 'permanent' !== $def['class'] ) {
 			return new \WP_Error( 'unknown_ability', __( 'This request can no longer run.', 'flareo' ) );
 		}
 		self::$approving = $row_id;
 		try {
-			return call_user_func( array( self::class, $callbacks[ $ability ] ), $args );
+			return call_user_func( $def['callback'], $args );
 		} finally {
 			self::$approving = 0;
 		}
@@ -684,9 +832,40 @@ final class Tools {
 		if ( null === $row || Changes::APPLIED !== $row['status'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Only an applied change can be undone.', 'flareo' ), array( 'status' => 400 ) );
 		}
-		if ( ! in_array( $row['ability'], array( 'flareo/post-create', 'flareo/post-update', 'flareo/post-find-replace', 'flareo/post-trash' ), true ) ) {
+		$def = self::defs()[ $row['ability'] ] ?? null;
+		if ( null === $def || null === $def['undo'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Permanent: can\'t undo.', 'flareo' ), array( 'status' => 400 ) );
 		}
+		$done = call_user_func( $def['undo'], $row, $force );
+		if ( is_wp_error( $done ) ) {
+			return $done;
+		}
+		if ( true === $done ) {
+			Changes::transition( $id, Changes::APPLIED, Changes::UNDONE );
+			Changes::add(
+				array(
+					'ability'     => 'flareo/undo',
+					'object_type' => (string) $row['object_type'],
+					'object_id'   => (int) $row['object_id'],
+					/* translators: %s: the summary of the change undone. */
+					'summary'     => sprintf( __( 'Undid: %s', 'flareo' ), (string) $row['summary'] ),
+					'note'        => (string) $id,
+					'status'      => Changes::APPLIED,
+				)
+			);
+		}
+		return array( 'undone' => $id );
+	}
+
+	/**
+	 * Undo a posts change. Returns null when it logged the undo itself (with the post's snapshots).
+	 *
+	 * @param array<string, mixed> $row   The change row.
+	 * @param bool                 $force Undo over a later edit.
+	 * @return true|null|\WP_Error
+	 */
+	public static function undo_post( array $row, bool $force ) {
+		$id   = (int) $row['id'];
 		$post = get_post( (int) $row['object_id'] );
 		if ( ! $post instanceof \WP_Post ) {
 			return new \WP_Error( 'gone', __( 'Couldn\'t undo: the post was deleted.', 'flareo' ), array( 'status' => 410 ) );
@@ -755,6 +934,6 @@ final class Tools {
 				'status'      => Changes::APPLIED,
 			)
 		);
-		return array( 'undone' => $id );
+		return null;
 	}
 }
