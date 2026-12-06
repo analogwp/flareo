@@ -95,7 +95,7 @@ test( 'Safety: no Bypass approvals (D18); retention and rate save together', asy
 	await open( page );
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
 	await expect( safety.getByRole( 'checkbox', { name: /Bypass/ } ) ).toHaveCount( 0 );
-	await expect( safety ).toContainText( 'Their changes need Permanent access, because Flareo AI can’t undo them' );
+	await expect( safety ).toContainText( 'Reading needs View; changes need Permanent access, because Flareo AI can’t undo them' );
 
 	await safety.locator( '#flareo-mcp-retention' ).selectOption( '365' );
 	await safety.locator( '#flareo-mcp-rate' ).fill( '120' );

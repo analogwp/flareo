@@ -708,7 +708,7 @@ function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
 		<div className="other-abilities">
 			<Toggle
 				label={ __( 'Other plugins’ abilities', 'flareo' ) }
-				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Their changes need Permanent access, because Flareo AI can’t undo them', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
+				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Reading needs View; changes need Permanent access, because Flareo AI can’t undo them', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
 				checked={ data.enabled }
 				disabled={ !! busy }
 				onChange={ ( on ) => void save( { enabled: on }, 'enabled', on ? __( 'Other plugins’ abilities are on.', 'flareo' ) : __( 'Other plugins’ abilities are off.', 'flareo' ) ) }
