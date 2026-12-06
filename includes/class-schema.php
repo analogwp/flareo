@@ -72,13 +72,59 @@ final class Schema {
 	 */
 	public const NEEDS_INDEX_OPTION = 'p21_flareo_index_needs_build';
 
+	/** The install lock (1.0.1): an option row holding the time it was taken. */
+	public const LOCK_OPTION = 'p21_flareo_schema_lock';
+
+	/** A lock older than this is from a request that died; the next request may take it over. */
+	public const LOCK_TTL = 60;
+
 	/**
 	 * Install or upgrade when the stored version is older. Cheap: one autoloaded option read.
 	 */
 	public static function maybe_upgrade(): void {
 		if ( (int) get_option( self::OPTION, 0 ) < self::VERSION ) {
-			self::install();
+			self::install_locked();
 		}
+	}
+
+	/**
+	 * Install under the lock (1.0.1). Right after an upgrade, two requests can both find the old version;
+	 * only the one that takes the lock installs, and the other skips (its tables are being made; a later
+	 * request sees the new version). Without it the second request's dbDelta logged "Table … already exists".
+	 *
+	 * @return bool Whether this request installed.
+	 */
+	public static function install_locked(): bool {
+		if ( ! self::lock() ) {
+			return false;
+		}
+		try {
+			self::install();
+		} finally {
+			delete_option( self::LOCK_OPTION );
+		}
+		return true;
+	}
+
+	/**
+	 * Take the install lock: atomic, as WP_Upgrader::create_lock() does it (add_option() is not: it reads
+	 * first, then writes with ON DUPLICATE KEY UPDATE, so two requests could both "add" it). A lock older
+	 * than LOCK_TTL is taken over once.
+	 */
+	private static function lock(): bool {
+		global $wpdb;
+		$insert = static fn(): bool => 1 === (int) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK_OPTION, (string) time() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- An atomic lock: no cache may answer it.
+		if ( $insert() ) {
+			return true;
+		}
+		$taken = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The lock row as stored now.
+		if ( $taken > time() - self::LOCK_TTL ) {
+			return false;
+		}
+		// A stale lock: remove that exact row (another request may be doing the same) and try once more.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", self::LOCK_OPTION, (string) $taken ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the stale row.
+		wp_cache_delete( self::LOCK_OPTION, 'options' );
+		return $insert();
 	}
 
 	/**

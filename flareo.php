@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Flareo AI – Chatbot & Knowledge Base
+ * Plugin Name:       Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models
  * Plugin URI:        https://analogwp.com/flareo/
  * Description:       A chat box for your site: AI answers drawn only from your own content and knowledge base, with links, and a "talk to a person" path that emails your support address.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            AnalogWP
@@ -33,7 +33,7 @@ if ( defined( 'P21_FLAREO_VERSION' ) ) {
 	return;
 }
 
-define( 'P21_FLAREO_VERSION', '1.0.0' );
+define( 'P21_FLAREO_VERSION', '1.0.1' );
 define( 'P21_FLAREO_FILE', __FILE__ );
 define( 'P21_FLAREO_DIR', __DIR__ );
 
@@ -92,7 +92,7 @@ if ( ! function_exists( 'p21_flareo_fs' ) && function_exists( 'fs_dynamic_init' 
 	// D14 (wp.org: an opt-in never blocks a feature): the opt-in has its own address, so Freemius
 	// never takes over Settings; with override_exact it shows only there.
 	p21_flareo_fs()->add_filter( 'connect_url', static fn( string $url ): string => add_query_arg( 'flareo-optin', '1', $url ) );
-	// The opt-in text: what is shared, what never is, and that AnalogWP may email opted-in admins (PLAN §9).
+	// The opt-in keeps the SDK's own screen and text; this adds the return-link guard and keeps its notices on Flareo screens.
 	require_once __DIR__ . '/includes/admin/class-optin.php';
 	\P21\Flareo\Admin\Optin::hooks( p21_flareo_fs() );
 	do_action( 'p21_flareo_fs_loaded' );

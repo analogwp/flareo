@@ -1,6 +1,6 @@
 {
 	"name": "flareo",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"private": true,
 	"description": "Flareo AI: a chat box with AI answers from your own docs and knowledge base, and an email handoff.",
 	"license": "GPL-2.0-or-later",

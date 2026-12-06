@@ -103,6 +103,7 @@ p,h2{margin:0}
 .flareo-msg__meta{font-size:var(--flareo-text-xs);color:var(--flareo-ink-muted)}
 .flareo-msg__meta--error{display:flex;align-items:center;gap:4px;align-self:flex-end;font-size:var(--flareo-text-sm);font-weight:600;color:var(--flareo-danger)}
 .flareo-msg__meta--error svg{width:14px;height:14px}
+.flareo-help{margin:0;font-size:var(--flareo-text-sm);color:var(--flareo-ink-muted)}.flareo-help .flareo-link-btn{color:var(--flareo-ink);font-weight:600}.flareo-help .flareo-link-btn:hover{text-decoration-thickness:3px}
 .flareo-link-btn{min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline 2px;text-underline-offset:3px;cursor:pointer}
 .flareo-link-btn[disabled]{opacity:.5;cursor:not-allowed}
 
@@ -163,8 +164,10 @@ a.flareo-src:hover{background:var(--flareo-surface-hover)}
 :focus{outline:none}
 [tabindex="-1"]:focus-visible{outline:none}
 
-.flareo-form{display:flex;flex-direction:column;gap:12px;margin:0 14px;padding:16px;border-radius:var(--flareo-radius-card);background:var(--flareo-surface);box-shadow:var(--flareo-shadow-card)}
-.flareo-body--home>.flareo-btn--block{width:auto;margin-inline:14px}
+.flareo-form{display:flex;flex-direction:column;gap:12px;margin:0 var(--flareo-gutter);padding:16px;border-radius:var(--flareo-radius-card);background:var(--flareo-surface);box-shadow:var(--flareo-shadow-card)}
+.flareo-body--home>.flareo-btn--block{width:auto;margin-inline:var(--flareo-gutter)}
+.flareo-footer>.flareo-btn--block{width:auto;margin:0 calc(2*var(--flareo-gutter)) 8px}
+:host([data-mode=fullscreen]) .flareo-footer>.flareo-btn--block{margin-inline:var(--flareo-gutter)}
 .flareo-field{display:flex;flex-direction:column;gap:5px}
 .flareo-label{font-size:var(--flareo-text-sm);font-weight:600}
 .flareo-input{display:block;width:100%;min-height:42px;padding:10px 12px;font:400 var(--flareo-text-md)/1.4 var(--flareo-font);color:var(--flareo-ink);background:var(--flareo-surface);border:1px solid var(--flareo-border-control);border-radius:var(--flareo-radius-input)}

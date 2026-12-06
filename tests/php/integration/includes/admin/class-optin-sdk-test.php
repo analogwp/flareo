@@ -34,6 +34,20 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 	private bool $plans_fail = false;
 
 	/**
+	 * Whether the plans call answers with no plans (a free product may have none; 1.0.1, L2).
+	 *
+	 * @var bool
+	 */
+	private bool $plans_empty = false;
+
+	/**
+	 * The HTTP code of the user call: 200, 401 (keys refused) or 503 (an outage).
+	 *
+	 * @var int
+	 */
+	private int $user_code = 200;
+
+	/**
 	 * Freemius's "is on" flag before the test.
 	 *
 	 * @var mixed
@@ -145,7 +159,17 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 		$now  = gmdate( 'Y-m-d H:i:s' );
 		$code = 200;
 		$body = array();
-		if ( preg_match( '#/users/(\d+)\.json$#', $m[1], $u ) ) {
+		if ( preg_match( '#/users/(\d+)\.json$#', $m[1] ) && 200 !== $this->user_code ) {
+			$code = $this->user_code;
+			$body = array(
+				'error' => array(
+					'type'    => 401 === $code ? 'Unauthorized' : 'ServiceUnavailable',
+					'message' => 'No.',
+					'code'    => 401 === $code ? 'unauthorized' : 'service_unavailable',
+					'http'    => $code,
+				),
+			);
+		} elseif ( preg_match( '#/users/(\d+)\.json$#', $m[1], $u ) ) {
 			$body = array(
 				'id'          => (int) $u[1],
 				'public_key'  => 'pk_user',
@@ -161,7 +185,9 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 				'plugin_id'  => 22563,
 				'user_id'    => 1,
 				'url'        => home_url(),
-				'plan_id'    => 9001,
+				// A product with no plans has installs on no plan (an install on a plan missing from the list
+				// makes the SDK itself warn in _get_plan_by_id(), SDK 2.13.5; not ours to change).
+				'plan_id'    => $this->plans_empty ? null : 9001,
 				'is_active'  => true,
 				'public_key' => 'pk_install',
 				'secret_key' => 'sk_install',
@@ -177,6 +203,8 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 					'http'    => 503,
 				),
 			);
+		} elseif ( preg_match( '#/plans\.json$#', $m[1] ) && $this->plans_empty ) {
+			$body = array( 'plans' => array() );
 		} elseif ( preg_match( '#/plans\.json$#', $m[1] ) ) {
 			$body = array(
 				'plans' => array(
@@ -263,16 +291,39 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 	/**
 	 * Freemius's return when the admin must first confirm their email: no keys.
 	 *
-	 * @param string $link The form's return link.
+	 * @param string $link  The form's return link.
+	 * @param string $email The email Freemius sent the confirmation to (the made-up API's user has
+	 *                      admin@example.org).
 	 */
-	private static function pending_return( string $link ): string {
+	private static function pending_return( string $link, string $email = 'admin@example.org' ): string {
 		return add_query_arg(
 			array(
 				'pending_activation' => 'true',
-				'user_email'         => 'hello@example.org',
+				'user_email'         => rawurlencode( $email ),
 			),
 			$link
 		);
+	}
+
+	/**
+	 * Whether the SDK's API cache has an answer whose key matches.
+	 *
+	 * @param string $pattern A regular expression on the cache keys.
+	 */
+	private static function cached( string $pattern ): bool {
+		$cache = get_option( 'fs_api_cache' );
+		$keys  = is_array( $cache ) ? array_keys( $cache ) : ( is_object( $cache ) ? array_keys( get_object_vars( $cache ) ) : array() );
+		return array() !== preg_grep( $pattern, $keys );
+	}
+
+	/**
+	 * Another Freemius product's cached answers on the same site, and another user's.
+	 */
+	private static function cache_other_products(): void {
+		$cache = \FS_Cache_Manager::get_manager( WP_FS__API_CACHE_OPTION_NAME );
+		$cache->set( 'get:/v1/plugins/99999/plans.json', (object) array( 'plans' => array() ), HOUR_IN_SECONDS );
+		$cache->set( 'get:/v1/users/12.json', (object) array( 'id' => 12 ), HOUR_IN_SECONDS );
+		$cache->set( 'get:/v1/installs/20.json', (object) array( 'id' => 20 ), HOUR_IN_SECONDS );
 	}
 
 	/**
@@ -308,8 +359,9 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 		global $menu, $submenu, $_registered_pages;
 		$query = array();
 		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $query );
-		$_GET                   = $query; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$_REQUEST               = $query; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// Slashed, as WordPress hands every request over (1.0.1, T1).
+		$_GET                   = wp_slash( $query ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$_REQUEST               = wp_slash( $query ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $link, PHP_URL_PATH ) . '?' . (string) wp_parse_url( $link, PHP_URL_QUERY );
 		$menu                   = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$submenu                = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -370,11 +422,16 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 
 	public function test_an_api_failure_during_the_install_returns_to_the_opt_in_with_a_notice_not_a_fatal(): void {
 		$this->plans_fail = true;
-		$to               = $this->open( $this->return_link() );
+		self::cache_other_products();
+		$to = $this->open( $this->return_link() );
 		$this->assertStringContainsString( 'page=flareo&flareo-optin=1&flareo-optin-failed=1', $to, 'stopped before the SDK stores the account' );
 		$this->assertContains( 'GET /v1/users/1/plugins/22563/plans.json', $this->asked() );
 		$this->assertFalse( self::stored(), 'nothing stored' );
-		$this->assertEmpty( get_option( 'fs_api_cache' ), 'the API answers (with the new keys) are not kept' );
+		$this->assertFalse( self::cached( '~/(users/1|installs/2|plugins/22563)([/.?#]|$)~' ), 'the API answers (with the new keys) are not kept' );
+		// 1.0.1, N-c: only Flareo's; another product's answers, another user's and install's stay.
+		$this->assertTrue( self::cached( '~^get:/v1/plugins/99999/plans\.json$~' ), 'another product' );
+		$this->assertTrue( self::cached( '~^get:/v1/users/12\.json$~' ), 'another user (and /users/1 did not match /users/12)' );
+		$this->assertTrue( self::cached( '~^get:/v1/installs/20\.json$~' ), 'another install' );
 		self::forget_account(); // The request ended at the redirect; the user object lived only in memory.
 
 		$_GET = array( 'flareo-optin-failed' => '1' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -481,6 +538,83 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 		$menu->setAccessible( true ); // phpcs:ignore Generic.PHP.DeprecatedFunctions
 		$this->assertTrue( $menu->getValue( p21_flareo_fs() )->is_override_exact() );
 		$this->assertStringContainsString( 'flareo-optin=1', p21_flareo_fs()->get_activation_url() );
+	}
+
+	public function test_a_product_with_no_plans_installs(): void {
+		// 1.0.1, L2: an empty plans list is an answer, not a failure.
+		$this->plans_empty = true;
+		$this->assertSame( '', $this->open( $this->return_link() ), 'not sent back' );
+		$this->assertContains( 'GET /v1/users/1/plugins/22563/plans.json', $this->asked() );
+		$this->assertTrue( p21_flareo_fs()->is_registered() );
+		$this->assertTrue( self::stored() );
+	}
+
+	public function test_the_email_link_is_refused_when_its_freemius_user_has_another_email(): void {
+		// 1.0.1, L4: Freemius emailed hello@example.org; the keys in the link belong to admin@example.org.
+		$fs   = p21_flareo_fs();
+		$link = $this->form_return();
+		$this->open( self::pending_return( $link, 'hello@example.org' ) );
+		$this->assertTrue( $fs->is_pending_activation() );
+		$this->assertSame( 'hello@example.org', self::states()[0]['email'], 'the email is recorded with the state' );
+		self::cache_other_products();
+
+		$to = $this->open( $this->keyed( $link ) );
+		$this->assertStringContainsString( 'flareo-optin-refused=1', $to );
+		$this->assertSame( array( 'GET /v1/users/1.json' ), $this->asked(), 'only the check: no SDK install call' );
+		$this->assertNotContains( 'GET /v1/installs/2.json', $this->asked() );
+		$this->assertFalse( $fs->is_registered() );
+		$this->assertFalse( self::stored() );
+		$this->assertSame( array(), self::states(), 'the state is used up' );
+		$this->assertFalse( self::cached( '~/users/1\.json$~' ), 'the other user\'s answer (with its secret key) is not kept' );
+		$this->assertTrue( self::cached( '~^get:/v1/plugins/99999/plans\.json$~' ), 'another product\'s answers stay' );
+	}
+
+	public function test_the_email_link_installs_when_the_email_matches_in_any_case(): void {
+		$link = $this->form_return();
+		$this->open( self::pending_return( $link, 'Admin@Example.ORG' ) );
+		$this->assertSame( '', $this->open( $this->keyed( $link ) ) );
+		$this->assertContains( 'GET /v1/installs/2.json', $this->asked(), 'the SDK installs' );
+		$this->assertTrue( self::stored() );
+	}
+
+	public function test_a_state_held_without_an_email_is_refused(): void {
+		// A state held by 1.0.0 (no email recorded) when the site updated within the 7 days: fail closed.
+		$link = $this->form_return();
+		$this->open( self::pending_return( $link ) );
+		$rows = (array) get_user_meta( get_current_user_id(), Optin::STATE_META, true );
+		unset( $rows[0]['email'] );
+		update_user_meta( get_current_user_id(), Optin::STATE_META, $rows );
+
+		$this->assertStringContainsString( 'flareo-optin-refused=1', $this->open( $this->keyed( $link ) ) );
+		$this->assertSame( array(), $this->asked(), 'not even the check' );
+		$this->assertFalse( self::stored() );
+	}
+
+	public function test_the_email_link_with_keys_freemius_refuses_is_refused(): void {
+		$link = $this->form_return();
+		$this->open( self::pending_return( $link ) );
+		$this->user_code = 401;
+		$this->assertStringContainsString( 'flareo-optin-refused=1', $this->open( $this->keyed( $link ) ) );
+		$this->assertSame( array( 'GET /v1/users/1.json' ), $this->asked() );
+		$this->assertFalse( self::stored() );
+		$this->assertSame( array(), self::states() );
+	}
+
+	public function test_the_email_link_during_an_outage_comes_back_with_a_notice_and_works_later(): void {
+		$link = $this->form_return();
+		$this->open( self::pending_return( $link ) );
+		$this->user_code = 503;
+		$keyed           = $this->keyed( $link );
+		$this->assertStringContainsString( 'flareo-optin-failed=1', $this->open( $keyed ), 'not checked: the failed notice' );
+		$this->assertNotContains( 'GET /v1/installs/2.json', $this->asked() );
+		$this->assertFalse( self::stored() );
+		$this->assertCount( 1, self::states(), 'the state is put back' );
+
+		$this->user_code = 200;
+		$this->http      = array();
+		$this->assertSame( '', $this->open( $keyed ), 'the same email link, once Freemius answers' );
+		$this->assertContains( 'GET /v1/installs/2.json', $this->asked() );
+		$this->assertTrue( self::stored() );
 	}
 
 	public function test_a_plans_sync_outside_an_opt_in_is_left_alone(): void {

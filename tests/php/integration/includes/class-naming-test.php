@@ -39,7 +39,7 @@ final class Naming_Test extends Integration_Test_Case {
 		);
 		$this->assertSame(
 			array(
-				'name'    => 'Flareo AI – Chatbot & Knowledge Base',
+				'name'    => 'Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models',
 				'version' => P21_FLAREO_VERSION,
 				'domain'  => 'flareo',
 				'wp'      => '6.9',
@@ -305,20 +305,16 @@ final class Naming_Test extends Integration_Test_Case {
 		$this->assertFalse( \P21\Flareo\Admin\Optin::only_on_flareo_screens( false ), 'never shows what the SDK hid' );
 	}
 
-	public function test_the_opt_in_says_what_is_shared_and_that_analogwp_may_email(): void {
-		$fs      = p21_flareo_fs();
-		$message = (string) $fs->apply_filters( 'connect_message', 'SDK default: occasional offers' );
-		$this->assertSame( esc_html( \P21\Flareo\Admin\Optin::text() ), $message );
-		foreach ( array( 'first and last name and email address', 'address and title', 'WordPress and PHP versions', 'Freemius SDK versions', 'deactivated or uninstalled', 'plugins and themes', 'site content, your AI provider keys and your visitors&#039; chats are never shared', 'If you opt in, AnalogWP may also email you about Flareo AI updates, tips and offers.', 'Skip shares nothing' ) as $part ) {
-			$this->assertStringContainsString( $part, $message );
+	/**
+	 * Owner, 1.0.1: the opt-in screen is the SDK's standard one. Flareo changes none of its text, so the
+	 * screen says what the SDK sends (update emails, offers, the environment info and the permissions list).
+	 */
+	public function test_the_opt_in_screen_keeps_the_sdk_text(): void {
+		$fs = p21_flareo_fs();
+		foreach ( array( 'connect-header', 'connect-header_on-update', 'connect_message', 'connect_message_on_update', 'permission_user_tooltip', 'permission_list' ) as $filter ) {
+			$this->assertSame( 'SDK default', $fs->apply_filters( $filter, 'SDK default' ), $filter );
 		}
-		$this->assertStringStartsWith( 'Flareo is now Flareo AI', (string) $fs->apply_filters( 'connect_message_on_update', 'SDK default' ) );
-		$this->assertStringContainsString( 'Share basic usage data with AnalogWP?', (string) $fs->apply_filters( 'connect-header', 'Never miss an important update' ) );
-		$tooltip = (string) $fs->apply_filters( 'permission_user_tooltip', 'special offers' );
-		$this->assertSame( 'So AnalogWP can reply if you contact us, and email you about Flareo AI updates, tips and offers.', $tooltip, 'our words, not the SDK default' );
-		$this->assertStringNotContainsString( 'No offers', $message . $tooltip, 'owner, RC2: marketing email stays on, so nothing promises the opposite' );
-		$this->assertStringNotContainsString( 'no marketing', strtolower( $message . $tooltip ) );
-		$this->assertFalse( $fs->is_permission_requested( 'newsletter' ), 'variant A: the text states it; the switch would not be posted on a free opt-in (SDK 2.13.5)' );
+		$this->assertTrue( $fs->has_filter( 'show_admin_notice' ), 'the notices still show only on Flareo screens' );
 	}
 
 	/**

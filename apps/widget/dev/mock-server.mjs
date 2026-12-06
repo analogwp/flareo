@@ -2,7 +2,7 @@
 //   node dev/mock-server.mjs [port]      → http://localhost:5178/?s=<scenario>
 // Scenarios (path prefix /s/<name>/wp-json/…): ok, aioff, humanoff, disabled, configfail, slow, brand, forcelight, left.
 // Trigger words in a question: "limit" → 429 hour, "daily" → 429 day, "down" → 503 ai_unavailable, "boom" → 500, "price" → answered:false with a link, "talk to a human" → answered:false + handoff_requested, "person please" → answered + handoff_requested, "peru" → answered:false without links,
-// "inject" → hostile markdown. A4/A5 (rest-v1): "cite" → [n] chips and cards (sources + cited, an n beyond the found
+// "italics" → *emphasis* cases (1.0.1 item 7), "misfire one|many|stray" → answered:false with 1, 2 or 0 valid citations, "misfire human" → + handoff_requested (1.0.1 item 1), "inject" → hostile markdown. A4/A5 (rest-v1): "cite" → [n] chips and cards (sources + cited, an n beyond the found
 // pages, a stray [99], an [n] in code), "kbcite" → knowledge-entry sources (url ''), "citeinject" → hostile sources,
 // "stallproxy" → a stream whose events are held 8 s (a buffering proxy; the widget falls back to JSON after 4 s),
 // "busyonce"/"busyalways" → 429 rate_limited scope busy, "closedconv" → 409 closed, "switchoff" → 503 disabled,
@@ -118,6 +118,32 @@ const DUTY = { n: 3, title: 'Duties and taxes for international orders', url: 'h
 const GIFT = { n: 901, title: 'Gift wrapping', url: '' };
 function answer(text) {
 	const t = text.toLowerCase();
+	// 1.0.1 item 7: *italic* only, never inside a word; _ is never emphasis; stars in code, links and URLs stay.
+	if (t.includes('italics'))
+		return {
+			body: [
+				'Wrap it *by hand* in the studio [14].',
+				'Stays: a*b*c and 2*3*4 and 5 * 3 * 2 and snake_case_name and _not this_ and *unclosed.',
+				'Code `*code*`, a link [docs](https://acme.example/docs/a*b*/) and https://acme.example/x*y*z here.',
+				'Mixed: **bold** and *with [a link](https://acme.example/docs/)*.',
+				'Hostile: *<img src=x onerror="window.__pwned=1">* and *[x](javascript:window.__pwned=1)*.',
+			].join('\n\n'),
+			links: [{ url: 'https://acme.example/docs/a*b*/', title: 'Docs' }, { url: 'https://acme.example/docs/', title: 'Docs home' }, { url: 'https://acme.example/x*y*z', title: 'XYZ' }],
+			sources: [SHIP],
+			cited: [SHIP],
+			answered: true,
+			can_handoff: true,
+		};
+	// 1.0.1 item 1: answered:false (the not-in-docs marker misfired) on an answer that cites its sources. "misfire one":
+	// one valid chip; "misfire many": two; "misfire stray": only [99], which maps to no source (0 valid → the card).
+	if (t.includes('misfire one'))
+		return { body: 'Orders to Canada ship with tracked delivery [14].', links: [], sources: [SHIP], cited: [SHIP], answered: false, can_handoff: true };
+	if (t.includes('misfire many'))
+		return { body: 'Orders to Canada ship with tracked delivery [14]. Duties are charged at checkout [3].', links: [], sources: [SHIP, DUTY], cited: [SHIP, DUTY], answered: false, can_handoff: true };
+	if (t.includes('misfire human'))
+		return { body: 'I can connect you with the team: they reply by email. Shipping is tracked [14].', links: [], sources: [SHIP], cited: [SHIP], answered: false, handoff_requested: true, can_handoff: true };
+	if (t.includes('misfire stray'))
+		return { body: 'Orders to Canada ship with tracked delivery [99].', links: [], sources: [SHIP], cited: [], answered: false, can_handoff: true };
 	// A4: [14], [3] and [901] are found pages; [27] only in cited (whole-corpus mode); [99] is in neither and is
 	// stripped; the [14] inside code stays literal; [2024] is not a source and stays text. While streaming only the
 	// found pages are chips; on done [27] becomes one too. Labels: 14→1, 3→2, 901→3, 27→4.
