@@ -11,7 +11,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { adminPage, errorText, get, post, type ApiError } from './api';
 import { ADAPTER_DONE_KEY, AdapterCard, AdapterNewerNote, adapterBlocks } from './AdapterCard';
-import type { McpApp, McpChange, McpChanges, McpSettings, McpState, SelfTest } from './types';
+import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
 import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
 
 export type McpTab = 'connect' | 'approvals' | 'changes';
@@ -338,7 +338,7 @@ function ConnectCard( { state }: { state: McpState } ) {
 		[ 'cli', __( 'WP-CLI', 'flareo' ) ],
 	];
 	return (
-		<Card id="flareo-mcp-connect" title={ __( 'Connect an app', 'flareo' ) } description={ __( 'Pick where you use AI. You approve every new connection on this site. The app gets 4 tools that reach every Flareo ability its access allows.', 'flareo' ) }>
+		<Card id="flareo-mcp-connect" title={ __( 'Connect an app', 'flareo' ) } description={ __( 'Pick where you use AI. You approve every new connection on this site.', 'flareo' ) }>
 			<div className="segmented segmented--wrap" role="radiogroup" aria-label={ __( 'Where you use AI', 'flareo' ) }>
 				{ options.map( ( [ id, label ] ) => (
 					<label key={ id } className={ `segmented__option${ client === id ? ' segmented__option--current' : '' }` }>
@@ -374,6 +374,7 @@ function ConnectCard( { state }: { state: McpState } ) {
 					</>
 				) }
 			</ol>
+			<p className="field__hint">{ __( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow, within the access you approve.', 'flareo' ) }</p>
 		</Card>
 	);
 }
@@ -608,11 +609,12 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 			<div className="card__body stack">
 				<Toggle
 					label={ __( 'Bypass approvals', 'flareo' ) }
-					hint={ __( 'Off (recommended). When on, permanent changes run without asking you. They are still logged', 'flareo' ) }
+					hint={ __( 'Off (recommended). When on, permanent changes run without asking you. They are still logged. Other plugins’ changes always ask', 'flareo' ) }
 					checked={ settings.bypass_approvals }
 					disabled={ busy }
 					onChange={ ( on ) => ( on ? setConfirm( 'bypass' ) : void save( { bypass_approvals: false }, __( 'Approvals are back on.', 'flareo' ) ) ) }
 				/>
+				<OtherAbilities setToast={ setToast } />
 				<Toggle
 					label={ __( 'Also allow MCP Adapter\'s default server', 'flareo' ) }
 					hint={ __( 'MCP Adapter has its own server that lists the public abilities of every plugin on this site, and any logged-in user, even a subscriber, can see that list. It has no approvals, change log or undo. Leave it off unless another tool needs it', 'flareo' ) }
@@ -700,6 +702,90 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 	);
 }
 
+/**
+ * D14 (4b-2; mcp-spec §1 Safety): other plugins' abilities. A switch (on by default) and, while on, one checkbox per
+ * plugin that shares abilities. Both act at once, with a toast. Unticked plugins' abilities never reach an app; their
+ * writes always wait for approval (the server decides; this only says so).
+ */
+function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
+	const [ data, setData ] = useState< OthersState | null >( null );
+	const [ error, setError ] = useState( '' );
+	const [ busy, setBusy ] = useState( '' );
+	useEffect( () => {
+		get< OthersState >( '/admin/mcp/others' ).then( setData, ( e ) => setError( errorText( e ) ) );
+	}, [] );
+	const save = async ( change: { enabled?: boolean; sources?: Record< string, boolean > }, key: string, text: string ) => {
+		setBusy( key );
+		setError( '' );
+		// Shown at once; put back if the save fails.
+		const before = data;
+		setData( ( d ) => d && { enabled: change.enabled ?? d.enabled, sources: d.sources.map( ( x ) => ( change.sources && x.id in change.sources ? { ...x, on: change.sources[ x.id ] } : x ) ) } );
+		try {
+			setData( await post< OthersState >( '/admin/mcp/others', change ) );
+			setToast( text );
+		} catch ( e ) {
+			setData( before );
+			setError( errorText( e ) );
+		} finally {
+			setBusy( '' );
+		}
+	};
+	if ( ! data ) return error ? <Notice kind="danger">{ error }</Notice> : <SkeletonRows rows={ 2 } label={ __( 'Loading other plugins’ abilities', 'flareo' ) } />;
+	const sources = [ ...data.sources ].sort( ( a, b ) => a.label.localeCompare( b.label ) );
+	const meta = ( c: { read: number; write: number; destructive: number } ) => {
+		const n = c.read + c.write + c.destructive;
+		const w = c.write + c.destructive;
+		/* translators: %s: number of abilities. */
+		const all = sprintf( _n( '%s ability', '%s abilities', n, 'flareo' ), String( n ) );
+		return w
+			? /* translators: 1: "3 abilities", 2: how many of them make changes. */ sprintf( _n( '%1$s · %2$s makes changes', '%1$s · %2$s make changes', w, 'flareo' ), all, String( w ) )
+			: /* translators: %s: "3 abilities". */ sprintf( __( '%s · read-only', 'flareo' ), all );
+	};
+	return (
+		<div className="other-abilities">
+			<Toggle
+				label={ __( 'Other plugins’ abilities', 'flareo' ) }
+				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Their changes always wait for your approval, because Flareo AI can’t undo them', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
+				checked={ data.enabled }
+				disabled={ !! busy }
+				onChange={ ( on ) => void save( { enabled: on }, 'enabled', on ? __( 'Other plugins’ abilities are on.', 'flareo' ) : __( 'Other plugins’ abilities are off.', 'flareo' ) ) }
+			/>
+			{ data.enabled && sources.length === 0 && <p className="plugin-list__empty">{ __( 'No other plugin on this site shares abilities yet. New ones show up here.', 'flareo' ) }</p> }
+			{ data.enabled && sources.length > 0 && (
+				<>
+					<fieldset className="plugin-list">
+						<legend className="plugin-list__legend">{ __( 'Allowed plugins', 'flareo' ) }</legend>
+						{ sources.map( ( src ) => (
+							<label key={ src.id } className="plugin-list__item">
+								<input
+									className="checkbox__input"
+									type="checkbox"
+									checked={ src.on }
+									disabled={ !! busy }
+									onChange={ ( e ) =>
+										void save(
+											{ sources: { [ src.id ]: e.target.checked } },
+											src.id,
+											/* translators: %s: plugin name. */
+											sprintf( e.target.checked ? __( '%s’s abilities are allowed.', 'flareo' ) : __( '%s’s abilities are hidden from apps.', 'flareo' ), src.label )
+										)
+									}
+								/>
+								<span>
+									<span className="plugin-list__name">{ src.label }</span>
+									<span className="plugin-list__meta">{ meta( src.counts ) }</span>
+								</span>
+							</label>
+						) ) }
+					</fieldset>
+					<p className="field__hint">{ __( 'New plugins are allowed when they appear. Untick one to hide its abilities from every app.', 'flareo' ) }</p>
+				</>
+			) }
+			{ error && <Notice kind="danger">{ error }</Notice> }
+		</div>
+	);
+}
+
 /* ============================================================= Approvals */
 
 /** The approve button names the action (mcp-spec §3): a bare "Approve" hides what will happen. */
@@ -717,6 +803,7 @@ function ApprovalsTab( { state, onCount }: { state: McpState; onCount: ( n: numb
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ answered, setAnswered ] = useState< Record< number, Answered > >( {} );
+	usePluginNames( rows );
 	useEffect( () => {
 		get< McpChange[] | McpChanges >( '/admin/mcp/approvals' ).then(
 			( r ) => setRows( Array.isArray( r ) ? r : r?.items ?? [] ),
@@ -774,7 +861,14 @@ function ApprovalCard( { row, answered, onAnswer }: { row: McpChange; answered?:
 		if ( answered ) result.current?.focus();
 	}, [ answered ] );
 	const app = row.client_name || __( 'The app', 'flareo' );
-	const [ approveLabel, approvingLabel ] = APPROVE_LABEL[ row.ability ] ?? [ __( 'Approve', 'flareo' ), __( 'Approving…', 'flareo' ) ];
+	// D14: another plugin's ability. It's held every time; Flareo can't undo it, so the card says whose change it is.
+	const other = otherOf( row );
+	const pluginName = other ? pluginLabel( other.plugin ) : '';
+	const [ approveLabel, approvingLabel ] = other
+		? other.kind === 'destructive'
+			? [ __( 'Approve and run', 'flareo' ), __( 'Running…', 'flareo' ) ]
+			: [ __( 'Approve change', 'flareo' ), __( 'Approving…', 'flareo' ) ]
+		: APPROVE_LABEL[ row.ability ] ?? [ __( 'Approve', 'flareo' ), __( 'Approving…', 'flareo' ) ];
 	const expires = Math.max( 0, Math.round( ( Date.parse( `${ row.created_at.replace( ' ', 'T' ) }Z` ) + 3600e3 - Date.now() ) / 60e3 ) );
 	const decide = async ( decision: 'approve' | 'decline' ) => {
 		setBusy( decision );
@@ -798,6 +892,8 @@ function ApprovalCard( { row, answered, onAnswer }: { row: McpChange; answered?:
 	};
 	const badge = answered
 		? { approved: [ 'badge badge--success', __( 'Approved', 'flareo' ) ], declined: [ 'badge', __( 'Declined', 'flareo' ) ], expired: [ 'badge', __( 'Expired', 'flareo' ) ], failed: [ 'badge badge--danger', __( 'Failed', 'flareo' ) ] }[ answered.outcome ]
+		: other
+		? /* translators: %s: plugin name. */ [ 'badge', sprintf( __( 'From %s', 'flareo' ), pluginName ) ]
 		: [ 'badge badge--danger', __( 'Permanent', 'flareo' ) ];
 	const preview = previewRows( row );
 	return (
@@ -829,7 +925,9 @@ function ApprovalCard( { row, answered, onAnswer }: { row: McpChange; answered?:
 				</div>
 				<p className="approval__consequence">
 					<Icon name="alert-circle" />
-					{ CONSEQUENCE[ row.ability ] ?? __( 'This can\'t be undone.', 'flareo' ) }
+					{ other
+						? /* translators: %s: plugin name. */ sprintf( __( '%s makes this change, not Flareo AI. It’s logged, but it can’t be undone here.', 'flareo' ), pluginName )
+						: CONSEQUENCE[ row.ability ] ?? __( 'This can\'t be undone.', 'flareo' ) }
 				</p>
 				<details className="approval__raw">
 					<summary>{ __( 'Show the exact request', 'flareo' ) }</summary>
@@ -843,7 +941,7 @@ function ApprovalCard( { row, answered, onAnswer }: { row: McpChange; answered?:
 				<button type="button" className="button" disabled={ !! busy } onClick={ () => void decide( 'decline' ) }>
 					{ busy === 'decline' ? __( 'Declining…', 'flareo' ) : __( 'Decline', 'flareo' ) }
 				</button>
-				<button type="button" className="button button--danger" disabled={ !! busy } onClick={ () => void decide( 'approve' ) }>
+				<button type="button" className={ `button ${ other && other.kind !== 'destructive' ? 'button--primary' : 'button--danger' }` } disabled={ !! busy } onClick={ () => void decide( 'approve' ) }>
 					{ busy === 'approve' && <span className="spinner spinner--sm" aria-hidden="true" /> }
 					{ busy === 'approve' ? approvingLabel : approveLabel }
 				</button>
@@ -861,6 +959,35 @@ function FragmentRow( { k, v }: { k: string; v: ReactNode } ) {
 	);
 }
 
+/** D14: a held request for another plugin's ability: the server logs { plugin: namespace, kind } as its before data. */
+export function otherOf( row: Pick< McpChange, 'object_type' | 'ability' | 'before_data' > ): { plugin: string; kind: string; label?: string } | null {
+	if ( row.object_type !== 'ability' || row.ability.startsWith( 'flareo/' ) ) return null;
+	const b = ( row.before_data ?? {} ) as Record< string, unknown >;
+	return { plugin: typeof b.plugin === 'string' ? b.plugin : row.ability.split( '/' )[ 0 ], kind: typeof b.kind === 'string' ? b.kind : 'write', label: typeof b.plugin_label === 'string' ? b.plugin_label : undefined };
+}
+
+/** Plugin names by namespace, from /admin/mcp/others (loaded once by the tabs that show other plugins' rows). */
+const pluginNames: Record< string, string > = {};
+const pluginLabel = ( ns: string ) => pluginNames[ ns ] || ns;
+export function usePluginNames( rows: Pick< McpChange, 'object_type' | 'ability' | 'before_data' >[] | null | undefined ) {
+	const [ , setLoaded ] = useState( 0 );
+	const need = !! rows?.some( ( r ) => otherOf( r ) );
+	useEffect( () => {
+		if ( ! need || Object.keys( pluginNames ).length ) return;
+		get< OthersState >( '/admin/mcp/others' ).then(
+			( r ) => {
+				for ( const src of r?.sources ?? [] ) pluginNames[ src.id ] = src.label;
+				setLoaded( ( n ) => n + 1 );
+			},
+			() => undefined // Names fall back to the namespace.
+		);
+	}, [ need ] );
+	for ( const r of rows ?? [] ) {
+		const o = otherOf( r );
+		if ( o?.label && ! pluginNames[ o.plugin ] ) pluginNames[ o.plugin ] = o.label;
+	}
+}
+
 /** A dry-run preview from what the server logged before the change (title, status, type) and the target. */
 function previewRows( row: McpChange ): [ string, ReactNode ][] {
 	const before = ( row.before_data ?? {} ) as Record< string, unknown >;
@@ -869,6 +996,12 @@ function previewRows( row: McpChange ): [ string, ReactNode ][] {
 	if ( title ) out.push( [ __( 'Post', 'flareo' ), row.object_url ? <a href={ row.object_url }>{ title }</a> : title ] );
 	if ( typeof before.status === 'string' ) out.push( [ __( 'Now', 'flareo' ), before.status ] );
 	if ( row.ability === 'flareo/post-delete' ) out.push( [ __( 'After you approve', 'flareo' ), __( 'Deleted for good', 'flareo' ) ] );
+	const other = otherOf( row );
+	if ( other ) {
+		out.push( [ __( 'Plugin', 'flareo' ), pluginLabel( other.plugin ) ] );
+		out.push( [ __( 'Ability', 'flareo' ), <code key="a" className="mono">{ row.ability }</code> ] );
+		return out;
+	}
 	if ( ! out.length ) out.push( [ __( 'Object', 'flareo' ), `${ row.object_type } #${ row.object_id }` ] );
 	return out;
 }
@@ -950,9 +1083,11 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 			setUndoing( 0 );
 		}
 	};
-	const undoable = ( r: McpChange ) => r.status === 'applied' && classOf( r ) !== 'permanent' && classOf( r ) !== 'view';
+	usePluginNames( data?.items );
+	// Another plugin's change can't be undone from Flareo (D14).
+	const undoable = ( r: McpChange ) => r.status === 'applied' && ! otherOf( r ) && classOf( r ) !== 'permanent' && classOf( r ) !== 'view';
 	const undoNone = ( r: McpChange ) =>
-		r.status === 'undone' ? '' : classOf( r ) === 'permanent' ? __( 'Permanent: can\'t undo', 'flareo' ) : r.status === 'applied' ? '' : __( 'Nothing changed', 'flareo' );
+		r.status === 'undone' ? '' : r.status === 'applied' && otherOf( r ) ? __( 'Another plugin’s change: can’t undo here', 'flareo' ) : classOf( r ) === 'permanent' ? __( 'Permanent: can\'t undo', 'flareo' ) : r.status === 'applied' ? '' : __( 'Nothing changed', 'flareo' );
 
 	return (
 		<section className="card card--flush">
