@@ -109,7 +109,7 @@ for ( const w of [ 1280, 1440, 1920 ] ) {
 test( 'D25 code blocks: no per-line box; 13 px mono; Copy aligned with the first line and clear of the text', async ( { page } ) => {
 	await page.setViewportSize( { width: 1280, height: 900 } );
 	await page.goto( '/?screen=mcp&tab=mcp' );
-	await page.getByRole( 'radio', { name: 'Claude Desktop or Cursor' } ).check();
+	await page.getByRole( 'radiogroup', { name: 'Pick your app' } ).getByRole( 'radio', { name: 'Devin Desktop' } ).check(); // a JSON block: several lines
 	const pre = page.locator( '.code-block__pre' ).first();
 	await expect( pre ).toBeVisible();
 	const code = pre.locator( 'code' );

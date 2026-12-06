@@ -40,11 +40,13 @@ test( 'Connect: the URL copies, the steps follow the app type, the CLI command n
 	expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toBe( 'https://example.com/wp-json/flareo/mcp' );
 
 	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow.' );
-	const group = page.getByRole( 'radiogroup', { name: 'Where you use AI' } );
+	// D26: the setup wizard's picker (ConnectPicker), 8 apps.
+	const group = page.getByRole( 'radiogroup', { name: 'Pick your app' } );
+	await expect( group.getByRole( 'radio' ) ).toHaveCount( 8 );
 	await expect( page.locator( '.steps__item' ) ).toHaveCount( 3 );
-	await group.getByText( 'Claude Desktop or Cursor' ).click();
+	await group.getByRole( 'radio', { name: 'Grok Build' } ).check();
 	await expect( page.locator( '.code-block code' ) ).toContainText( '"url": "https://example.com/wp-json/flareo/mcp"' );
-	await group.getByText( 'WP-CLI' ).click();
+	await group.getByRole( 'radio', { name: 'WP-CLI' } ).check();
 	await expect( page.locator( '.code-block code' ) ).toHaveText( /^wp mcp-adapter serve --server=flareo --user=/ );
 	// Remembered in this browser.
 	await page.reload();
@@ -286,7 +288,9 @@ test( 'MCP off: Turn on MCP Server posts the feature switch and reloads', async 
 	await open( page, '&mcp=off&tab=mcp' );
 	await page.evaluate( () => addEventListener( 'pagehide', () => sessionStorage.setItem( 'calls', JSON.stringify( ( window as any ).__kbCalls ) ) ) );
 	await page.getByRole( 'button', { name: 'Turn on MCP Server' } ).click();
-	await expect.poll( async () => ( JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
+	// The reload can land mid-evaluate: read again on the next poll.
+	const saved = () => page.evaluate( () => sessionStorage.getItem( 'calls' ) ).catch( () => null );
+	await expect.poll( async () => ( JSON.parse( ( await saved() ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
 } );
 
 // Owner bug: the Server card's long description squeezed the header switch. D25 (owner): the switch moved into the body,
