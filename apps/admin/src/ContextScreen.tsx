@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { adminPage, contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
 import { McpOff } from './McpScreen';
+import { Select } from './Select';
 import type { ContextAbility, OthersState } from './types';
 import { AppNotices, PageNav, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
 
@@ -222,13 +223,14 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 			<label className="field__label" htmlFor="flareo-ab-cat">
 				{ __( 'Category', 'flareo' ) }
 			</label>
-			<select id="flareo-ab-cat" className="field__select" value={ current.key } onChange={ ( e ) => choose( e.target.value ) }>
-				{ [ all, ...navCats ].map( ( c ) => (
-					<option key={ c.key } value={ c.key }>
-						{ `${ c.sub ? '   ' : '' }${ c.label } (${ c.rows.length })` }
-					</option>
-				) ) }
-			</select>
+			<Select
+				id="flareo-ab-cat"
+				width="wide"
+				label={ __( 'Category', 'flareo' ) }
+				value={ current.key }
+				onChange={ choose }
+				options={ [ all, ...navCats ].map( ( c ) => ( { value: c.key, label: /* translators: 1: category name, 2: number of abilities. */ sprintf( __( '%1$s (%2$s)', 'flareo' ), c.label, String( c.rows.length ) ), sub: !! c.sub } ) ) }
+			/>
 		</div>
 	);
 	const emptied = !! items && current.key !== ALL && ! current.rows.length;

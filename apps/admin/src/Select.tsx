@@ -20,6 +20,8 @@ export interface SelectOption {
 	meta?: string;
 	/** Vendor or other heading; options without one go under "Other" when any option has one. */
 	group?: string;
+	/** A sub-row, indented under the option before it (Context → Abilities: one plugin under Other plugins). */
+	sub?: boolean;
 	disabled?: boolean;
 }
 
@@ -373,7 +375,7 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 											id={ optId( k ) }
 											role="option"
 											data-value={ r.kind === 'custom' ? r.value : r.opt.value }
-											className={ `select__option${ r.kind === 'custom' ? ' select__custom' : '' }${ k === active ? ' is-active' : '' }${ tall ? ' select__option--tall' : '' }` }
+											className={ `select__option${ r.kind === 'custom' ? ' select__custom' : '' }${ k === active ? ' is-active' : '' }${ tall ? ' select__option--tall' : '' }${ r.kind === 'opt' && r.opt.sub ? ' select__option--sub' : '' }` }
 											aria-selected={ sel }
 											aria-disabled={ r.kind === 'opt' && r.opt.disabled ? true : undefined }
 											/* translators: %s: a model id the user typed. */
