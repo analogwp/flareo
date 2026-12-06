@@ -364,9 +364,9 @@ final class Tools {
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
 					'execute_callback'    => $def['callback'],
-					'permission_callback' => null === $def['cap']
-						? array( self::class, 'can_' . ( 'view' === $class ? 'view' : 'edit' ) )
-						: static fn(): bool => current_user_can( Caps::CONNECT ) && current_user_can( (string) $def['cap'] ),
+					// The app's access for this class (read, write or permanent: each on its own, as consent grants
+					// them), the connect capability, and the ability's own capability when it has one.
+					'permission_callback' => static fn(): bool => self::can( $class ) && ( null === $def['cap'] || current_user_can( (string) $def['cap'] ) ),
 					'meta'                => array(
 						'annotations'  => array(
 							'readonly'    => 'view' === $class,
@@ -379,6 +379,16 @@ final class Tools {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Whether this connection may use a class: a connecting user, and the app's scope for that class
+	 * (Permanent without Edit is a valid grant: it reaches only the permanent abilities).
+	 *
+	 * @param string $class view|edit|permanent.
+	 */
+	public static function can( string $class ): bool {
+		return isset( self::SCOPE[ $class ] ) && current_user_can( Caps::CONNECT ) && in_array( self::SCOPE[ $class ], Context::scopes(), true );
 	}
 
 	/**
@@ -545,7 +555,8 @@ final class Tools {
 	 */
 	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
-			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array( 'after' => $row['after'] ?? null ) );
+			// The approved run's own before (what undo needs), over what the request saw when it was held.
+			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after' ) ) ) + array( 'after' => null ) );
 			return self::$approving;
 		}
 		return Changes::add( $row );

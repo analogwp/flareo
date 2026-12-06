@@ -44,6 +44,11 @@ final class Menu_Tools extends Group {
 				'minimum'     => 1,
 				'description' => 'Order in the menu, from 1.',
 			),
+			'classes'   => self::text( 'CSS classes, space-separated.', 200 ),
+			'new_tab'   => array(
+				'type'        => 'boolean',
+				'description' => 'Open the link in a new tab.',
+			),
 		);
 		return array(
 			'flareo/menus-list'       => self::needs(
@@ -74,8 +79,8 @@ final class Menu_Tools extends Group {
 				Tools::def(
 					'edit',
 					__( 'Update a menu item', 'flareo' ),
-					'Change a menu item\'s title, URL, parent or position.',
-					array( 'id' => self::id( 'The menu item ID.' ) ) + array_intersect_key( $fields, array_flip( array( 'title', 'url', 'parent', 'position' ) ) ),
+					'Change a menu item\'s title, URL, parent, position, CSS classes or new_tab. Fields left out stay as they are.',
+					array( 'id' => self::id( 'The menu item ID.' ) ) + array_intersect_key( $fields, array_flip( array( 'title', 'url', 'parent', 'position', 'classes', 'new_tab' ) ) ),
 					array( 'id' ),
 					array( self::class, 'update' ),
 					self::undoer( 'undo' )
@@ -120,6 +125,8 @@ final class Menu_Tools extends Group {
 			'object_id' => (int) $item->object_id,
 			'parent'    => (int) $item->menu_item_parent,
 			'position'  => (int) $item->menu_order,
+			'classes'   => trim( implode( ' ', array_filter( (array) $item->classes, 'is_string' ) ) ),
+			'new_tab'   => '_blank' === $item->target,
 		);
 	}
 
@@ -195,6 +202,12 @@ final class Menu_Tools extends Group {
 		if ( isset( $input['position'] ) ) {
 			$args['menu-item-position'] = (int) $input['position'];
 		}
+		if ( isset( $input['classes'] ) ) {
+			$args['menu-item-classes'] = implode( ' ', array_filter( array_map( 'sanitize_html_class', explode( ' ', (string) $input['classes'] ) ) ) );
+		}
+		if ( isset( $input['new_tab'] ) ) {
+			$args['menu-item-target'] = $input['new_tab'] ? '_blank' : '';
+		}
 		if ( ! empty( $input['object'] ) ) {
 			$object = sanitize_key( (string) $input['object'] );
 			$id     = (int) ( $input['object_id'] ?? 0 );
@@ -234,22 +247,51 @@ final class Menu_Tools extends Group {
 	}
 
 	/**
-	 * The current fields of an item, as wp_update_nav_menu_item() takes them (it resets what it isn't given).
+	 * An item's stored fields, raw (what the log keeps and undo puts back): the title as stored ('' follows the
+	 * linked post's title), and the fields wp_update_nav_menu_item() resets when it isn't given them.
 	 *
 	 * @param \WP_Post $post Item.
 	 * @return array<string, mixed>
 	 */
-	private static function current( \WP_Post $post ): array {
-		$i = self::item( $post );
+	private static function raw( \WP_Post $post ): array {
+		$classes = get_post_meta( $post->ID, '_menu_item_classes', true );
 		return array(
-			'menu-item-title'     => $i['title'],
-			'menu-item-url'       => $i['url'],
-			'menu-item-type'      => $i['type'],
-			'menu-item-object'    => $i['object'],
-			'menu-item-object-id' => $i['object_id'],
-			'menu-item-parent-id' => $i['parent'],
-			'menu-item-position'  => $i['position'],
-			'menu-item-status'    => 'publish',
+			'title'       => (string) $post->post_title,
+			'url'         => (string) get_post_meta( $post->ID, '_menu_item_url', true ),
+			'type'        => (string) get_post_meta( $post->ID, '_menu_item_type', true ),
+			'object'      => (string) get_post_meta( $post->ID, '_menu_item_object', true ),
+			'object_id'   => (int) get_post_meta( $post->ID, '_menu_item_object_id', true ),
+			'parent'      => (int) get_post_meta( $post->ID, '_menu_item_menu_item_parent', true ),
+			'position'    => (int) $post->menu_order,
+			'attr_title'  => (string) $post->post_excerpt,
+			'description' => (string) $post->post_content,
+			'classes'     => trim( implode( ' ', array_filter( (array) $classes, 'is_string' ) ) ),
+			'target'      => (string) get_post_meta( $post->ID, '_menu_item_target', true ),
+			'xfn'         => (string) get_post_meta( $post->ID, '_menu_item_xfn', true ),
+		);
+	}
+
+	/**
+	 * Raw fields (raw()) as wp_update_nav_menu_item() takes them: every one, so none is reset.
+	 *
+	 * @param array<string, mixed> $raw Fields.
+	 * @return array<string, mixed>
+	 */
+	private static function fields( array $raw ): array {
+		return array(
+			'menu-item-title'       => (string) ( $raw['title'] ?? '' ),
+			'menu-item-url'         => (string) ( $raw['url'] ?? '' ),
+			'menu-item-type'        => (string) ( $raw['type'] ?? 'custom' ),
+			'menu-item-object'      => (string) ( $raw['object'] ?? '' ),
+			'menu-item-object-id'   => (int) ( $raw['object_id'] ?? 0 ),
+			'menu-item-parent-id'   => (int) ( $raw['parent'] ?? 0 ),
+			'menu-item-position'    => (int) ( $raw['position'] ?? 0 ),
+			'menu-item-attr-title'  => (string) ( $raw['attr_title'] ?? '' ),
+			'menu-item-description' => (string) ( $raw['description'] ?? '' ),
+			'menu-item-classes'     => (string) ( $raw['classes'] ?? '' ),
+			'menu-item-target'      => (string) ( $raw['target'] ?? '' ),
+			'menu-item-xfn'         => (string) ( $raw['xfn'] ?? '' ),
+			'menu-item-status'      => 'publish',
 		);
 	}
 
@@ -287,7 +329,7 @@ final class Menu_Tools extends Group {
 				'object_id'   => $id,
 				/* translators: 1: a link text, 2: a menu name. */
 				'summary'     => sprintf( __( 'Add “%1$s” to the menu %2$s', 'flareo' ), $item['title'], $menu->name ),
-				'after'       => $item + array( 'menu' => (int) $menu->term_id ),
+				'after'       => self::raw( get_post( $id ) ) + array( 'menu' => (int) $menu->term_id ),
 			)
 		);
 		return $item;
@@ -313,24 +355,37 @@ final class Menu_Tools extends Group {
 			return $args;
 		}
 		$menu   = self::menu_of( $post->ID );
-		$before = self::item( $post );
-		$done   = wp_update_nav_menu_item( $menu, $post->ID, wp_slash( array_merge( self::current( $post ), $args ) ) );
+		$before = self::raw( $post );
+		$fields = self::fields( $before );
+		if ( isset( $args['menu-item-type'] ) ) { // A new link replaces the old one's target fields.
+			$fields['menu-item-url']       = '';
+			$fields['menu-item-object']    = '';
+			$fields['menu-item-object-id'] = 0;
+			if ( ! isset( $args['menu-item-title'] ) && 'custom' !== $args['menu-item-type'] ) {
+				$fields['menu-item-title'] = ''; // Follows the new post's or term's title.
+			} elseif ( ! isset( $args['menu-item-title'] ) && '' === $fields['menu-item-title'] ) {
+				$fields['menu-item-title'] = self::item( $post )['title']; // A custom link keeps the text it showed.
+			}
+		}
+		$done = wp_update_nav_menu_item( $menu, $post->ID, wp_slash( array_merge( $fields, $args ) ) );
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
-		$after = self::item( get_post( $post->ID ) );
+		clean_post_cache( $post->ID );
+		$after = self::raw( get_post( $post->ID ) );
+		$shown = self::item( get_post( $post->ID ) );
 		Tools::log(
 			array(
 				'ability'     => 'flareo/menu-item-update',
 				'object_type' => 'nav_menu_item',
 				'object_id'   => $post->ID,
 				/* translators: %s: a link text. */
-				'summary'     => sprintf( __( 'Update the menu item “%s”', 'flareo' ), $after['title'] ),
+				'summary'     => sprintf( __( 'Update the menu item “%s”', 'flareo' ), $shown['title'] ),
 				'before'      => $before + array( 'menu' => $menu ),
 				'after'       => $after + array( 'menu' => $menu ),
 			)
 		);
-		return $after;
+		return $shown;
 	}
 
 	/**
@@ -348,7 +403,8 @@ final class Menu_Tools extends Group {
 		if ( is_wp_error( $post ) ) {
 			return $post;
 		}
-		$before = self::item( $post ) + array( 'menu' => self::menu_of( $post->ID ) );
+		$before = self::raw( $post ) + array( 'menu' => self::menu_of( $post->ID ) );
+		$shown  = self::item( $post );
 		if ( ! wp_delete_post( $post->ID, true ) ) {
 			return new \WP_Error( 'failed', __( 'The menu item could not be removed.', 'flareo' ) );
 		}
@@ -358,7 +414,7 @@ final class Menu_Tools extends Group {
 				'object_type' => 'nav_menu_item',
 				'object_id'   => $post->ID,
 				/* translators: %s: a link text. */
-				'summary'     => sprintf( __( 'Remove the menu item “%s”', 'flareo' ), $before['title'] ),
+				'summary'     => sprintf( __( 'Remove the menu item “%s”', 'flareo' ), $shown['title'] ),
 				'before'      => $before,
 			)
 		);
@@ -384,22 +440,7 @@ final class Menu_Tools extends Group {
 			if ( ! wp_get_nav_menu_object( (int) $before['menu'] ) ) {
 				return new \WP_Error( 'gone', __( 'Couldn\'t undo: the menu was deleted.', 'flareo' ), array( 'status' => 410 ) );
 			}
-			$id = wp_update_nav_menu_item(
-				(int) $before['menu'],
-				0,
-				wp_slash(
-					array(
-						'menu-item-title'     => (string) $before['title'],
-						'menu-item-url'       => (string) $before['url'],
-						'menu-item-type'      => (string) $before['type'],
-						'menu-item-object'    => (string) $before['object'],
-						'menu-item-object-id' => (int) $before['object_id'],
-						'menu-item-parent-id' => (int) $before['parent'],
-						'menu-item-position'  => (int) $before['position'],
-						'menu-item-status'    => 'publish',
-					)
-				)
-			);
+			$id = wp_update_nav_menu_item( (int) $before['menu'], 0, wp_slash( self::fields( $before ) ) );
 			return is_wp_error( $id ) ? $id : true;
 		}
 		$post = self::find( (int) $row['object_id'] );
@@ -408,29 +449,14 @@ final class Menu_Tools extends Group {
 		}
 		$after = (array) $row['after_data'];
 		unset( $after['menu'] );
-		$ok = self::unchanged( self::item( $post ), $after, $force );
+		$ok = self::unchanged( self::raw( $post ), $after, $force );
 		if ( is_wp_error( $ok ) ) {
 			return $ok;
 		}
 		if ( 'flareo/menu-item-add' === $row['ability'] ) {
 			return wp_delete_post( $post->ID, true ) ? true : new \WP_Error( 'failed', __( 'Couldn\'t undo: WordPress refused the change.', 'flareo' ), array( 'status' => 500 ) );
 		}
-		$done = wp_update_nav_menu_item(
-			(int) $before['menu'],
-			$post->ID,
-			wp_slash(
-				array(
-					'menu-item-title'     => (string) $before['title'],
-					'menu-item-url'       => (string) $before['url'],
-					'menu-item-type'      => (string) $before['type'],
-					'menu-item-object'    => (string) $before['object'],
-					'menu-item-object-id' => (int) $before['object_id'],
-					'menu-item-parent-id' => (int) $before['parent'],
-					'menu-item-position'  => (int) $before['position'],
-					'menu-item-status'    => 'publish',
-				)
-			)
-		);
+		$done = wp_update_nav_menu_item( (int) $before['menu'], $post->ID, wp_slash( self::fields( $before ) ) );
 		return is_wp_error( $done ) ? $done : true;
 	}
 }

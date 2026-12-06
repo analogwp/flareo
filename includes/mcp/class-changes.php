@@ -135,7 +135,7 @@ final class Changes {
 	 * @param int                  $id    Row ID.
 	 * @param string               $from  Expected status.
 	 * @param string               $to    New status.
-	 * @param array<string, mixed> $extra note, after, object_id.
+	 * @param array<string, mixed> $extra note, before, after, object_id.
 	 */
 	public static function transition( int $id, string $from, string $to, array $extra = array() ): bool {
 		global $wpdb;
@@ -146,6 +146,9 @@ final class Changes {
 		);
 		if ( isset( $extra['note'] ) ) {
 			$set['note'] = mb_substr( (string) $extra['note'], 0, 255 );
+		}
+		if ( array_key_exists( 'before', $extra ) ) {
+			$set['before_data'] = self::body( $extra['before'] );
 		}
 		if ( array_key_exists( 'after', $extra ) ) {
 			$set['after_data'] = self::body( $extra['after'] );
