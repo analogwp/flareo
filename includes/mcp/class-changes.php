@@ -25,8 +25,9 @@ final class Changes {
 	public const EXPIRED  = 'expired';
 	public const FAILED   = 'failed';
 	public const UNDONE   = 'undone';
+	public const RUNNING  = 'running'; // An approved request while it runs (claimed, so a second click can't run it too).
 
-	public const STATUSES = array( self::APPLIED, self::PENDING, self::DECLINED, self::EXPIRED, self::FAILED, self::UNDONE );
+	public const STATUSES = array( self::APPLIED, self::PENDING, self::DECLINED, self::EXPIRED, self::FAILED, self::UNDONE, self::RUNNING );
 
 	/** A pending request is declined after this long (design §3, 1 h). */
 	public const PENDING_TTL = HOUR_IN_SECONDS;
@@ -78,8 +79,17 @@ final class Changes {
 		if ( null === $data ) {
 			return null;
 		}
-		$json = (string) wp_json_encode( Mask::value( $data ) );
-		return strlen( $json ) > self::BODY_MAX ? (string) wp_json_encode( array( '_too_large' => strlen( $json ) ) ) : $json;
+		$data = Mask::value( $data );
+		$json = (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( strlen( $json ) <= self::BODY_MAX ) {
+			return $json;
+		}
+		// Too large to keep: a marker, with the small fields undo's conflict check needs.
+		$marker = array( '_too_large' => strlen( $json ) );
+		if ( is_array( $data ) ) {
+			$marker += array_intersect_key( $data, array_flip( array( 'modified_gmt', 'status', 'title' ) ) );
+		}
+		return (string) wp_json_encode( $marker, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 	}
 
 	/**

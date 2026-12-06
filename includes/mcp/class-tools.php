@@ -385,14 +385,14 @@ final class Tools {
 	 * Read tools: a connecting user; each object is checked again inside.
 	 */
 	public static function can_view(): bool {
-		return current_user_can( Caps::CONNECT );
+		return current_user_can( Caps::CONNECT ) && in_array( self::SCOPE['view'], Context::scopes(), true );
 	}
 
 	/**
 	 * Write tools: as can_view(); the object checks (edit_post, delete_post) are inside, per post.
 	 */
 	public static function can_edit(): bool {
-		return current_user_can( Caps::CONNECT );
+		return current_user_can( Caps::CONNECT ) && in_array( self::SCOPE['edit'], Context::scopes(), true );
 	}
 
 	/* ----------------------------------------------------------------- read */
@@ -545,7 +545,7 @@ final class Tools {
 	 */
 	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
-			Changes::transition( self::$approving, Changes::PENDING, Changes::APPLIED, array( 'after' => $row['after'] ?? null ) );
+			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array( 'after' => $row['after'] ?? null ) );
 			return self::$approving;
 		}
 		return Changes::add( $row );
@@ -887,6 +887,9 @@ final class Tools {
 			);
 		}
 		$before = (array) $row['before_data'];
+		if ( in_array( $row['ability'], array( 'flareo/post-create', 'flareo/post-trash' ), true ) && ! current_user_can( 'delete_post', $post->ID ) ) {
+			return new \WP_Error( 'forbidden', __( 'You can\'t move this post to or from the trash.', 'flareo' ), array( 'status' => 403 ) );
+		}
 		switch ( $row['ability'] ) {
 			case 'flareo/post-create':
 				$ok = (bool) wp_trash_post( $post->ID );

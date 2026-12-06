@@ -40,7 +40,10 @@ final class OAuth {
 	/** The daily cron: delete grants whose refresh token expired. */
 	public const CRON = 'p21_flareo_mcp_grants_daily';
 
-	private const CODE_PREFIX  = 'p21_flareo_oauth_code_';
+	private const CODE_PREFIX = 'p21_flareo_oauth_code_';
+
+	/** When each app was last used: its own user meta, so this write never races a token refresh. */
+	public const USED_META     = 'p21_flareo_oauth_used_';
 	private const NONCE_ACTION = 'flareo-mcp-consent';
 
 	/**
@@ -320,7 +323,14 @@ final class OAuth {
 	 * @param int    $max    Requests per 10 minutes.
 	 */
 	private static function within_limit( string $bucket, int $max ): bool {
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Hashed only.
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Hashed only.
+		/**
+		 * The visitor address the registration budget counts by. Behind a proxy or CDN every request has the
+		 * proxy's address; a site that trusts its proxy can return the forwarded one here.
+		 *
+		 * @param string $ip REMOTE_ADDR.
+		 */
+		$ip  = (string) apply_filters( 'p21_flareo_mcp_client_ip', $ip );
 		$key = 'p21_flareo_rl_' . $bucket . '_' . md5( $ip );
 		$n   = (int) get_transient( $key );
 		if ( $n >= $max ) {
@@ -400,7 +410,9 @@ final class OAuth {
 		if ( 'authorization_code' === $grant ) {
 			$key = self::CODE_PREFIX . hash( 'sha256', (string) ( $p['code'] ?? '' ) );
 			$row = get_transient( $key );
-			delete_transient( $key ); // Single use, also when the rest fails.
+			if ( ! delete_transient( $key ) ) { // Single use: only the request that deletes it goes on, also when the rest fails.
+				$row = null;
+			}
 			if ( ! is_array( $row ) ) {
 				return self::oauth_error( 'invalid_grant', 'The code is unknown, used or expired.' );
 			}
@@ -431,8 +443,8 @@ final class OAuth {
 					'verified'    => (string) ( $row['verified_host'] ?? '' ),
 					'resource'    => (string) $row['resource'],
 					'scope'       => array_values( (array) $row['scope'] ),
+					'blog'        => get_current_blog_id(), // User meta is network-wide: a grant belongs to one site.
 					'created'     => time(),
-					'last_used'   => 0,
 				)
 			);
 		}
@@ -498,7 +510,7 @@ final class OAuth {
 		$user_id  = (int) $m[1];
 		$grant_id = $m[2];
 		$row      = get_user_meta( $user_id, self::GRANT_META . $grant_id, true );
-		if ( ! is_array( $row ) ) {
+		if ( ! is_array( $row ) || ! self::this_site( $row ) ) {
 			return null;
 		}
 		$digest = self::digest( $token );
@@ -544,7 +556,7 @@ final class OAuth {
 		$out  = array();
 		foreach ( (array) $rows as $r ) {
 			$g = maybe_unserialize( (string) $r['meta_value'] );
-			if ( ! is_array( $g ) ) {
+			if ( ! is_array( $g ) || ! self::this_site( $g ) ) {
 				continue;
 			}
 			$user  = get_userdata( (int) $r['user_id'] );
@@ -556,7 +568,7 @@ final class OAuth {
 				'verified'    => (string) ( $g['verified'] ?? '' ),
 				'scope'       => array_values( (array) ( $g['scope'] ?? array() ) ),
 				'created'     => (int) ( $g['created'] ?? 0 ),
-				'last_used'   => (int) ( $g['last_used'] ?? 0 ),
+				'last_used'   => (int) get_user_meta( (int) $r['user_id'], self::USED_META . substr( (string) $r['meta_key'], strlen( self::GRANT_META ) ), true ),
 				'expires'     => (int) ( $g['refresh_x'] ?? 0 ),
 			);
 		}
@@ -571,12 +583,26 @@ final class OAuth {
 	 * @param string $grant_id Grant.
 	 */
 	public static function revoke_grant( int $user_id, string $grant_id ): bool {
-		if ( 1 !== preg_match( '/^[a-f0-9]{16}$/', $grant_id ) || ! delete_user_meta( $user_id, self::GRANT_META . $grant_id ) ) {
+		if ( 1 !== preg_match( '/^[a-f0-9]{16}$/', $grant_id ) ) {
 			return false;
 		}
+		$row = get_user_meta( $user_id, self::GRANT_META . $grant_id, true );
+		if ( ! is_array( $row ) || ! self::this_site( $row ) || ! delete_user_meta( $user_id, self::GRANT_META . $grant_id ) ) {
+			return false;
+		}
+		delete_user_meta( $user_id, self::USED_META . $grant_id );
 		// Its waiting requests go too: an app that is gone can't have a permanent change approved.
 		Changes::decline_for_client( $grant_id, __( 'The app was disconnected.', 'flareo' ) );
 		return true;
+	}
+
+	/**
+	 * Whether a grant belongs to the current site (multisite: user meta is shared by the whole network).
+	 *
+	 * @param array<string, mixed> $grant Grant.
+	 */
+	public static function this_site( array $grant ): bool {
+		return ! is_multisite() || (int) ( $grant['blog'] ?? 1 ) === get_current_blog_id();
 	}
 
 	/**
@@ -586,7 +612,8 @@ final class OAuth {
 	 * @param string $grant_id Grant.
 	 */
 	public static function connected( int $user_id, string $grant_id ): bool {
-		return 1 === preg_match( '/^[a-f0-9]{16}$/', $grant_id ) && is_array( get_user_meta( $user_id, self::GRANT_META . $grant_id, true ) );
+		$row = 1 === preg_match( '/^[a-f0-9]{16}$/', $grant_id ) ? get_user_meta( $user_id, self::GRANT_META . $grant_id, true ) : null;
+		return is_array( $row ) && self::this_site( $row );
 	}
 
 	/**
@@ -688,10 +715,8 @@ final class OAuth {
 			return false; // A bad bearer never falls back to a cookie.
 		}
 		self::$grant = $found[2];
-		if ( (int) ( $found[2]['last_used'] ?? 0 ) < time() - 5 * MINUTE_IN_SECONDS ) {
-			$stored              = (array) get_user_meta( $found[0], self::GRANT_META . $found[1], true );
-			$stored['last_used'] = time();
-			update_user_meta( $found[0], self::GRANT_META . $found[1], $stored ); // At most one write per 5 minutes.
+		if ( (int) get_user_meta( $found[0], self::USED_META . $found[1], true ) < time() - 5 * MINUTE_IN_SECONDS ) {
+			update_user_meta( $found[0], self::USED_META . $found[1], time() ); // At most one write per 5 minutes, never the grant itself.
 		}
 		return $found[0];
 	}

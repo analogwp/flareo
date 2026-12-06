@@ -155,7 +155,7 @@ final class Setup {
 				$now['step'] = (string) $progress['step'];
 			}
 			if ( array_key_exists( 'skipped', $progress ) ) {
-				if ( ! is_array( $progress['skipped'] ) || array_diff( $progress['skipped'], self::STEPS ) ) {
+				if ( ! is_array( $progress['skipped'] ) || array_filter( $progress['skipped'], static fn( $s ): bool => ! is_string( $s ) ) || array_diff( $progress['skipped'], self::STEPS ) ) {
 					return self::error( 'progress.skipped', __( 'Unknown setup step.', 'flareo' ) );
 				}
 				$now['skipped'] = array_values( array_intersect( self::STEPS, $progress['skipped'] ) );

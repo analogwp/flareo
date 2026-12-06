@@ -212,23 +212,42 @@ final class Self_Test {
 	}
 
 	/**
-	 * Add the line, only when the admin clicks (S-M4). Between markers, so it can be found and removed.
+	 * Add the line, only when the admin clicks (S-M4). Between markers, so it can be found and removed, and
+	 * above WordPress's own block: that block ends the rewrite for every request to index.php ([L]), so a line
+	 * after it would never run.
 	 */
 	public static function fix_htaccess(): bool {
 		if ( ! self::htaccess_fixable() ) {
 			return false;
 		}
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
-		return (bool) insert_with_markers(
-			get_home_path() . '.htaccess',
-			self::MARKER,
+		$file = get_home_path() . '.htaccess';
+		$now  = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return false !== file_put_contents( $file, self::place_block( $now ), LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The same file core's insert_with_markers() writes.
+	}
+
+	/**
+	 * The .htaccess contents with Flareo's block right above "# BEGIN WordPress" (or at the top), any earlier
+	 * copy of the block removed.
+	 *
+	 * @param string $contents The file now.
+	 */
+	public static function place_block( string $contents ): string {
+		$begin    = '# BEGIN ' . self::MARKER;
+		$end      = '# END ' . self::MARKER;
+		$contents = (string) preg_replace( '/^' . preg_quote( $begin, '/' ) . '$.*?^' . preg_quote( $end, '/' ) . '$\R*/ms', '', $contents );
+		$block    = implode(
+			"\n",
 			array(
+				$begin,
 				'<IfModule mod_rewrite.c>',
 				'RewriteEngine On',
 				'RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]',
 				'</IfModule>',
+				$end,
 			)
-		);
+		) . "\n\n";
+		$at       = strpos( $contents, '# BEGIN WordPress' );
+		return false === $at ? $block . ltrim( $contents, "\n" ) : substr( $contents, 0, $at ) . $block . substr( $contents, $at );
 	}
 
 	/**

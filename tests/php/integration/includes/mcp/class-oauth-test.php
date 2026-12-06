@@ -153,6 +153,8 @@ final class OAuth_Test extends Integration_Test_Case {
 		$r = $this->call( 'register', array( 'redirect_uris' => array( self::REDIRECT ) ), true );
 		$this->assertSame( 201, $r->get_status(), 'the 20th' );
 		$this->assertSame( 429, $this->call( 'register', array( 'redirect_uris' => array( self::REDIRECT ) ), true )->get_status(), 'the 21st within 10 minutes' );
+		add_filter( 'p21_flareo_mcp_client_ip', static fn() => '198.51.100.77' ); // A site behind a trusted proxy.
+		$this->assertSame( 201, $this->call( 'register', array( 'redirect_uris' => array( self::REDIRECT ) ), true )->get_status(), 'counted by the filtered address' );
 	}
 
 	public function test_the_authorization_request_is_validated(): void {
@@ -262,6 +264,10 @@ final class OAuth_Test extends Integration_Test_Case {
 		$this->assertSame( $user, OAuth::bearer_user( false ) );
 		$this->assertSame( array( 'flareo.read' ), OAuth::grant()['scope'] );
 		$this->assertSame( 'Claude', \P21\Flareo\Mcp\Context::client()['name'] );
+		$grant = OAuth::grant();
+		$this->assertGreaterThan( time() - 5, (int) get_user_meta( $user, OAuth::USED_META . $grant['id'], true ), 'last used: its own meta' );
+		$this->assertArrayNotHasKey( 'last_used', (array) get_user_meta( $user, OAuth::GRANT_META . $grant['id'], true ), 'the grant itself is not rewritten (no race with a refresh)' );
+		$this->assertGreaterThan( 0, OAuth::grants( $user )[0]['last_used'] );
 
 		OAuth::set_grant( null );
 		$_SERVER['REQUEST_URI'] = '/wp-json/wp/v2/posts';

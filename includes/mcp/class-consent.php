@@ -117,8 +117,12 @@ final class Consent {
 		$q      = array();
 		foreach ( self::FIELDS as $k ) {
 			if ( isset( $source[ $k ] ) && is_string( $source[ $k ] ) ) {
-				$raw     = wp_unslash( $source[ $k ] );
-				$q[ $k ] = in_array( $k, array( 'redirect_uri', 'client_id' ), true ) ? trim( $raw ) : sanitize_text_field( $raw );
+				$raw = wp_unslash( $source[ $k ] );
+				if ( 'state' === $k ) {
+					$q[ $k ] = substr( $raw, 0, 500 ); // Returned exactly as sent (RFC 6749 §4.1.2); escaped wherever it is printed.
+				} else {
+					$q[ $k ] = in_array( $k, array( 'redirect_uri', 'client_id' ), true ) ? trim( $raw ) : sanitize_text_field( $raw );
+				}
 			}
 		}
 		// phpcs:enable
