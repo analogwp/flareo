@@ -7,6 +7,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
+use P21\Flareo\AI\Providers;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Privacy\Privacy;
 use P21\Flareo\Schema;
@@ -94,24 +95,25 @@ final class Privacy_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'we send Anthropic what you type', $text );
 		$this->assertStringContainsString( 'may also be sent to OpenAI, which turns it into numbers used for search', $text, 'the embeddings provider when it differs' );
 
+		Providers::save( 'mistral', array( 'key' => 'mistral-key-0000' ) );
 		$this->settings(
 			array(
-				'provider'       => 'compatible',
-				'embed_provider' => 'none',
-				'compatible'     => array( 'preset' => 'mistral' ),
+				'provider'        => 'mistral',
+				'embed_provider'  => 'none',
+				'provider_models' => array( 'mistral' => 'mistral-small-latest' ),
 			)
 		);
 		$this->assertStringContainsString( 'we send Mistral what you type', self::policy(), 'the preset name' );
 
+		$custom = Providers::add_custom( 'My gateway', 'https://llm.example.net/v1' );
+		$this->assertSame( 'custom-1', $custom );
 		$this->settings(
 			array(
-				'compatible' => array(
-					'preset'   => 'custom',
-					'base_url' => 'https://llm.example.net/v1',
-				),
+				'provider'        => $custom,
+				'provider_models' => array( $custom => 'm1' ),
 			)
 		);
-		$this->assertStringContainsString( 'we send llm.example.net what you type', self::policy(), 'else the host' );
+		$this->assertStringContainsString( 'we send llm.example.net what you type', self::policy(), 'a custom one: its host, not the owner\'s name' );
 
 		$this->settings(
 			array(
@@ -134,11 +136,12 @@ final class Privacy_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_model_on_this_server_is_not_called_an_outside_processor(): void {
+		Providers::save( 'ollama', array( 'test_model' => 'llama3.3' ) );
 		$this->settings(
 			array(
-				'provider'       => 'compatible',
-				'embed_provider' => 'none',
-				'compatible'     => array( 'preset' => 'ollama' ),
+				'provider'        => 'ollama',
+				'embed_provider'  => 'none',
+				'provider_models' => array( 'ollama' => 'llama3.3' ),
 			)
 		);
 		update_option( Settings::OPTION, array_merge( (array) get_option( Settings::OPTION ), array( 'retention_days' => 0 ) ) ); // Stored by hand: a save refuses 0.

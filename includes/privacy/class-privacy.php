@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Privacy;
 
 use P21\Flareo\AI\Embeddings;
+use P21\Flareo\AI\Providers;
 use P21\Flareo\AI\Registry;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Settings;
@@ -198,7 +199,15 @@ final class Privacy {
 				$host = wp_parse_url( (string) ( $profile['base_url'] ?? '' ), PHP_URL_HOST );
 				return is_string( $host ) ? $host : '';
 			default:
-				return '';
+				// D30: a named service by its name; a local server or a custom one by its host (an owner's name
+				// for a custom service may not say where the data goes).
+				if ( ! Providers::is_compat( $provider ) ) {
+					return '';
+				}
+				if ( ! in_array( Providers::preset_of( $provider ), array( 'custom', 'ollama', 'lmstudio' ), true ) ) {
+					return Providers::label( $provider );
+				}
+				return Providers::host( $provider );
 		}
 	}
 
@@ -209,10 +218,10 @@ final class Privacy {
 	 * @param string $provider Provider id.
 	 */
 	public static function runs_here( string $provider ): bool {
-		if ( 'compatible' !== $provider ) {
+		if ( 'compatible' !== $provider && ! Providers::is_compat( $provider ) ) {
 			return false;
 		}
-		$host = trim( Settings::compatible_host(), '[]' );
+		$host = trim( 'compatible' === $provider ? Settings::compatible_host() : Providers::host( $provider ), '[]' );
 		return in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true );
 	}
 

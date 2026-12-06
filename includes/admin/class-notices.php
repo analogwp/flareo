@@ -33,7 +33,7 @@ final class Notices {
 	public const DISMISSED_META = 'p21_flareo_dismissed_notices';
 
 	/** The notices this class knows. */
-	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID, Mcp_Intro::ID, Mcp_Intro::ID . '-off' );
+	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID, Mcp_Intro::ID, Mcp_Intro::ID . '-off', 'search-provider' );
 
 	/**
 	 * Notices of this request (collect() once).
@@ -139,6 +139,21 @@ final class Notices {
 
 		if ( ! Features::loaded( 'chatbot' ) ) {
 			return $out; // The rest are the chatbot's: mail, hand-offs, Turnstile.
+		}
+
+		// D30: the upgrade moved the OpenAI-compatible service to its own provider, which has no embeddings API,
+		// so the search index lost its provider. Until one is chosen (or "none"), say so.
+		if ( '1' === get_option( \P21\Flareo\Settings::D30_EMBED_NOTICE ) && '' === \P21\Flareo\AI\Providers::embed_provider() && 'none' !== (string) \P21\Flareo\Settings::get( 'embed_provider' ) ) {
+			$out[] = self::notice(
+				'search-provider',
+				'warning',
+				__( 'Choose a provider for the search index. The one it used before has no embeddings API, so search uses keywords only until you do.', 'flareo' ),
+				'1',
+				array(
+					'label' => __( 'Choose a provider', 'flareo' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ),
+				)
+			);
 		}
 
 		$status = Transport::status();

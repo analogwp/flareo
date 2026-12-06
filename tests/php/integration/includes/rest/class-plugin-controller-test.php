@@ -72,8 +72,9 @@ final class Plugin_Controller_Test extends Integration_Test_Case {
 			$this->assertSame( 400, $r->get_status(), (string) wp_json_encode( $body ) );
 			$this->assertSame( 'moved_to_providers', $r->get_data()['code'] );
 		}
-		$ok = $this->rest( 'POST', '/admin/settings', array( 'compatible' => array( 'model' => 'my-model' ) ) );
+		$ok = $this->rest( 'POST', '/admin/settings', array( 'provider_models' => array( 'openrouter' => 'my-model' ) ) );
 		$this->assertSame( 200, $ok->get_status(), 'the chatbot\'s model choice still saves here' );
+		$this->assertSame( 'my-model', Settings::model( 'openrouter' ) );
 		$this->assertArrayHasKey( 'openai_key', $this->rest( 'GET', '/admin/settings' )->get_data()['settings'], 'the key status stays readable' );
 	}
 
@@ -87,39 +88,37 @@ final class Plugin_Controller_Test extends Integration_Test_Case {
 		$this->assertSame( 200, $this->rest( 'POST', '/admin/settings', array( 'embed_provider' => 'none' ) )->get_status() );
 	}
 
-	public function test_compatible_is_configured_without_a_model(): void {
+	public function test_a_keyless_preset_is_configured_without_a_model(): void {
 		$item = static function ( array $list ): array {
-			foreach ( $list['providers'] as $p ) {
-				if ( 'compatible' === $p['id'] ) {
-					return $p;
-				}
-			}
-			return array();
+			return (array) ( array_column( $list['providers'], null, 'id' )['ollama'] ?? array() );
 		};
 		$this->assertFalse( $item( $this->rest( 'GET', '/admin/providers' )->get_data() )['configured'] );
-		$saved = $this->rest(
-			'POST',
-			'/admin/providers/compatible',
-			array(
-				'preset'   => 'ollama',
-				'base_url' => 'http://127.0.0.1:11434/v1',
-			)
-		);
+		$saved = $this->rest( 'POST', '/admin/providers/ollama', array( 'base_url' => 'http://127.0.0.1:11434/v1' ) );
 		$this->assertSame( 200, $saved->get_status(), (string) wp_json_encode( $saved->get_data() ) );
 		$c = $item( $this->rest( 'GET', '/admin/providers' )->get_data() );
 		$this->assertTrue( $c['configured'], 'a keyless preset with its address: configured, no model needed' );
-		$this->assertFalse( $c['ready'], 'not ready until a model is picked' );
+		$this->assertTrue( $c['ready'], 'D30: testable (the Test picks a model); the model is each feature\'s choice' );
 		$this->assertSame( 'http://127.0.0.1:11434/v1', $c['connection']['base_url'] );
 		$this->assertArrayNotHasKey( 'key', $c['connection'] );
 		$both = $this->rest(
 			'POST',
 			'/admin/settings',
 			array(
-				'provider'   => 'compatible',
-				'compatible' => array( 'model' => 'llama3' ),
+				'provider'        => 'ollama',
+				'provider_models' => array( 'ollama' => 'llama3' ),
 			)
 		);
 		$this->assertSame( 200, $both->get_status(), 'the provider and its model in one save' );
+		$this->assertSame( 'ollama', Settings::get( 'provider' ) );
+		$this->assertSame(
+			array(
+				'provider' => 'ollama',
+				'model'    => 'llama3',
+			),
+			\P21\Flareo\AI\Providers::for_feature( 'chatbot' )
+		);
+		$this->settings( array( 'provider_models' => array( 'ollama' => '' ) ) ); // A partial map: '' removes one entry.
+		$this->assertWPError( \P21\Flareo\AI\Providers::for_feature( 'chatbot' ), 'no model: the chatbot has no provider' );
 	}
 
 	public function test_the_providers_screen_frame(): void {

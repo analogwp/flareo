@@ -88,6 +88,9 @@ final class Answerer {
 		if ( $custom instanceof Provider ) {
 			return $custom;
 		}
+		if ( Providers::is_compat( $id ) ) {
+			return OpenAI_Provider::compatible( Providers::profile( $id ), Providers::key( $id ) ); // D30.
+		}
 		return match ( $id ) {
 			'openai'     => new OpenAI_Provider( Settings::api_key( 'openai' ) ),
 			'google'     => new Google_Provider( Settings::api_key( 'google' ) ),
@@ -130,6 +133,9 @@ final class Answerer {
 		}
 		if ( 'compatible' === $provider ) {
 			return self::compatible_ready() ? '' : 'no_key';
+		}
+		if ( Providers::is_compat( $provider ) ) {
+			return is_wp_error( Providers::for_feature( 'chatbot' ) ) ? 'no_key' : ''; // D30: set up, with a model.
 		}
 		if ( 'mock' !== $provider && '' === Settings::api_key( $provider ) ) {
 			return 'no_key';
