@@ -109,6 +109,7 @@ final class Widget_Strings {
 			'Sources' => __( 'Sources', 'flareo' ),
 			'Start a new chat to keep asking.' => __( 'Start a new chat to keep asking.', 'flareo' ),
 			'Start a new chat with %s' => /* translators: %s: the bot's name. */ __( 'Start a new chat with %s', 'flareo' ),
+			'Still need help?' => __( 'Still need help?', 'flareo' ),
 			'Still reading the docs…' => __( 'Still reading the docs…', 'flareo' ),
 			'Stop dictation' => __( 'Stop dictation', 'flareo' ),
 			'Stopped' => __( 'Stopped', 'flareo' ),
