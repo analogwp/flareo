@@ -155,10 +155,11 @@ test('DSGN R5 1a: no hard line under the header; the chat log fades in its top 1
 		const cs = getComputedStyle(b);
 		return (cs.maskImage || (cs as any).webkitMaskImage || 'none') + ' | pad ' + cs.paddingTop;
 	});
-	expect(await mask()).toMatch(/^none/); // home: the hero reaches the top
+	// Polled: the panel opens on the loading view (a centred spinner, .flareo-center, 24 px padding) and can still be
+	// there a frame after it shows (a CI flake on #62); the reads wait for the view to settle.
+	await expect.poll(mask).toMatch(/^none \| pad 0px$/); // home: the hero reaches the top
 	await page.locator('.flareo-option--bot').click();
 	await expect(page.locator('.flareo-log .flareo-msg--intro')).toBeVisible();
-	const m = await mask();
-	expect(m).toMatch(/linear-gradient\((transparent|rgba\(0, 0, 0, 0\)), .*10px\)/);
-	expect(m).toMatch(/pad 10px$/); // the fade sits in the padding: nothing at rest is faded
+	await expect.poll(mask).toMatch(/pad 10px$/); // the fade sits in the padding: nothing at rest is faded
+	expect(await mask()).toMatch(/linear-gradient\((transparent|rgba\(0, 0, 0, 0\)), .*10px\)/);
 });
