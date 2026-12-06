@@ -101,9 +101,9 @@ export function SettingsScreen() {
 			setData( next );
 			setDraft( {} ); // D34: the bar says "All changes saved"; no toast.
 			return true;
-		} catch ( e ) {
+		} catch {
 			// D34: the bar stays dirty; the toast sits above it until dismissed.
-			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ), detail: errorText( e ) } );
+			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ) } ); // SMM 18 §16: title only (DSGN)
 			return false;
 		} finally {
 			setBusy( false );

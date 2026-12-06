@@ -247,7 +247,8 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 			return true;
 		};
 		let poll = 0;
-		if ( ! watch() ) poll = window.setInterval( () => watch() && window.clearInterval( poll ), 200 );
+		let tries = 0; // the chat box loads once; stop looking after 30 s (it failed: the loading card says so)
+		if ( ! watch() ) poll = window.setInterval( () => ( watch() || ++tries > 150 ) && window.clearInterval( poll ), 200 );
 		mo.observe( document.body, { attributes: true, attributeFilter: [ 'class' ] } ); // the WP menu folded or unfolded
 		window.addEventListener( 'resize', soon );
 		window.addEventListener( 'flareo-admin:toast', onToast );

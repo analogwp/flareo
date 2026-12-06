@@ -93,6 +93,7 @@ test( 'a failed save stays dirty; the danger toast sits 16 px or more above the 
 	await saveBtn( page ).click();
 	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save. Your changes are still here, so try again.' } );
 	await expect( t ).toBeVisible();
+	await expect( t.locator( '.toast__detail' ) ).toHaveCount( 0 ); // the title only (SMM 18 §16)
 	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 	await expect( saveBtn( page ) ).toHaveAttribute( 'aria-disabled', 'false' );
 	const b = ( await bar( page ).boundingBox() )!;
@@ -188,14 +189,13 @@ for ( const [ w, cls, start, width ] of [ [ 1280, '', 184, 360 ], [ 800, 'auto-f
 		await panelOpen( page );
 		const t = await failSave( page );
 		await t.evaluate( ( el ) => Promise.all( el.getAnimations().map( ( a ) => a.finished ) ) );
-		await expect.poll( async () => Math.round( ( await t.boundingBox() )!.x ) ).toBe( start ); // after the re-measure
-		const r = ( await t.boundingBox() )!;
-		const b = ( await bar( page ).boundingBox() )!;
-		const panel = ( await page.locator( 'flareo-chat #flareo-panel' ).boundingBox() )!;
-		expect( Math.round( r.x ) ).toBe( start );
-		expect( Math.round( r.width ) ).toBe( width );
-		expect( Math.round( b.y - ( r.y + r.height ) ) ).toBe( 16 );
-		expect( r.x + r.width ).toBeLessThanOrEqual( panel.x - 24 );
+		// Re-measured after the panel's animation and the toast's: poll the whole placement.
+		await expect.poll( async () => {
+			const r = ( await t.boundingBox() )!;
+			const b = ( await bar( page ).boundingBox() )!;
+			const panel = ( await page.locator( 'flareo-chat #flareo-panel' ).boundingBox() )!;
+			return { x: Math.round( r.x ), width: Math.round( r.width ), gap: Math.round( b.y - ( r.y + r.height ) ), clear: r.x + r.width <= panel.x - 24 };
+		} ).toEqual( { x: start, width, gap: 16, clear: true } );
 		await expect( page.locator( 'body > flareo-chat' ) ).toHaveAttribute( 'data-open', '' ); // the panel stays open
 	} );
 }
