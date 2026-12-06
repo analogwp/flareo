@@ -7,7 +7,7 @@ import { choose } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=mcp${ query }` );
-	await expect( p.getByRole( 'heading', { name: 'Connections', level: 2, exact: true } ) ).toBeVisible();
+	await expect( p.locator( '.page-header__title' ) ).toBeVisible(); // D25: the tab's own heading
 };
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
 const posted = async ( p: Page, end: string ) => ( await calls( p ) ).filter( ( c ) => c.method !== 'GET' && c.path.split( '?' )[ 0 ].endsWith( end ) );
@@ -270,7 +270,7 @@ test( 'MCP off: opens on API Providers; MCP Server and Change log say Off and sh
 	await expect( nav.getByRole( 'link', { name: 'API Providers' } ) ).toHaveAttribute( 'aria-current', 'page' );
 	await expect( nav.getByRole( 'link', { name: 'MCP Server Off' } ) ).toBeVisible();
 	await expect( nav.getByRole( 'link', { name: 'Change log Off' } ) ).toBeVisible();
-	await expect( page.getByRole( 'heading', { name: 'API Providers', level: 3 } ) ).toBeVisible();
+	await expect( page.getByRole( 'heading', { name: 'API Providers', level: 2 } ) ).toBeVisible();
 	for ( const tab of [ 'mcp', 'changes' ] ) {
 		await open( page, `&mcp=off&tab=${ tab }` );
 		await expect( page.getByRole( 'heading', { name: 'MCP Server is turned off' } ) ).toBeVisible();
@@ -289,12 +289,15 @@ test( 'MCP off: Turn on MCP Server posts the feature switch and reloads', async 
 	await expect.poll( async () => ( JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
 } );
 
-// Owner bug: the Server card's long description squeezed the header switch, wrapping "MCP Server is on" under it.
+// Owner bug: the Server card's long description squeezed the header switch. D25 (owner): the switch moved into the body,
+// the first control above "MCP server URL", flush with it; the header keeps the title and the description only.
 for ( const w of [ 1280, 375 ] ) {
-	test( `${ w }: the Server card's header toggle label is one line, in line with the switch @mobile`, async ( { page } ) => {
+	test( `${ w }: the Server card's switch is the first body control, above the URL, its label on one line @mobile`, async ( { page } ) => {
 		await page.setViewportSize( { width: w, height: 900 } );
 		await open( page );
-		const toggle = page.locator( '#flareo-mcp-server' ).locator( 'xpath=ancestor::section[1]' ).locator( '.card__header > .toggle' );
+		const card = page.locator( '#flareo-mcp-server' ).locator( 'xpath=ancestor::section[1]' );
+		await expect( card.locator( '.card__header .toggle' ) ).toHaveCount( 0 );
+		const toggle = card.locator( '.toggle' ).first();
 		await expect( toggle ).toContainText( 'MCP Server is on' );
 		const track = ( await toggle.locator( '.toggle__track' ).boundingBox() )!;
 		const label = ( await toggle.locator( '> span:not(.toggle__track)' ).boundingBox() )!;
@@ -302,6 +305,11 @@ for ( const w of [ 1280, 375 ] ) {
 		expect( label.height ).toBeLessThan( line * 1.5 ); // one line
 		expect( label.x ).toBeGreaterThan( track.x + track.width - 1 ); // beside the switch, not under it
 		expect( Math.abs( label.y + label.height / 2 - ( track.y + track.height / 2 ) ) ).toBeLessThan( 8 );
-		await expect( page.locator( '#flareo-mcp-server' ).locator( 'xpath=ancestor::section[1]' ) ).not.toContainText( 'Permanent' );
+		const url = ( await card.getByText( 'MCP server URL', { exact: true } ).boundingBox() )!;
+		const desc = ( await card.locator( '.card__header' ).boundingBox() )!;
+		expect( track.y ).toBeGreaterThan( desc.y + desc.height - 1 ); // under the header
+		expect( track.y + track.height ).toBeLessThan( url.y ); // above the URL label
+		expect( Math.abs( track.x - url.x ) ).toBeLessThanOrEqual( 1 ); // the same left edge
+		await expect( card ).not.toContainText( 'Permanent' );
 	} );
 }

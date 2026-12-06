@@ -510,11 +510,16 @@
 .flareo-admin.flareo-admin .log__tool { display: block; margin-top: 2px; }
 .flareo-admin.flareo-admin .log__undo-none { color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); white-space: nowrap; }
 .flareo-admin.flareo-admin .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* D25 (owner): a list's one toolbar row: status pills left, filters right, all 32 px and centred. When it doesn't fit,
+   the filters wrap under the pills flush left (space-between puts a lone item at the start); ≤ 600 they stack full width. */
+.flareo-admin.flareo-admin .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 0 0 12px; }
+.flareo-admin.flareo-admin .list-toolbar > :is(.views, .list-table__toolbar) { padding: 0; }
 .flareo-admin.flareo-admin .filters .field__input { width: auto; min-width: 140px; min-height: var(--flareo-a-control-h-sm); padding-block: 4px; }
 @media (max-width: 600px) {
 	.flareo-admin.flareo-admin :is(.kv, .diff) { grid-template-columns: 1fr; gap: 2px; }
 	.flareo-admin.flareo-admin :is(.kv, .diff) > dd { margin-bottom: 8px; }
 	.flareo-admin.flareo-admin .filters :is(.select, .field__input) { flex: 1 1 140px; }
+	.flareo-admin.flareo-admin .list-toolbar { flex-direction: column; align-items: stretch; }
 }
 @media (forced-colors: active) {
 	.flareo-admin.flareo-admin :is(.gate, .copy-field__value, .code-block__pre) { outline: 1px solid CanvasText; }

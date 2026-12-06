@@ -356,9 +356,16 @@ function currentTab(): ContextTab {
  * D19 (owner; SMM 18 §10): Skills and Rules show in 1.1 as a "Coming soon" card each: one line about what the tab will hold, with
  * no controls, no data and no requests (this overrides the no-placeholder rule for these two tabs only).
  */
-const SOON: Record< 'skills' | 'rules', { title: string; text: string } > = {
-	skills: { title: __( 'Skills', 'flareo' ), text: __( 'Skills will be reusable instructions your AI can use for common jobs on this site.', 'flareo' ) },
-	rules: { title: __( 'Rules', 'flareo' ), text: __( 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.', 'flareo' ) },
+/** D25 (SMM 18 §11): each tab's heading and lead. */
+const HEAD: Record< ContextTab, { title: string; lead: string } > = {
+	abilities: { title: __( 'Abilities', 'flareo' ), lead: __( 'Everything AI apps can do on this site, limited by each app\'s Read and Edit access and its user\'s role.', 'flareo' ) },
+	skills: { title: __( 'Skills', 'flareo' ), lead: __( 'Coming soon: show your AI how a job is done here once, and it repeats it the same way.', 'flareo' ) },
+	rules: { title: __( 'Rules', 'flareo' ), lead: __( 'Coming soon: house rules every AI app follows on this site, from your tone of voice to what\'s off-limits.', 'flareo' ) },
+};
+
+const SOON: Record< 'skills' | 'rules', { text: string } > = {
+	skills: { text: __( 'Skills will be reusable instructions your AI can use for common jobs on this site.', 'flareo' ) },
+	rules: { text: __( 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.', 'flareo' ) },
 };
 
 export function ContextScreen() {
@@ -379,18 +386,19 @@ export function ContextScreen() {
 		<Shell nav={ nav }>
 			<div className="plugin__body">
 				<AppNotices />
+				{ /* D25: the active tab owns the heading and lead (no "Context" heading: the menu and tab bar say it). */ }
 				<header className="page-header">
-					<h2 className="page-header__title">{ __( 'Context', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'What AI can do on this site. An app can use the ones its access allows (Read, Edit or both) and its WordPress user is allowed to do.', 'flareo' ) }</p>
+					<h2 className="page-header__title" id="flareo-tab-title">
+						{ HEAD[ tab ].title }
+					</h2>
+					<p className="page-header__lead">{ HEAD[ tab ].lead }</p>
 				</header>
 				{ tab === 'abilities' ? (
 					<AbilitiesTab setToast={ setToast } />
 				) : (
-					<section className="card coming-soon" aria-labelledby="flareo-soon-title" data-tab={ tab }>
+					<section className="card coming-soon" aria-labelledby="flareo-tab-title" data-tab={ tab }>
 						<div className="card__header">
-							<h3 className="card__title" id="flareo-soon-title">
-								{ SOON[ tab ].title }
-							</h3>
+							{ /* D25: the page heading names the tab; the card doesn't repeat it. */ }
 							<span className="badge">{ __( 'Coming soon', 'flareo' ) }</span>
 						</div>
 						<div className="card__body">
