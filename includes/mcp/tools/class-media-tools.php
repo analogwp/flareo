@@ -116,7 +116,7 @@ final class Media_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Delete a media item', 'flareo' ),
-					'Delete a media item and its files permanently. Waits for an administrator\'s approval.',
+					'Delete a media item and its files permanently.',
 					array( 'id' => self::id() ),
 					array( 'id' ),
 					array( self::class, 'delete' )
@@ -420,7 +420,7 @@ final class Media_Tools extends Group {
 	}
 
 	/**
-	 * Delete permanently (held for approval).
+	 * Delete permanently (needs Permanent access).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -433,19 +433,6 @@ final class Media_Tools extends Group {
 		}
 		/* translators: %s: a media title. */
 		$summary = sprintf( __( 'Delete media “%s” permanently', 'flareo' ), $post->post_title );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/media-delete',
-				'object_type' => 'attachment',
-				'object_id'   => $post->ID,
-				'summary'     => $summary,
-				'args'        => $input,
-				'before'      => self::item( $post ),
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
 		$before = self::item( $post, true );
 		if ( ! wp_delete_attachment( $post->ID, true ) ) {
 			return new \WP_Error( 'failed', __( 'The media item could not be deleted.', 'flareo' ) );

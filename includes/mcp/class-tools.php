@@ -15,13 +15,13 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Every tool runs as the connected user, with that user's capabilities (D3), and is never more powerful
- * than wp-admin. Each write is logged with before and after; a permanent one waits for an administrator.
+ * than wp-admin. Each write is logged with before and after. Permanent changes need the app's Permanent access.
  */
 final class Tools {
 
 	public const CATEGORY = 'flareo';
 
-	/** The posts tools' classes: view (read), edit (reversible write), permanent (destructive, needs approval). */
+	/** The posts tools' classes: view (read), edit (reversible write), permanent (can't be undone: needs Permanent access). */
 	public const CLASSES = array(
 		'flareo/site-info'         => 'view',
 		'flareo/posts-list'        => 'view',
@@ -66,13 +66,6 @@ final class Tools {
 	 * @var array<string, array<string, mixed>>|null
 	 */
 	private static ?array $defs = null;
-
-	/**
-	 * Set while an approved request runs: its pending row becomes the applied row.
-	 *
-	 * @var int
-	 */
-	private static int $approving = 0;
 
 	/**
 	 * Hooks into the Abilities API.
@@ -327,7 +320,7 @@ final class Tools {
 			),
 			'flareo/post-delete'       => array(
 				__( 'Delete a post permanently', 'flareo' ),
-				'Deletes a post for good, with its revisions and comments. This waits for an administrator to approve it in wp-admin, unless approvals are bypassed; the result says so.',
+				'Deletes a post for good, with its revisions and comments. Can\'t be undone (use flareo/post-trash for an undoable delete).',
 				array( 'id' => $id ),
 				array( 'id' ),
 				'post_delete',
@@ -552,16 +545,11 @@ final class Tools {
 	}
 
 	/**
-	 * Log a write (or, for an approved request, turn its pending row into the applied one).
+	 * Log a write.
 	 *
 	 * @param array<string, mixed> $row Change row.
 	 */
 	public static function log( array $row ): int {
-		if ( self::$approving > 0 ) {
-			// The approved run's own before (what undo needs), over what the request saw when it was held.
-			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after', 'note' ) ) ) + array( 'after' => null ) );
-			return self::$approving;
-		}
 		return Changes::add( $row );
 	}
 
@@ -745,7 +733,7 @@ final class Tools {
 	}
 
 	/**
-	 * Delete permanently: held for an administrator's approval unless approvals are bypassed.
+	 * Delete permanently (the gateway let it through only with Permanent access).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -758,24 +746,6 @@ final class Tools {
 		}
 		/* translators: %s: a post title. */
 		$summary = sprintf( __( 'Delete “%s” permanently', 'flareo' ), $post->post_title );
-		$held    = self::hold(
-			array(
-				'ability'     => 'flareo/post-delete',
-				'object_type' => $post->post_type,
-				'object_id'   => $post->ID,
-				'summary'     => $summary,
-				'args'        => $input,
-				'before'      => array(
-					'title'     => $post->post_title,
-					'status'    => $post->post_status,
-					'revisions' => count( wp_get_post_revisions( $post->ID, array( 'fields' => 'ids' ) ) ),
-					'comments'  => (int) get_comments_number( $post->ID ),
-				),
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
 		$before = self::snapshot( $post );
 		if ( ! wp_delete_post( $post->ID, true ) ) {
 			return new \WP_Error( 'failed', __( 'The post could not be deleted.', 'flareo' ) );
@@ -794,48 +764,6 @@ final class Tools {
 			'id'      => $post->ID,
 			'deleted' => true,
 		);
-	}
-
-	/**
-	 * A permanent tool's gate: the hold result to return now (pending, for an administrator), or null when
-	 * it may run (an approved request running, or approvals bypassed by an administrator's setting).
-	 *
-	 * @param array<string, mixed> $row ability, object_type, object_id, summary, args, before.
-	 * @return array<string, mixed>|null
-	 */
-	public static function hold( array $row ): ?array {
-		if ( self::$approving > 0 || Mcp_Options::get( 'bypass_approvals' ) ) {
-			return null;
-		}
-		return Approvals::hold( $row );
-	}
-
-	/**
-	 * Run an approved request (Approvals::approve()): the tool runs again, now without holding.
-	 *
-	 * @param int                  $row_id The pending row.
-	 * @param string               $ability Ability name.
-	 * @param array<string, mixed> $args   Its input.
-	 * @return mixed The tool's result.
-	 */
-	public static function run_approved( int $row_id, string $ability, array $args ) {
-		if ( Mask::carries_placeholder( $args ) || isset( $args['_too_large'] ) ) {
-			return new \WP_Error( 'cannot_run', __( 'The stored request is incomplete (a hidden or cut value), so it can\'t run.', 'flareo' ) );
-		}
-		$def = self::defs()[ $ability ] ?? null;
-		if ( null === $def && Others::is_other( $ability ) ) {
-			$run = static fn( array $a ) => Others::run( $ability, $a );
-		} elseif ( null !== $def && 'permanent' === $def['class'] ) {
-			$run = $def['callback'];
-		} else {
-			return new \WP_Error( 'unknown_ability', __( 'This request can no longer run.', 'flareo' ) );
-		}
-		self::$approving = $row_id;
-		try {
-			return call_user_func( $run, $args );
-		} finally {
-			self::$approving = 0;
-		}
 	}
 
 	/* ----------------------------------------------------------------- undo */

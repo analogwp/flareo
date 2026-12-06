@@ -103,7 +103,7 @@ final class Term_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Delete a term', 'flareo' ),
-					'Delete a term permanently; its posts lose it. Waits for an administrator\'s approval.',
+					'Delete a term permanently; its posts lose it.',
 					array( 'id' => self::id() ),
 					array( 'id' ),
 					array( self::class, 'delete' )
@@ -398,7 +398,7 @@ final class Term_Tools extends Group {
 	}
 
 	/**
-	 * Delete permanently (held for approval).
+	 * Delete permanently (needs Permanent access).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -412,19 +412,6 @@ final class Term_Tools extends Group {
 		/* translators: %s: a term name. */
 		$summary = sprintf( __( 'Delete the term “%s” permanently', 'flareo' ), $term->name );
 		$before  = self::item( $term );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/term-delete',
-				'object_type' => 'term',
-				'object_id'   => $term->term_id,
-				'summary'     => $summary,
-				'args'        => $input,
-				'before'      => $before,
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
 		$done = wp_delete_term( $term->term_id, $term->taxonomy );
 		if ( true !== $done ) {
 			return is_wp_error( $done ) ? $done : new \WP_Error( 'failed', __( 'The term could not be deleted (the default category can\'t be).', 'flareo' ) );

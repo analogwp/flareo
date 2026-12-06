@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class OAuth {
 
-	/** View (read), Edit (write, reversible), Permanent (destructive, each call waits for approval). */
+	/** View (read), Edit (write, reversible), Permanent (can't be undone; off unless the user ticks it). */
 	public const SCOPES = array( 'flareo.read', 'flareo.write', 'flareo.destructive' );
 
 	/** Not asked for by apps: the user's own limit on Edit, set on the approve screen (PLAN-MCP §17). */
@@ -591,8 +591,6 @@ final class OAuth {
 			return false;
 		}
 		delete_user_meta( $user_id, self::USED_META . $grant_id );
-		// Its waiting requests go too: an app that is gone can't have a permanent change approved.
-		Changes::decline_for_client( $grant_id, __( 'The app was disconnected.', 'flareo' ) );
 		return true;
 	}
 

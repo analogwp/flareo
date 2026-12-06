@@ -12,17 +12,10 @@ namespace P21\Flareo\Mcp;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The app behind the current request: an OAuth grant, an Application Password, or wp-admin itself (an
- * admin's undo or approval). An approved request runs as the app that asked (run_as()).
+ * The app behind the current request: an OAuth grant, an Application Password, WP-CLI, or wp-admin itself
+ * (an admin's undo).
  */
 final class Context {
-
-	/**
-	 * Set while an approved request runs, so it is logged as the app that asked.
-	 *
-	 * @var array{id: string, name: string}|null
-	 */
-	private static ?array $override = null;
 
 	/**
 	 * The calling app.
@@ -30,9 +23,6 @@ final class Context {
 	 * @return array{id: string, name: string, via: string}
 	 */
 	public static function client(): array {
-		if ( null !== self::$override ) {
-			return self::$override + array( 'via' => 'approval' );
-		}
 		$grant = OAuth::grant();
 		if ( null !== $grant ) {
 			return array(
@@ -71,24 +61,5 @@ final class Context {
 	public static function scopes(): array {
 		$grant = OAuth::grant();
 		return null !== $grant ? array_values( (array) $grant['scope'] ) : OAuth::SCOPES;
-	}
-
-	/**
-	 * Run something as the app that asked (an approved request).
-	 *
-	 * @param array{id: string, name: string} $client The app.
-	 * @param callable                        $run    What to run.
-	 * @return mixed
-	 */
-	public static function run_as( array $client, callable $run ) {
-		self::$override = array(
-			'id'   => $client['id'],
-			'name' => $client['name'],
-		);
-		try {
-			return $run();
-		} finally {
-			self::$override = null;
-		}
 	}
 }

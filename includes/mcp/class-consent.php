@@ -243,7 +243,7 @@ final class Consent {
 			echo '<label style="margin-left:24px"><input type="checkbox" name="drafts" value="1"> <strong>' . esc_html__( 'Drafts only', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Can\'t change or publish live content. New media uploads are allowed.', 'flareo' ) . '</span></label>';
 		}
 		if ( in_array( 'flareo.destructive', $req['scope'], true ) ) {
-			echo '<label><input type="checkbox" name="permanent" value="1"> <strong>' . esc_html__( 'Permanent', 'flareo' ) . '</strong><span class="badge">' . esc_html__( 'Needs your approval each time', 'flareo' ) . '</span><br><span class="m">' . esc_html__( 'Delete for good. Each request waits in wp-admin until you approve it.', 'flareo' ) . '</span></label>';
+			echo '<label><input type="checkbox" name="permanent" value="1"> <strong>' . esc_html__( 'Permanent', 'flareo' ) . '</strong><span class="badge">' . esc_html__( 'Can\'t be undone', 'flareo' ) . '</span><br><span class="m">' . esc_html__( 'Allows changes that can\'t be undone: deleting for good, installing, updating or activating plugins and themes, rebuilding the chatbot\'s knowledge, and other plugins\' changes. They\'re logged, and most have no undo.', 'flareo' ) . '</span></label>';
 		}
 		echo '</fieldset>';
 		wp_nonce_field( $data['bind'] );

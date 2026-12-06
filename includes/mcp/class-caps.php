@@ -1,6 +1,6 @@
 <?php
 /**
- * MCP capabilities (PLAN-MCP §6): connect an app, approve permanent changes.
+ * MCP capabilities (PLAN-MCP §6): connect an app; manage every app and the change log.
  *
  * @package P21\Flareo
  */
@@ -20,8 +20,8 @@ final class Caps {
 	/** Connect an AI app that acts as you: anyone who can write posts. */
 	public const CONNECT = 'p21_flareo_mcp_connect';
 
-	/** Approve or decline permanent changes, see every app and the whole change log: administrators. */
-	public const APPROVE = 'p21_flareo_mcp_approve';
+	/** See and revoke every app, the whole change log and the MCP settings: administrators. */
+	public const MANAGE = 'p21_flareo_mcp_manage';
 
 	/**
 	 * Hooks.
@@ -41,7 +41,7 @@ final class Caps {
 		if ( self::CONNECT === $cap ) {
 			return array( 'edit_posts' );
 		}
-		if ( self::APPROVE === $cap ) {
+		if ( self::MANAGE === $cap ) {
 			return array( 'manage_options' );
 		}
 		return (array) $caps;

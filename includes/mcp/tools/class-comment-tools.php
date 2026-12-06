@@ -80,7 +80,7 @@ final class Comment_Tools extends Group {
 			'flareo/comment-delete'   => Tools::def(
 				'permanent',
 				__( 'Delete a comment', 'flareo' ),
-				'Delete a comment permanently (not to the trash). Waits for an administrator\'s approval.',
+				'Delete a comment permanently (not to the trash).',
 				array( 'id' => self::id() ),
 				array( 'id' ),
 				array( self::class, 'delete' )
@@ -239,7 +239,7 @@ final class Comment_Tools extends Group {
 	}
 
 	/**
-	 * Delete permanently (held for approval).
+	 * Delete permanently (needs Permanent access).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -253,19 +253,6 @@ final class Comment_Tools extends Group {
 		/* translators: %s: a commenter's name. */
 		$summary = sprintf( __( 'Delete the comment by %s permanently', 'flareo' ), $comment->comment_author );
 		$before  = self::item( $comment );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/comment-delete',
-				'object_type' => 'comment',
-				'object_id'   => (int) $comment->comment_ID,
-				'summary'     => $summary,
-				'args'        => $input,
-				'before'      => $before,
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
 		if ( ! wp_delete_comment( $comment, true ) ) {
 			return new \WP_Error( 'failed', __( 'The comment could not be deleted.', 'flareo' ) );
 		}

@@ -70,7 +70,7 @@ final class Server {
 
 	/**
 	 * Before a tool runs on Flareo's server: only the four gateway tools, and no masked value in the arguments.
-	 * The rest of the gates (access, role, approvals) are in execute-ability (Gateway::execute()).
+	 * The rest of the gates (access, role, drafts only) are in execute-ability (Gateway::execute()).
 	 *
 	 * @param mixed  $args      Tool arguments.
 	 * @param string $tool_name Tool name.

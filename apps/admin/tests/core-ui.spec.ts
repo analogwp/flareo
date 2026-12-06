@@ -10,7 +10,6 @@ const stub = ( fail = '' ) => `
 	window.__calls = [];
 	window.wp = { i18n: { __: ( s ) => s, sprintf: ( f, ...a ) => { let i = 0; return f.replace( /%(\\d\\$)?s/g, ( m, n ) => a[ n ? Number( n[ 0 ] ) - 1 : i++ ] ); } },
 		apiFetch: ( o ) => { window.__calls.push( o ); return ${ fail ? `Promise.reject( { message: '${ fail }' } )` : 'Promise.resolve( {} )' }; } };`;
-const notice = `<div class="notice notice-warning is-dismissible" data-flareo-pending="42"><p><strong>Flareo AI:</strong> 2 requests from AI apps are waiting for your approval. <a href="/wp-admin/admin.php?page=flareo&tab=approvals">Review them</a></p><button type="button" class="notice-dismiss"><span class="screen-reader-text">Dismiss this notice.</span></button></div>`;
 const profile = `<h2>Flareo AI: connected apps</h2><table class="form-table" data-flareo-apps><tbody><tr><th>Apps</th><td>
 	<table class="widefat striped"><thead><tr><th>App</th><th>Access</th><th>Connected</th><th>Last used</th><th></th></tr></thead><tbody>
 	<tr data-app="a1"><td>Claude</td><td>View, Edit</td><td>Nov 24</td><td>5 min ago</td><td><a class="button" href="/wp-admin/admin-post.php?action=flareo_mcp_revoke&id=a1" data-flareo-revoke="a1" data-user="7" data-name="Claude">Revoke</a></td></tr>
@@ -21,18 +20,6 @@ const load = async ( page: Page, html: string, fail = '' ) => {
 	await page.setContent( `<!doctype html><html><body>${ html }<script>${ stub( fail ) }</script><script>${ script() }</script></body></html>` );
 };
 const calls = ( page: Page ) => page.evaluate( () => ( window as any ).__calls );
-
-test( 'the notice: dismissing tells the server the newest request it hid', async ( { page } ) => {
-	await load( page, notice );
-	await page.getByRole( 'button', { name: 'Dismiss this notice.' } ).click();
-	expect( await calls( page ) ).toEqual( [ { path: '/p21-flareo/v1/admin/mcp/notice/dismiss', method: 'POST', data: { id: 42 } } ] );
-} );
-
-test( 'the notice: a click elsewhere in it sends nothing', async ( { page } ) => {
-	await load( page, notice );
-	await page.locator( '.notice p' ).click( { position: { x: 2, y: 2 } } );
-	expect( await calls( page ) ).toEqual( [] );
-} );
 
 test( 'profile: Revoke asks, revokes over REST, removes the row and says so; Cancel does nothing', async ( { page } ) => {
 	await load( page, profile );

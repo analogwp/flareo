@@ -81,7 +81,6 @@ final class Features {
 			'includes/mcp/class-caps.php',
 			'includes/mcp/class-oauth.php',
 			'includes/mcp/class-consent.php',
-			'includes/mcp/class-approvals.php',
 			'includes/mcp/class-tools.php',
 			'includes/mcp/tools/class-group.php',
 			'includes/mcp/tools/class-media-tools.php',
