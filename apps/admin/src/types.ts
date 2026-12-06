@@ -464,3 +464,15 @@ export interface SelfTest {
 	fix?: string;
 	htaccess_fixable?: boolean;
 }
+
+/** D14 (4b-2): GET/POST /admin/mcp/others, other plugins' abilities by namespace. */
+export interface OthersState {
+	enabled: boolean;
+	sources: {
+		id: string;
+		label: string;
+		on: boolean;
+		counts: { read: number; write: number; destructive: number };
+		abilities?: { name: string; label: string; description?: string; kind: 'read' | 'write' | 'destructive' }[];
+	}[];
+}

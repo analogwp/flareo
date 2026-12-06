@@ -32,7 +32,7 @@ test( 'Connect: the URL copies, the steps follow the app type, the CLI command n
 	await expect( page.locator( '.copy-field' ).getByRole( 'button', { name: 'Copied' } ) ).toBeVisible();
 	expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toBe( 'https://example.com/wp-json/flareo/mcp' );
 
-	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'The app gets 4 tools that reach every Flareo ability its access allows.' );
+	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow, within the access you approve.' );
 	const group = page.getByRole( 'radiogroup', { name: 'Where you use AI' } );
 	await expect( page.locator( '.steps__item' ) ).toHaveCount( 3 );
 	await group.getByText( 'Claude Desktop or Cursor' ).click();
@@ -110,6 +110,60 @@ test( 'http:// and a subfolder install each say what works instead', async ( { p
 	await open( page, '&http=1&subfolder=1' );
 	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-server' ) } ) ).toContainText( 'Claude.ai and ChatGPT need HTTPS.' );
 	await expect( page.getByText( 'This site lives in a subfolder' ) ).toBeVisible();
+} );
+
+/* ------------------------------------------------------------------ D14 (4b-2): other plugins' abilities */
+
+test( 'Safety: other plugins, sorted, with what each can do; unticking one saves only that plugin @mobile', async ( { page } ) => {
+	await open( page );
+	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
+	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).toBeChecked();
+	const list = safety.getByRole( 'group', { name: 'Allowed plugins' } );
+	await expect( list.locator( '.plugin-list__name' ) ).toHaveText( [ 'Acme Forms', 'SEO Kit', 'Woo Tools' ] );
+	await expect( list.locator( '.plugin-list__meta' ) ).toHaveText( [ '4 abilities · 2 make changes', '1 ability · 1 makes changes', '3 abilities · read-only' ] );
+	await expect( list.getByRole( 'checkbox', { name: /SEO Kit/ } ) ).not.toBeChecked();
+	await list.getByRole( 'checkbox', { name: /Acme Forms/ } ).uncheck();
+	await expect( page.locator( '.toast' ) ).toContainText( 'Acme Forms’s abilities are hidden from apps.' );
+	await expect( list.getByRole( 'checkbox', { name: /Acme Forms/ } ) ).not.toBeChecked();
+	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { sources: { 'acme-forms': false } } ] );
+	// The first paint asked for nothing the page didn't preload.
+	expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
+} );
+
+test( 'Safety: turning other plugins off hides the list and keeps the choices; empty when none share', async ( { page } ) => {
+	await open( page );
+	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
+	await safety.locator( 'label.toggle' ).filter( { hasText: /^Other plugins’ abilities/ } ).click();
+	await expect( page.locator( '.toast' ) ).toContainText( 'Other plugins’ abilities are off.' );
+	await expect( safety.getByRole( 'group', { name: 'Allowed plugins' } ) ).toHaveCount( 0 );
+	await expect( safety ).toContainText( 'Your plugin choices are kept for when you turn it back on' );
+	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { enabled: false } ] );
+
+	await open( page, '&others=off' );
+	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).not.toBeChecked();
+
+	await open( page, '&others=0' );
+	await expect( safety.locator( '.plugin-list__empty' ) ).toHaveText( 'No other plugin on this site shares abilities yet. New ones show up here.' );
+} );
+
+test( 'Approvals: another plugin\'s request names the plugin and says it can\'t be undone here', async ( { page } ) => {
+	await open( page, '&tab=approvals&others=rows' );
+	const card = page.locator( '#request-52' );
+	await expect( card.locator( '.approval__head .badge' ) ).toHaveText( 'From Acme Forms' );
+	await expect( card.locator( '.kv' ) ).toContainText( 'PluginAcme Forms' );
+	await expect( card.locator( '.kv' ) ).toContainText( 'Abilityacme-forms/entry-delete' );
+	await expect( card ).toContainText( 'Acme Forms makes this change, not Flareo AI. It’s logged, but it can’t be undone here.' );
+	await card.getByRole( 'button', { name: 'Approve and run' } ).click();
+	await expect( card.locator( '.notice--success' ) ).toContainText( 'Approved.' );
+	expect( ( await posted( page, '/admin/mcp/approvals/52' ) )[ 0 ].data ).toEqual( { decision: 'approve' } );
+} );
+
+test( 'Change log: another plugin\'s change has no Undo', async ( { page } ) => {
+	await open( page, '&tab=changes&others=rows' );
+	const row = page.locator( '.list-table tbody tr' ).first();
+	await expect( row ).toContainText( 'Run “Update form”' );
+	await expect( row ).toContainText( 'Another plugin’s change: can’t undo here' );
+	await expect( row.getByRole( 'button', { name: /Undo/ } ) ).toHaveCount( 0 );
 } );
 
 /* ------------------------------------------------------------------ MCP Adapter card (onboarding-spec §6) */

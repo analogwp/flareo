@@ -224,7 +224,8 @@ function usageReport( from: string, to: string ) {
 
 /* 1.1 (PR 4a): MCP Server, as WPD's /admin/mcp routes answer. Scenarios:
  * ?adapter=absent|inactive|old|newer|nofilemods|noperm · ?install=fail · ?apps=0 · ?approvals=0 · ?changes=0
- * ?undo=conflict · ?selftest=fallback|unreachable · ?http=1 · ?subfolder=1 · ?approve=gone */
+ * ?undo=conflict · ?selftest=fallback|unreachable · ?http=1 · ?subfolder=1 · ?approve=gone
+ * D14 (4b-2): ?others=0 (no plugin shares abilities) · ?others=off · ?others=rows (a held and a logged other-plugin change) */
 const nowSec = () => Math.floor( Date.now() / 1000 );
 const utc = ( agoMin: number ) => new Date( Date.now() - agoMin * 60e3 ).toISOString().slice( 0, 19 ).replace( 'T', ' ' );
 const ADAPTER: Record< string, Record< string, unknown > > = {
@@ -261,7 +262,22 @@ let mcpPending = q.get( 'approvals' ) === '0' ? [] : [
 	change( 50, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the post "Winter sale"', object_title: 'Winter sale', created_at: utc( 5 ), before_data: { title: 'Winter sale', status: 'publish' }, after_data: null } ),
 	change( 51, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the page "Old pricing"', object_title: 'Old pricing', created_at: utc( 20 ), client_name: 'Cursor', client_id: '0f1e2d3c4b5a6978', user: 'Sam Editor' } ),
 ];
+const otherRow = ( id: number, o: Record< string, unknown > ) => change( id, { ability: 'acme-forms/entry-delete', object_type: 'ability', object_id: 0, object_title: '', object_url: '', summary: 'Run “Delete entry” (acme-forms/entry-delete)', args: { entry: 7 }, before_data: { plugin: 'acme-forms', kind: 'destructive' }, after_data: null, ...o } );
+if ( q.get( 'others' ) === 'rows' ) {
+	mcpPending.unshift( otherRow( 52, { status: 'pending', created_at: utc( 2 ) } ) );
+	mcpChanges.unshift( otherRow( 5, { ability: 'acme-forms/form-update', summary: 'Run “Update form” (acme-forms/form-update)', before_data: { plugin: 'acme-forms', kind: 'write' }, created_at: utc( 1 ) } ) );
+}
 mcpState.pending = mcpPending.length;
+
+// D14 (4b-2): GET/POST /admin/mcp/others, as WPD's #88 answers.
+const othersState = {
+	enabled: q.get( 'others' ) !== 'off',
+	sources: q.get( 'others' ) === '0' ? [] : [
+		{ id: 'woo-tools', label: 'Woo Tools', on: true, counts: { read: 3, write: 0, destructive: 0 }, abilities: [] },
+		{ id: 'acme-forms', label: 'Acme Forms', on: true, counts: { read: 2, write: 1, destructive: 1 }, abilities: [] },
+		{ id: 'seo-kit', label: 'SEO Kit', on: false, counts: { read: 0, write: 1, destructive: 0 }, abilities: [] },
+	],
+};
 
 /* 1.1 PR 6: the setup wizard's GET/POST /admin/setup (WPD). ?modules=mcp|chatbot|none: what's on. */
 const setupState = {
@@ -300,6 +316,14 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		const revoked = mcpApps.length;
 		mcpApps = [];
 		return { revoked };
+	}
+	if ( p === '/admin/mcp/others' && method === 'GET' ) return JSON.parse( JSON.stringify( othersState ) );
+	if ( p === '/admin/mcp/others' && method === 'POST' ) {
+		const src = ( body.sources || {} ) as Record< string, boolean >;
+		if ( Object.keys( src ).some( ( id ) => ! othersState.sources.some( ( x ) => x.id === id ) ) ) throw fail( 400, 'invalid_setting', 'Unknown plugin.' );
+		if ( 'enabled' in body ) othersState.enabled = !! body.enabled;
+		for ( const x of othersState.sources ) if ( x.id in src ) x.on = !! src[ x.id ];
+		return JSON.parse( JSON.stringify( othersState ) );
 	}
 	if ( p === '/admin/mcp/approvals' && method === 'GET' ) return mcpPending.map( ( r ) => ( { ...r } ) );
 	const appr = p.match( /^\/admin\/mcp\/approvals\/(\d+)$/ );

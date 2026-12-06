@@ -654,3 +654,13 @@
 	.flareo-admin.flareo-admin :is(.choice, .platform, .wizard__stepper-item--current, .wizard__panel, .live) { outline: 1px solid CanvasText; }
 	.flareo-admin.flareo-admin :is(.choice.is-on, .platform.is-on) { outline: 3px solid Highlight; }
 }
+
+/* D14 (4b-2): other plugins' abilities in the Safety card (DSGN mcp.css .other-abilities, .plugin-list). */
+.flareo-admin.flareo-admin .other-abilities { display: flex; flex-direction: column; gap: 10px; }
+.flareo-admin.flareo-admin .plugin-list { min-width: 0; margin: 0; padding: 4px 12px; border: 0; border-radius: 12px; background: var(--flareo-a-sunken); }
+.flareo-admin.flareo-admin .plugin-list__legend { float: left; width: 100%; padding: 8px 0 4px; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .plugin-list__item { clear: both; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 10px 0; border-top: 1px solid var(--flareo-a-border); cursor: pointer; }
+.flareo-admin.flareo-admin .plugin-list__name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.flareo-admin.flareo-admin .plugin-list__meta { display: block; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .plugin-list__empty { margin: 0; padding: 12px; border-radius: 12px; background: var(--flareo-a-sunken); font-size: var(--flareo-a-text-sm); color: var(--flareo-a-ink-muted); }
+@media (forced-colors: active) { .flareo-admin.flareo-admin :is(.plugin-list, .plugin-list__empty) { outline: 1px solid CanvasText; } }
