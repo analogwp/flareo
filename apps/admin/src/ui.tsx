@@ -2,7 +2,7 @@
  * Small React wrappers around the admin kit's markup (Alpha class names, styled by src/base.css since 1.0).
  * Screens compose these; they add no styles of their own.
  */
-import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Children, Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SPRITE, type IconName } from './icons';
 import { chatbotUrl, post, type ChatbotTab } from './api';
 import { __ } from '@wordpress/i18n';
@@ -132,6 +132,7 @@ export function Shell( { children, topbar = true, tab, nav }: { children: ReactN
 			{ topbar && tab && <ChatbotNav current={ tab } /> }
 			{ topbar && ! tab && nav }
 			{ children }
+			<ToastRegion />
 		</div>
 	);
 }
@@ -223,18 +224,104 @@ export function Notice( { kind = 'info', children }: { kind?: NoticeKind; childr
 	);
 }
 
-/** Transient result of an action (BIOS toast), gone after a few seconds. */
-export function Toast( { text, onDone, kind = 'success' }: { text: string; onDone: () => void; kind?: 'success' | 'danger' } ) {
-	useEffect( () => {
-		const t = window.setTimeout( onDone, 4000 );
-		return () => window.clearTimeout( t );
-	}, [ text, onDone ] );
+export type ToastKind = 'success' | 'danger' | 'info';
+export interface ToastInput {
+	text: string;
+	kind?: ToastKind;
+	detail?: string;
+	action?: { label: string; onClick: () => void };
+}
+type ToastItem = ToastInput & { id: number; leaving?: boolean };
+
+// One stack for the page (ARCH toast v2): newest at the bottom, at most 3; a 4th drops the oldest.
+let toasts: ToastItem[] = [];
+let toastId = 0;
+const toastSubs = new Set< () => void >();
+const setToasts = ( next: ToastItem[] ) => {
+	toasts = next;
+	toastSubs.forEach( ( f ) => f() );
+};
+const subscribeToasts = ( f: () => void ) => {
+	toastSubs.add( f );
+	return () => void toastSubs.delete( f );
+};
+
+/** Shows a toast in the page's toast region (bottom right). A repeat of a shown toast replaces it. */
+export function showToast( t: string | ToastInput ) {
+	const item: ToastItem = { kind: 'success', ...( typeof t === 'string' ? { text: t } : t ), id: ++toastId };
+	const live = toasts.filter( ( x ) => ! x.leaving && ! ( x.text === item.text && x.kind === item.kind ) );
+	setToasts( [ ...live.slice( -2 ), item ] );
+}
+
+function dismissToast( id: number ) {
+	if ( ! toasts.some( ( x ) => x.id === id && ! x.leaving ) ) return;
+	setToasts( toasts.map( ( x ) => ( x.id === id ? { ...x, leaving: true } : x ) ) );
+	window.setTimeout( () => setToasts( toasts.filter( ( x ) => x.id !== id ) ), 120 );
+}
+
+/** Where toasts show: fixed to the viewport's end corner, inside .flareo-admin (Shell mounts it once). */
+function ToastRegion() {
+	const list = useSyncExternalStore( subscribeToasts, () => toasts );
 	return (
-		<div className={ `toast toast--${ kind }` } role={ kind === 'danger' ? 'alert' : 'status' }>
-			<span className="toast__message">{ text }</span>
-			<button className="toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'flareo' ) } onClick={ onDone }>
+		<div className="toast-region">
+			{ list.map( ( t ) => (
+				<ToastCard key={ t.id } t={ t } />
+			) ) }
+		</div>
+	);
+}
+
+const TOAST_ICON: Record< ToastKind, IconName > = { success: 'circle-check', danger: 'alert-circle', info: 'info-circle' };
+
+/** One toast. Success and info leave after 5 s (paused on hover or focus); danger stays until dismissed. Focus never moves here. */
+function ToastCard( { t }: { t: ToastItem } ) {
+	const kind = t.kind ?? 'success';
+	const timed = kind !== 'danger';
+	const [ hover, setHover ] = useState( false );
+	const [ focus, setFocus ] = useState( false );
+	const paused = hover || focus;
+	const left = useRef( 5000 );
+	useEffect( () => {
+		if ( ! timed || paused || t.leaving ) return;
+		const start = Date.now();
+		const h = window.setTimeout( () => dismissToast( t.id ), left.current );
+		return () => {
+			window.clearTimeout( h );
+			left.current -= Date.now() - start;
+		};
+	}, [ timed, paused, t.leaving, t.id ] );
+	return (
+		<div
+			className={ `toast toast--${ kind }${ paused ? ' toast--paused' : '' }${ t.leaving ? ' toast--leaving' : '' }` }
+			role={ kind === 'danger' ? 'alert' : 'status' }
+			onMouseEnter={ () => setHover( true ) }
+			onMouseLeave={ () => setHover( false ) }
+			onFocus={ () => setFocus( true ) }
+			onBlur={ ( e ) => setFocus( e.currentTarget.contains( e.relatedTarget as Node | null ) ) }
+		>
+			<span className="toast__icon">
+				<Icon name={ TOAST_ICON[ kind ] } size="md" />
+			</span>
+			<div className="toast__body">
+				<span className="toast__title">{ t.text }</span>
+				{ t.detail && <span className="toast__detail">{ t.detail }</span> }
+				{ t.action && (
+					<button
+						className="toast__action"
+						type="button"
+						onClick={ () => {
+							t.action?.onClick();
+							dismissToast( t.id );
+						} }
+					>
+						{ t.action.label }
+					</button>
+				) }
+			</div>
+			<button className="modal__close toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'flareo' ) } onClick={ () => dismissToast( t.id ) }>
 				<Icon name="x" />
 			</button>
+			{ timed && <span className="toast__time" aria-hidden="true" /> }
 		</div>
 	);
 }

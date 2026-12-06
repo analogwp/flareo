@@ -12,7 +12,7 @@ import { adminPage, contextUrl, errorText, get, mcpOn, post, type ContextTab } f
 import { McpOff } from './McpScreen';
 import { Select } from './Select';
 import type { ContextAbility, OthersState } from './types';
-import { AppNotices, PageNav, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
+import { AppNotices, PageNav, LoadError, Notice, Shell, SkeletonRows, showToast, Toggle } from './ui';
 
 /**
  * D24 (DSGN ia-d19-spec; SMM 18 §9 D24): the categories, in DSGN's order, keyed by the server's area. An area the
@@ -370,7 +370,7 @@ const SOON: Record< 'skills' | 'rules', { text: string } > = {
 
 export function ContextScreen() {
 	const tab = currentTab();
-	const [ toast, setToast ] = useState( '' );
+	const setToast = showToast;
 	const nav = (
 		<PageNav
 			label={ __( 'Context', 'flareo' ) }
@@ -407,7 +407,6 @@ export function ContextScreen() {
 					</section>
 				) }
 			</div>
-			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
 		</Shell>
 	);
 }

@@ -12,7 +12,7 @@ import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import { Select, modelOptions } from './Select';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { Icon, LoadError, MakerCard, Modal, Notice, Row, SkeletonRows, Spinner } from './ui';
+import { Icon, LoadError, MakerCard, Modal, Notice, Row, SkeletonRows, showToast, Spinner } from './ui';
 
 type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
 const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
@@ -155,8 +155,12 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 				if ( r.ok && ! isNew ) {
 					// After Save + a passing Test the card closes to its row, focus on the row (SMM §13).
 					setOpen( null );
-					/* translators: %s: provider name. */
-					setToast( sprintf( __( '%s is connected.', 'flareo' ), labelOf( p ) ) );
+					showToast( {
+						/* translators: %s: provider name. */
+						text: sprintf( __( '%s is connected.', 'flareo' ), labelOf( p ) ),
+						/* translators: %s: seconds, e.g. 0.8. */
+						detail: sprintf( __( 'Answered in %s s.', 'flareo' ), ( r.latency_ms / 1000 ).toLocaleString( undefined, { maximumFractionDigits: 1 } ) ),
+					} );
 					setFocus( `flareo-prow-${ p.id }` );
 				}
 			} }

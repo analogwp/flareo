@@ -12,7 +12,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { errorText, get, post } from './api';
 import { PROVIDER_LABELS } from './Providers';
 import type { McpApp, PluginData, ProviderId, ProviderInfo, SettingsResponse } from './types';
-import { AppNotices, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Toast } from './ui';
+import { AppNotices, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, showToast } from './ui';
 import { setupUrl } from './WizardScreen';
 
 type Module = 'mcp' | 'chatbot' | 'assistant';
@@ -39,7 +39,7 @@ export function PluginSettingsScreen() {
 	const [ plugin, setPlugin ] = useState< PluginData | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
-	const [ toast, setToast ] = useState< { text: string; kind: 'success' | 'danger' } | null >( null );
+	const setToast = showToast;
 	useEffect( () => {
 		Promise.all( [ get< Features >( '/features' ), get< PluginData >( '/admin/plugin' ) ] ).then(
 			( [ f, p ] ) => {
@@ -101,7 +101,6 @@ export function PluginSettingsScreen() {
 					</div>
 				) }
 			</div>
-			{ toast && <Toast text={ toast.text } kind={ toast.kind } onDone={ () => setToast( null ) } /> }
 		</Shell>
 	);
 }

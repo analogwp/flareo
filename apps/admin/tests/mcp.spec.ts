@@ -102,7 +102,7 @@ test( 'connected apps: who each acts as, Read / Edit access, Change access, Revo
 	await edit.check();
 	await change.getByRole( 'button', { name: 'Save' } ).click();
 	await expect( change ).toBeHidden();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Claude’s access is now Edit.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Claude’s access is now Edit.' );
 	await expect( table.locator( 'tbody tr' ).first().locator( '.badge' ) ).toHaveText( 'Edit' );
 	await expect( page.getByRole( 'button', { name: 'Change access: Claude' } ) ).toBeFocused();
 	expect( ( await posted( page, '/admin/mcp/apps/1/a1b2c3d4e5f60718' ) )[ 0 ].data ).toEqual( { scope: [ 'edit' ] } );
@@ -111,7 +111,7 @@ test( 'connected apps: who each acts as, Read / Edit access, Change access, Revo
 	await expect( dialog ).toContainText( 'loses access' );
 	await dialog.getByRole( 'button', { name: 'Revoke' } ).click();
 	await expect( table.locator( 'tbody tr' ) ).toHaveCount( 1 );
-	await expect( page.locator( '.toast' ) ).toContainText( 'Cursor is disconnected.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Cursor is disconnected.' );
 	expect( ( await posted( page, '/admin/mcp/apps/2/0f1e2d3c4b5a6978' ) )[ 0 ].method ).toBe( 'DELETE' );
 } );
 
@@ -168,7 +168,7 @@ test( 'adapter absent: Install replaces the URL and steps, and uses WordPress\'s
 	await expect( page.locator( '.steps' ) ).toHaveCount( 0 );
 	await page.getByRole( 'button', { name: 'Install MCP Adapter' } ).click();
 	// The page reloads (the endpoint only exists on a new request) and says so once.
-	await expect( page.locator( '.toast' ) ).toContainText( 'MCP Adapter is active.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'MCP Adapter is active.' );
 } );
 
 test( 'adapter install fails: the error from WordPress, and Try again', async ( { page } ) => {
@@ -243,7 +243,7 @@ test( 'Change log: the details drawer shows the diff; undo, and the conflict mod
 	const modal = page.getByRole( 'dialog', { name: 'Undo Claude\'s change?' } );
 	await expect( modal ).toContainText( 'by Sam Editor' );
 	await modal.getByRole( 'button', { name: 'Undo anyway' } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Change undone.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Change undone.' );
 	const undos = await posted( page, '/admin/mcp/changes/1/undo' );
 	expect( undos.map( ( c ) => c.data ) ).toEqual( [ {}, { force: true } ] );
 	await expect( page.locator( '.list-table tbody tr' ).first() ).toContainText( 'Undone' );

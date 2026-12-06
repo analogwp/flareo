@@ -157,7 +157,7 @@ test( 'Other plugins\' abilities (moved from Safety): sorted, with what each can
 	await expect( list.locator( '.plugin-list__name' ) ).toHaveText( [ 'Acme Forms', 'SEO Kit', 'Woo Tools' ] );
 	await expect( list.locator( '.plugin-list__meta' ) ).toHaveText( [ '4 abilities · 2 make changes', '1 ability · 1 makes changes', '3 abilities · read-only' ] );
 	await list.getByRole( 'checkbox', { name: /Acme Forms/ } ).uncheck();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Acme Forms’s abilities are hidden from apps.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Acme Forms’s abilities are hidden from apps.' );
 	await expect( list.getByRole( 'checkbox', { name: /Acme Forms/ } ) ).not.toBeChecked();
 	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { sources: { 'acme-forms': false } } ] );
 } );
@@ -165,7 +165,7 @@ test( 'Other plugins\' abilities (moved from Safety): sorted, with what each can
 test( 'Other plugins\' abilities: off hides the list and keeps the choices; empty when none share; hidden for non-admins', async ( { page } ) => {
 	await open( page );
 	await others( page ).locator( 'label.toggle' ).filter( { hasText: /^Other plugins’ abilities/ } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Other plugins’ abilities are off.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Other plugins’ abilities are off.' );
 	await expect( others( page ).getByRole( 'group' ) ).toHaveCount( 0 );
 	await expect( others( page ) ).toContainText( 'Your plugin choices are kept for when you turn it back on' );
 	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { enabled: false } ] );

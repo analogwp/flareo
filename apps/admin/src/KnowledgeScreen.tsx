@@ -19,7 +19,7 @@ import {
 	type ReadFile,
 } from './knowledge-files';
 import type { KnowledgeEntry, KnowledgeImportResult, KnowledgeList } from './types';
-import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, Toast, Toggle, focusOpener } from './ui';
+import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, showToast, Toggle, focusOpener } from './ui';
 import { IndexPanelView, LeftOutNotice, useIndexStatus } from './IndexStatus';
 import { Select } from './Select';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -62,7 +62,7 @@ export function KnowledgeScreen() {
 	const [ bulk, setBulk ] = useState< Bulk >( '' );
 	const [ panel, setPanel ] = useState< Panel >( () => ( editParam() ? { kind: 'edit', id: editParam() } : null ) );
 	const [ deleting, setDeleting ] = useState< { ids: number[]; title?: string } | null >( null );
-	const [ toast, setToast ] = useState( '' );
+	const setToast = showToast;
 	const [ busy, setBusy ] = useState( false );
 	const [ tick, setTick ] = useState( 0 );
 
@@ -438,11 +438,6 @@ export function KnowledgeScreen() {
 				</aside>
 				</div>
 			</div>
-			{ toast && (
-				<div className="knowledge__toast">
-					<Toast text={ toast } onDone={ () => setToast( '' ) } />
-				</div>
-			) }
 			{ panel?.kind === 'edit' && (
 				<EntryDrawer
 					key={ `edit-${ panel.id }` }

@@ -5,7 +5,7 @@ import { LivePreview, pickedThumbs } from './Preview';
 import { SetupScreen } from './SetupScreen';
 import type { IconName } from './icons';
 import type { CheckStep, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
 import { ProviderPicker } from './Providers';
 import { IndexPanel, SearchRows } from './IndexStatus';
 import { UsageRows } from './Usage';
@@ -52,7 +52,7 @@ export function SettingsScreen() {
 	const [ data, setData ] = useState< SettingsResponse | null >( null );
 	const [ draft, setDraft ] = useState< Draft >( {} );
 	const [ error, setError ] = useState( '' );
-	const [ saved, setSaved ] = useState( '' );
+	const setSaved = showToast;
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
@@ -79,7 +79,6 @@ export function SettingsScreen() {
 		setAttempt( ( n ) => n + 1 );
 	};
 
-	const clearSaved = useCallback( () => setSaved( '' ), [] );
 
 	if ( ! data ) {
 		return <SettingsLoading error={ error } onRetry={ retry } />;
@@ -179,7 +178,6 @@ export function SettingsScreen() {
 					</div>
 				</div>
 			) }
-			{ saved && ! dirty && <Toast text={ saved } onDone={ clearSaved } /> }
 		</Shell>
 	);
 }
