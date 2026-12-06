@@ -64,11 +64,13 @@ process.on( 'SIGTERM', () => process.exit( 143 ) );
 
 // D11: --modules-off runs tests/php/modules-off with the AI Chatbot off, --mcp-off tests/php/mcp-off with
 // the MCP Server off (FLAREO_TESTS_MODULES_OFF); --adapter runs tests/php/adapter with the real MCP Adapter
-// (npm run test:adapter:fetch puts it in tests/.cache/mcp-adapter).
+// (npm run test:adapter:fetch puts it in tests/.cache/mcp-adapter); --woo runs tests/php/woo with WooCommerce
+// (tests/bin/fetch-woocommerce.mjs puts it in tests/.cache/woocommerce).
 const SUITES = {
 	'--modules-off': { config: 'tests/phpunit.modules-off.xml', env: [ 'FLAREO_TESTS_MODULES_OFF=chatbot' ] },
 	'--mcp-off': { config: 'tests/phpunit.mcp-off.xml', env: [ 'FLAREO_TESTS_MODULES_OFF=mcp', 'FLAREO_TESTS_MCP_ADAPTER=1' ] },
 	'--adapter': { config: 'tests/phpunit.adapter.xml', env: [ 'FLAREO_TESTS_MCP_ADAPTER=1' ] },
+	'--woo': { config: 'tests/phpunit.woo.xml', env: [ 'FLAREO_TESTS_WOO=1' ] },
 };
 const suite = Object.keys( SUITES ).find( ( flag ) => process.argv.includes( flag ) );
 const modulesOff = '--modules-off' === suite || '--mcp-off' === suite;

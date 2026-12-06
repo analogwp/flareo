@@ -49,6 +49,16 @@ tests_add_filter(
 			}
 			require_once $p21_flareo_adapter;
 		}
+		// tests/php/woo: WooCommerce, for the product abilities (npm run test:adapter fetches it into
+		// tests/.cache/woocommerce).
+		if ( getenv( 'FLAREO_TESTS_WOO' ) ) {
+			$p21_flareo_woo = dirname( __DIR__ ) . '/.cache/woocommerce/woocommerce.php';
+			if ( ! file_exists( $p21_flareo_woo ) ) {
+				echo 'WooCommerce is missing: run node tests/bin/fetch-woocommerce.mjs.' . PHP_EOL; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI.
+				exit( 1 );
+			}
+			require_once $p21_flareo_woo;
+		}
 		require_once dirname( __DIR__, 2 ) . '/flareo.php';
 	}
 );
@@ -57,6 +67,11 @@ require_once $p21_flareo_tests_dir . '/includes/bootstrap.php';
 
 foreach ( glob( __DIR__ . '/support/class-integration-*.php' ) as $p21_flareo_support ) {
 	require_once $p21_flareo_support;
+}
+
+// WooCommerce's tables and roles, as activating it does.
+if ( getenv( 'FLAREO_TESTS_WOO' ) ) {
+	\WC_Install::install();
 }
 
 // What activating the plugin runs: tables, capabilities, the purge job.

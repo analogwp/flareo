@@ -56,6 +56,7 @@ final class Tools {
 		Tools\Option_Tools::class,
 		Tools\Extension_Tools::class,
 		Tools\Seo_Tools::class,
+		Tools\Woo_Tools::class,
 	);
 
 	/**
