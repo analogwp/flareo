@@ -262,13 +262,34 @@ let mcpPending = q.get( 'approvals' ) === '0' ? [] : [
 ];
 mcpState.pending = mcpPending.length;
 
+/* 1.1 PR 6: the setup wizard's GET/POST /admin/setup (WPD). ?modules=mcp|chatbot|none: what's on. */
+const setupState = {
+	modules: { mcp: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'mcp' ) : true, chatbot: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'chatbot' ) : true },
+	progress: { step: 'features', skipped: [] as string[] },
+	done: false,
+	user: { login: 'rio', display_name: 'Rio Admin', email: 'rio@example.com' },
+	post_types: [ { name: 'page', label: 'Pages' }, { name: 'post', label: 'Posts' }, { name: 'product', label: 'Products' } ],
+	home_url: 'https://example.com/',
+};
+// ?connect=after: a new app shows up on the third poll (the wizard's live status).
+let appPolls = 0;
+
 function mcpRoute( p: string, method: string, url: URL, body: Record< string, unknown > ): unknown {
+	if ( p === '/admin/setup' && method === 'GET' ) return JSON.parse( JSON.stringify( setupState ) );
+	if ( p === '/admin/setup' && method === 'POST' ) {
+		Object.assign( setupState, body );
+		return JSON.parse( JSON.stringify( setupState ) );
+	}
 	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( { ...mcpState, pending: mcpPending.length } ) );
 	if ( p === '/admin/mcp/settings' && method === 'POST' ) {
 		Object.assign( mcpState.settings, body );
 		return { ...mcpState.settings };
 	}
-	if ( p === '/admin/mcp/apps' && method === 'GET' ) return mcpApps.map( ( a ) => ( { ...a } ) );
+	if ( p === '/admin/mcp/apps' && method === 'GET' ) {
+		appPolls++;
+		if ( q.get( 'connect' ) === 'after' && appPolls === 3 ) mcpApps.push( { id: 'c0ffee00c0ffee00', user_id: 1, user: 'Rio Admin', client_name: 'Claude Code', verified: 'localhost', scope: [ 'flareo.read', 'flareo.write' ], created: nowSec(), last_used: nowSec(), expires: nowSec() + 86400 * 30 } );
+		return mcpApps.map( ( a ) => ( { ...a } ) );
+	}
 	const app = p.match( /^\/admin\/mcp\/apps\/(\d+)\/([0-9a-f]{16})$/ );
 	if ( app && method === 'DELETE' ) {
 		mcpApps = mcpApps.filter( ( a ) => ! ( a.id === app[ 2 ] && String( a.user_id ) === app[ 1 ] ) );
@@ -315,7 +336,10 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
 	}
 	if ( p === '/admin/mcp/self-test/fix' && method === 'POST' ) return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
-	if ( p === '/features' && method === 'POST' ) return { module: body.module, on: !! body.on };
+	if ( p === '/features' && method === 'POST' ) {
+		if ( body.module === 'mcp' || body.module === 'chatbot' ) setupState.modules[ body.module ] = !! body.on;
+		return { module: body.module, on: !! body.on };
+	}
 	// WordPress core's plugin installer (behind install_plugins + activate_plugins); never a Flareo route.
 	if ( p === '/wp/v2/plugins' && method === 'POST' ) {
 		if ( q.get( 'install' ) === 'fail' ) throw fail( 500, 'folder_exists', 'Destination folder already exists.' );
@@ -350,7 +374,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	const body = ( data || {} ) as Record< string, unknown >;
 
 	if ( p === '/admin/settings' && method === 'GET' ) return JSON.parse( JSON.stringify( settingsState ) );
-	if ( p.startsWith( '/admin/mcp' ) || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
+	if ( p.startsWith( '/admin/mcp' ) || p === '/admin/setup' || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
 		const r = mcpRoute( p, method, url, body );
 		if ( r !== undefined ) return r;
 	}
@@ -431,6 +455,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			if ( id === 'compatible' && ! compatibleReady() ) return { ok: false, code: 'not_configured', message: 'Base URL and model are needed.', latency_ms: 0 };
 			if ( id !== 'compatible' && ! st[ id + '_key' ].set ) return { ok: false, code: 'no_key', message: 'No API key.', latency_ms: 0 };
 			if ( q.get( 'test' ) === 'fail' ) return { ok: false, code: 'status_401', message: 'Invalid API key.', latency_ms: 312 };
+			if ( q.get( 'test' ) === 'unreachable' ) return { ok: false, code: 'http_request_failed', message: 'cURL error 28: Connection timed out.', latency_ms: 10000 };
 			return { ok: true, code: 'ok', message: '', latency_ms: 640 };
 		}
 		if ( id !== 'compatible' ) return { models: REGISTRY[ id ] };

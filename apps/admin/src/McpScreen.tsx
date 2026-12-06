@@ -380,7 +380,7 @@ function ConnectCard( { state }: { state: McpState } ) {
 
 /** One numbered step: its text, where <path>…</path> marks a menu path ("Settings → Connectors", set in 600), then
  *  any code block. */
-function Step( { text, children }: { text: string; children?: ReactNode } ) {
+export function Step( { text, children }: { text: string; children?: ReactNode } ) {
 	return (
 		<li className="steps__item">
 			<div className="steps__body">
@@ -391,7 +391,7 @@ function Step( { text, children }: { text: string; children?: ReactNode } ) {
 	);
 }
 
-function CodeBlock( { code, label }: { code: string; label: string } ) {
+export function CodeBlock( { code, label }: { code: string; label: string } ) {
 	return (
 		<div className="code-block">
 			<pre className="code-block__pre" tabIndex={ 0 }>
@@ -405,7 +405,7 @@ function CodeBlock( { code, label }: { code: string; label: string } ) {
 }
 
 /** Letter tile + name + host (never a logo an app sends: anyone can claim any name). */
-function ClientId( { name, host }: { name: string; host?: string } ) {
+export function ClientId( { name, host }: { name: string; host?: string } ) {
 	const letter = ( name.trim().charAt( 0 ) || '?' ).toUpperCase();
 	return (
 		<span className="client">
