@@ -15,7 +15,6 @@ use P21\Flareo\Mcp\Caps;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Self_Test;
-use P21\Flareo\Mcp\Tools\Seo_Tools;
 use P21\Flareo\Mcp\Server;
 use P21\Flareo\Mcp\Rest_Controller;
 
@@ -34,7 +33,6 @@ final class Mcp {
 		Rest_Controller::hooks();
 		Admin_Ui::hooks();
 		Self_Test::hooks();
-		Seo_Tools::hooks(); // The SEO fields Flareo keeps when no SEO plugin runs, printed in the page head.
 		add_action( 'plugins_loaded', array( Server::class, 'boot' ), 20 );
 		add_action( 'init', array( self::class, 'schedule' ) );
 		add_action( Changes::CRON, array( Changes::class, 'daily' ) );

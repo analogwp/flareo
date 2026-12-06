@@ -129,6 +129,10 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		foreach ( array( 'p21_flareo_chat_name', 'p21_flareo_chat_avatar', 'p21_flareo_avatar_copy', 'p21_flareo_avatar_status', 'p21_flareo_optin_state' ) as $p21_flareo_meta ) {
 			delete_metadata( 'user', 0, $p21_flareo_meta, '', true );
 		}
+		// Flareo's own SEO fields (1.1, set through the MCP Server; Seo_Meta::KEYS). An SEO plugin's fields stay.
+		foreach ( array( 'title', 'description', 'focus_keyword', 'canonical', 'noindex' ) as $p21_flareo_seo ) {
+			delete_post_meta_by_key( '_p21_flareo_seo_' . $p21_flareo_seo );
+		}
 		$p21_flareo_uploads = wp_get_upload_dir();
 		$p21_flareo_avatars = trailingslashit( (string) $p21_flareo_uploads['basedir'] ) . 'flareo/avatars';
 		foreach ( (array) glob( $p21_flareo_avatars . '/*' ) as $p21_flareo_file ) {

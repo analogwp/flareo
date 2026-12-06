@@ -12,6 +12,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Mcp\Tools;
 
 use P21\Flareo\Mcp\Tools;
+use P21\Flareo\Seo_Meta;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,13 +40,7 @@ final class Seo_Tools extends Group {
 			'canonical'     => 'rank_math_canonical_url',
 			'noindex'       => 'rank_math_robots',
 		),
-		'flareo'   => array(
-			'title'         => '_p21_flareo_seo_title',
-			'description'   => '_p21_flareo_seo_description',
-			'focus_keyword' => '_p21_flareo_seo_focus_keyword',
-			'canonical'     => '_p21_flareo_seo_canonical',
-			'noindex'       => '_p21_flareo_seo_noindex',
-		),
+		'flareo'   => Seo_Meta::KEYS,
 	);
 
 	/** What the audit flags (search engines cut longer ones; shorter descriptions say little). */
@@ -55,55 +50,17 @@ final class Seo_Tools extends Group {
 	private const THIN_WORDS      = 300;
 
 	/**
-	 * The front end, for Flareo's own fields (only with no SEO plugin: theirs print their own).
-	 */
-	public static function hooks(): void {
-		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 20 );
-		add_action( 'wp_head', array( self::class, 'head' ), 1 );
-		add_filter( 'wp_robots', array( self::class, 'robots' ) );
-		add_filter( 'get_canonical_url', array( self::class, 'canonical' ), 10, 2 );
-	}
-
-	/** SEO plugins Flareo can't write to: their constant => name. With one active, Flareo neither writes nor prints. */
-	private const OTHERS = array(
-		'SEOPRESS_VERSION'          => 'SEOPress',
-		'THE_SEO_FRAMEWORK_VERSION' => 'The SEO Framework',
-		'SLIM_SEO_VER'              => 'Slim SEO',
-		'SQ_VERSION'                => 'Squirrly SEO',
-	);
-
-	/**
-	 * Which SEO plugin holds the fields: yoast, rankmath, aioseo, other (an SEO plugin Flareo can't write to),
-	 * or flareo (none active). Filterable.
+	 * Which SEO plugin holds the fields (Core decides it, as the front end does).
 	 */
 	public static function plugin(): string {
-		$plugin = 'flareo';
-		if ( defined( 'WPSEO_VERSION' ) ) {
-			$plugin = 'yoast';
-		} elseif ( defined( 'RANK_MATH_VERSION' ) ) {
-			$plugin = 'rankmath';
-		} elseif ( defined( 'AIOSEO_VERSION' ) ) {
-			$plugin = 'aioseo';
-		} elseif ( '' !== self::other() ) {
-			$plugin = 'other';
-		}
-		$plugin = (string) apply_filters( 'p21_flareo_seo_plugin', $plugin );
-		if ( 'aioseo' === $plugin && ! class_exists( '\AIOSEO\Plugin\Common\Models\Post' ) ) {
-			$plugin = 'other'; // Not the All in One SEO Flareo knows.
-		}
-		return in_array( $plugin, array( 'yoast', 'rankmath', 'aioseo', 'flareo', 'other' ), true ) ? $plugin : 'flareo';
+		return Seo_Meta::plugin();
 	}
 
 	/**
 	 * The name of an active SEO plugin Flareo can't write to, or ''.
 	 */
 	private static function other(): string {
-		foreach ( self::OTHERS as $constant => $name ) {
-			if ( defined( $constant ) ) {
-				return $name;
-			}
-		}
-		return '';
+		return Seo_Meta::other();
 	}
 
 	/**
@@ -531,70 +488,5 @@ final class Seo_Tools extends Group {
 		$out['summary'] = $counts;
 		$out['note']    = 'total counts all published items; items lists only this page\'s ones with issues. duplicate_title compares within this page.';
 		return $out;
-	}
-
-	/* ------------------------------------------------- the front end (flareo only) */
-
-	/**
-	 * Flareo's field for the post being shown, when Flareo holds them.
-	 *
-	 * @param string $field Field.
-	 */
-	private static function current( string $field ): string {
-		if ( ! is_singular() || 'flareo' !== self::plugin() ) {
-			return '';
-		}
-		return (string) get_post_meta( (int) get_queried_object_id(), self::META['flareo'][ $field ], true );
-	}
-
-	/**
-	 * The document title.
-	 *
-	 * @param mixed $title Title so far.
-	 * @return mixed
-	 */
-	public static function document_title( $title ) {
-		$own = self::current( 'title' );
-		return '' !== $own ? $own : $title;
-	}
-
-	/**
-	 * The meta description.
-	 */
-	public static function head(): void {
-		$description = self::current( 'description' );
-		if ( '' !== $description ) {
-			echo '<meta name="description" content="' . esc_attr( $description ) . '" />' . "\n";
-		}
-	}
-
-	/**
-	 * Noindex.
-	 *
-	 * @param array<string, mixed> $robots Directives.
-	 * @return array<string, mixed>
-	 */
-	public static function robots( $robots ): array {
-		$robots = (array) $robots;
-		if ( '' !== self::current( 'noindex' ) ) {
-			$robots['noindex'] = true;
-			unset( $robots['max-image-preview'] );
-		}
-		return $robots;
-	}
-
-	/**
-	 * The canonical URL.
-	 *
-	 * @param mixed    $url  URL.
-	 * @param \WP_Post $post Post.
-	 * @return mixed
-	 */
-	public static function canonical( $url, $post = null ) {
-		if ( 'flareo' !== self::plugin() || ! $post instanceof \WP_Post ) {
-			return $url;
-		}
-		$own = (string) get_post_meta( $post->ID, self::META['flareo']['canonical'], true );
-		return '' !== $own ? $own : $url;
 	}
 }
