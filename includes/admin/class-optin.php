@@ -1,6 +1,7 @@
 <?php
 /**
- * The Freemius opt-in screen's text (Stage 0, PLAN §9): what is shared, what never is, and that AnalogWP may email opted-in admins.
+ * The Freemius opt-in around the SDK's own screen: the F1 guard on its return, its notices only on Flareo screens, and a
+ * failed opt-in that ends in a notice, not a fatal error.
  *
  * @package P21\Flareo
  */
@@ -12,25 +13,18 @@ namespace P21\Flareo\Admin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Replaces the SDK's default opt-in copy ("…educational content, and occasional offers…"). The list
- * matches what Freemius SDK 2.13 sends after an opt-in with this plugin's settings: the profile, site and
- * events permissions, plus the plugins-and-themes list only when the admin leaves that switch on.
- * Marketing email is stated in the text; the SDK's newsletter permission stays hidden (in SDK 2.13.5 the free
- * opt-in form never posts that switch, so showing it would promise a choice that isn't sent). Skip stays.
+ * The opt-in screen is the SDK's standard one, with its own text and expandable permissions list (owner, 1.0.1:
+ * our longer custom copy put people off; the SDK default already names the update emails, offers and the
+ * diagnostic data). Nothing here changes what is shown. Skip stays, and Flareo works the same either way (D14).
  */
 final class Optin {
 
 	/**
-	 * Hook the texts into the plugin's Freemius instance.
+	 * Hook the guard, the notices and the cleanup into the plugin's Freemius instance.
 	 *
 	 * @param \Freemius $fs The SDK instance.
 	 */
 	public static function hooks( $fs ): void {
-		$fs->add_filter( 'connect-header', array( self::class, 'header' ) );
-		$fs->add_filter( 'connect-header_on-update', array( self::class, 'header' ) );
-		$fs->add_filter( 'connect_message', array( self::class, 'message' ) );
-		$fs->add_filter( 'connect_message_on_update', array( self::class, 'message_on_update' ) );
-		$fs->add_filter( 'permission_user_tooltip', array( self::class, 'profile_tooltip' ) );
 		$fs->add_filter( 'show_admin_notice', array( self::class, 'only_on_flareo_screens' ) );
 		self::$fs           = $fs;
 		self::$activate_new = $fs->get_unique_affix() . '_activate_new';
@@ -556,43 +550,5 @@ final class Optin {
 	public static function only_on_flareo_screens( $show ): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; nothing is changed.
 		return true === $show && ( 'flareo' === $page || str_starts_with( $page, 'flareo-' ) );
-	}
-
-	/**
-	 * The heading, as HTML (the SDK prints it as is).
-	 */
-	public static function header(): string {
-		return '<h2 style="text-align: center">' . esc_html__( 'Share basic usage data with AnalogWP?', 'flareo' ) . '</h2>';
-	}
-
-	/**
-	 * The plain text of the message (tests and the report read this).
-	 */
-	public static function text(): string {
-		return __( 'You can share basic usage data with AnalogWP through Freemius, the service we use for it. It helps us find and fix compatibility problems.', 'flareo' )
-			. ' ' . __( 'If you allow it, Freemius receives: your WordPress user\'s first and last name and email address; this site\'s address and title, its language, and its WordPress and PHP versions; the Flareo AI and Freemius SDK versions; and whether Flareo AI is active, deactivated or uninstalled (with your reason, if you give one). The list of installed plugins and themes (names, slugs, versions, active or not) is shared only if you leave that switch on below.', 'flareo' )
-			. ' ' . __( 'Your site content, your AI provider keys and your visitors\' chats are never shared. If you opt in, AnalogWP may also email you about Flareo AI updates, tips and offers.', 'flareo' )
-			. ' ' . __( 'Skip shares nothing, and Flareo AI works the same either way. You can opt out at any time from the Plugins screen.', 'flareo' );
-	}
-
-	/**
-	 * The message, as HTML.
-	 */
-	public static function message(): string {
-		return esc_html( self::text() );
-	}
-
-	/**
-	 * The message for sites that update from Flareo 0.5.0 (the confetti plugin), as HTML.
-	 */
-	public static function message_on_update(): string {
-		return esc_html( __( 'Flareo is now Flareo AI, a chat box for your site.', 'flareo' ) . ' ' . self::text() );
-	}
-
-	/**
-	 * The profile permission's tooltip, in our words (it names the emails plainly).
-	 */
-	public static function profile_tooltip(): string {
-		return __( 'So AnalogWP can reply if you contact us, and email you about Flareo AI updates, tips and offers.', 'flareo' );
 	}
 }
