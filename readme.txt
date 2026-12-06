@@ -51,10 +51,9 @@ Big jobs are split up so they don't time out on shared hosting: bulk WooCommerce
 
 * **Every app needs your approval to connect.** No AI app can do anything on your site until you approve it on your WordPress screen.
 * **Read, Edit or both, per app.** When you approve an app, tick Read (it can look at your site), Edit (it can change anything you can change on this site), or both. Both are ticked by default. Change an app's access any time without reconnecting. WordPress roles still apply: an app connected by an Editor can only do what an Editor can. Passwords and keys always stay hidden.
-* **Change log with undo:** every change your AI app makes is logged with what it looked like before and after, and most changes can be undone from the change log. Permanent deletes and plugin or theme installs and updates can't be undone there. The log keeps 90 days by default (administrators can choose 30, 90 or 365 days in Flareo AI → Connections → MCP Server), up to the newest 10,000 changes.
+* **Change log with undo:** every change your AI app makes is logged with what it looked like before and after, and most changes can be undone from the change log. Permanent deletes and plugin or theme installs and updates can't be undone there.
 * **Your permissions, never more:** each app acts as the WordPress user who approved it, and can't do anything that user can't do in wp-admin.
 * **Secrets stay hidden:** passwords, API keys, tokens, salts and similar values are masked when an AI app reads them, and a masked value can never be written back.
-* **Short-lived sign-ins:** an app's access token lasts 1 hour and its refresh token 30 days.
 * **Revoke any time:** see every connected app in Flareo AI → Connections → MCP Server or in your user profile, and revoke it with one click.
 * **Connection check:** a built-in check, also in Site Health, tells you if your host blocks the connection and how to fix it.
 
@@ -74,7 +73,7 @@ The chatbot runs on an API key from OpenAI, Anthropic (Claude), Google (Gemini),
 
 = One place for your AI provider keys =
 
-Add your AI provider and API key once in Flareo AI → Connections → API Providers, and test it there. Features pick a provider and model from that list, so a key is never entered twice. Keys are stored encrypted, and the site-wide monthly spending cap lives on the same page. MCP Server doesn't need a key: it uses your own AI app.
+Add your AI provider and API key once in Flareo AI → Connections → API Providers, and test it there. Features pick a provider and model from that list, so a key is never entered twice. The site-wide monthly spending cap lives on the same page. MCP Server doesn't need a key: it uses your own AI app.
 
 Keys from Flareo AI 1.0 move over on their own. On WordPress 7.0 and later, a key saved in Settings → Connectors works too.
 
@@ -93,11 +92,9 @@ Flareo AI is free forever. Every feature is in this plugin, and there will never
 = Private by default =
 
 * Nothing goes to AnalogWP. Flareo AI has no server of its own.
-* MCP Server is on, but no AI app can do anything until an administrator approves it on this site. What your AI app reads or changes goes to the company behind that app, under your own account with it.
-* The site itself contacts no outside service until you connect an AI provider, turn on a feature that uses one, or ask it to install something. Each one is listed under External services.
-* API keys are stored encrypted. The change log stays on your site, with secrets masked.
-* Conversations stay in your WordPress database, and old ones are deleted automatically. Visitor IP addresses are never stored; rate limits keep only a hash that changes every day.
-* Works with the WordPress personal data export and erase tools.
+* No AI app can do anything until an administrator approves it on this site.
+* The site contacts no outside service until you connect an AI provider, turn on a feature that uses one, or ask it to install something.
+* Chats stay in your WordPress database, and visitor IP addresses are never stored. Details: https://github.com/analogwp/flareo/blob/main/privacy-readme.md
 
 = Light on your pages =
 
@@ -142,7 +139,7 @@ Yes. Claude.ai and Claude Desktop connect with your site's address and a one-cli
 
 = Do I need another plugin for MCP? =
 
-Only for MCP. MCP Server runs on MCP Adapter, a free plugin made by WordPress.org. Flareo AI never installs it on its own: you click Install in Flareo AI → Connections → MCP Server or in the setup wizard. The chatbot doesn't need it, so sites that only use the chatbot never get it. If you delete Flareo AI, MCP Adapter stays, because other plugins may use it. Its own default server then turns back on for logged-in users, so deactivate MCP Adapter too if nothing else uses it.
+Only for MCP. MCP Server runs on MCP Adapter, a free plugin made by WordPress.org. Flareo AI never installs it on its own: you click Install in Flareo AI → Connections → MCP Server or in the setup wizard. The chatbot doesn't need it, so sites that only use the chatbot never get it. If you delete Flareo AI, MCP Adapter stays; deactivate it too if nothing else uses it.
 
 = Do I need an API key? =
 
@@ -162,7 +159,7 @@ Yes, through your SEO plugin. SEO plugins such as Yoast SEO, Rank Math and All i
 
 = Can I undo a change? =
 
-Most changes, yes. Open Flareo AI → Connections → Change log and undo the change. Some can't be undone there: permanent deletes (including deleting a user), password changes, custom fields whose key looks secret (they're masked in the log), plugin or theme installs and updates (deactivate or roll those back yourself), other plugins' changes, and rebuilding the chatbot's knowledge. Keep backups for those. The log keeps 90 days by default, up to the newest 10,000 changes.
+Most changes, yes. Open Flareo AI → Connections → Change log and undo the change. Some can't be undone there: permanent deletes (including deleting a user), password changes, custom fields whose key looks secret (they're masked in the log), plugin or theme installs and updates (deactivate or roll those back yourself), other plugins' changes, and rebuilding the chatbot's knowledge. Keep backups for those.
 
 = Does anything pass through your servers? =
 
@@ -212,10 +209,6 @@ Any AI model can be wrong. Flareo AI tells the model to answer from your pages a
 
 The visitor can send their question to your team by email from the chat window. You choose the address in Flareo AI → AI Chatbot → Settings → Human support.
 
-= Is Flareo AI GDPR compliant? =
-
-Compliance depends on how you run your site, but Flareo AI gives you the tools: conversations stay in your own database, visitor IP addresses are never stored, old chats are deleted after the retention period you set, and the WordPress export and erase tools include Flareo AI's chats. Visitors' questions go to the AI provider you choose, and conversations your AI app reads over MCP go to that app's company, so name them in your privacy policy.
-
 = Will it slow down my site? =
 
 Pages without the chat load nothing from Flareo AI, and features you turn off load nothing at all. Where the chat is on, a small loader comes first, and the rest loads only when a visitor opens the chat.
@@ -224,92 +217,31 @@ Pages without the chat load nothing from Flareo AI, and features you turn off lo
 
 Ask in the Flareo AI support forum here on WordPress.org: https://wordpress.org/support/plugin/flareo/. Report security issues privately to hello@analogwp.com instead, never in the forum.
 
-= Does Flareo AI collect usage data? =
-
-Only if you agree. After activation, a screen asks whether you want to share basic usage data with AnalogWP through Freemius. You can skip it, and nothing is sent unless you opt in. Nothing about your MCP use is ever sent. If you opt in, AnalogWP may also email you about Flareo AI updates, tips and offers. See "External services".
-
 == External services ==
 
-Flareo AI sends nothing to AnalogWP. The site contacts an outside service only when you connect an AI provider (or one is set in Settings → Connectors), add team members without a picture, turn on Spam protection or SMTP, opt in to usage data, click Install MCP Adapter, or let a connected AI app install a plugin or add an image from a web address. It never sends a visitor's name or email address to these services; only hand-off emails, through your own mail server, carry them. Full details: https://github.com/analogwp/flareo/blob/main/docs/external-services.md
+Flareo AI sends nothing to AnalogWP, and never sends a visitor's name or email to these services (only hand-off emails, through your own mail server, carry them). The site contacts each one only in the case named. Full details: https://github.com/analogwp/flareo/blob/main/privacy-readme.md
 
-A chat request contains the visitor's question and the recent turns of that chat, the bot's instructions, the matching parts of your chosen content (or all of it on a small site), your Active knowledge entries, your site's name and address, the page the visitor is on, and today's date. "Test connection" and "Refresh models" in API Providers send one request each, only when you click them.
-
-= Your AI app (MCP Server) =
-
-What an AI app you approved reads or changes on your site goes to that app's company (for example Anthropic or OpenAI), under your account and its terms.
-
-= WordPress.org =
-
-Only when you click Install MCP Adapter, WordPress's own installer downloads that plugin from wordpress.org.
-When a connected AI app installs or updates a plugin or theme, WordPress downloads it from wordpress.org.
-Terms and privacy: https://wordpress.org/about/privacy/
-
-= Web addresses your AI app names =
-
-Only when a connected AI app adds an image from a web address: your site downloads that file from it (private and local addresses are blocked).
-
-= Anthropic (Claude) =
-
-When Anthropic is your AI provider: each chat request goes to https://api.anthropic.com. When your content is close to the size limit, it is also sent to Anthropic's token-counting endpoint to measure it.
-Terms: https://www.anthropic.com/legal/commercial-terms
-Privacy: https://www.anthropic.com/legal/privacy
-
-= OpenAI =
-
-When OpenAI is your AI provider: each chat request goes to https://api.openai.com. When OpenAI is used for embeddings: each section of your chosen content once (and again when it changes), and each question. Choose "None" under Embeddings to turn this off.
-Terms: https://openai.com/policies/business-terms
-Privacy: https://openai.com/policies/privacy-policy
-
-= Google Gemini API =
-
-When Google is your AI provider: each chat request goes to https://generativelanguage.googleapis.com. When Google is used for embeddings: the sections of your content and each question, as for OpenAI.
-Terms: https://developers.google.com/terms and https://ai.google.dev/gemini-api/terms
-Privacy: https://policies.google.com/privacy
-
-= OpenAI-compatible services =
-
-When one of these is your AI provider, chat requests go only to that service's address, and so do embeddings when you choose it for the search index (xAI, Perplexity and Azure OpenAI aren't offered for the search index in 1.1). A Custom (OpenAI-compatible) provider sends them only to the address you enter.
-* OpenRouter (https://openrouter.ai/api/v1): terms https://openrouter.ai/terms, privacy https://openrouter.ai/privacy
-* Mistral (https://api.mistral.ai/v1): terms https://legal.mistral.ai/terms, privacy https://legal.mistral.ai/terms/privacy-policy
-* xAI (https://api.x.ai/v1): terms https://spacexsi.com/legal/terms-of-service-enterprise, privacy https://spacexsi.com/legal/data-processing-addendum
-* Perplexity (https://api.perplexity.ai): terms https://www.perplexity.ai/hub/legal/perplexity-api-terms-of-service, privacy https://www.perplexity.ai/hub/legal/privacy-policy
-* Azure OpenAI uses your own Azure resource (privacy https://www.microsoft.com/en-us/privacy/privacystatement).
-* Ollama and LM Studio run on your own server, so nothing leaves it.
-
-= Cloudflare Turnstile =
-
-Only when Spam protection is on (off by default). The visitor's browser loads Turnstile from challenges.cloudflare.com, and the site sends the resulting token, your Turnstile secret key and the visitor's IP address to Cloudflare to check it. "Test keys" sends your secret key with a test token.
-Terms: https://www.cloudflare.com/website-terms/
-Privacy: https://www.cloudflare.com/privacypolicy/ and https://www.cloudflare.com/turnstile-privacy-policy/
-
-= Freemius =
-
-Only if an admin opts in on the screen shown after activation; it can be skipped. Freemius receives the site's address and title, the WordPress, PHP and plugin versions, the site language, the admin's name and email address, activation, deactivation and uninstall events (with a reason, if given) and, unless unticked, the list of installed plugins and themes. Nothing about MCP use is sent. AnalogWP may email admins who opted in about Flareo AI updates, tips and offers. Opt out any time from the Plugins screen.
-Terms: https://freemius.com/terms/
-Privacy: https://freemius.com/privacy/
-
-= Gravatar =
-
-Only for team members in the chat box who have no picture: the site asks Gravatar for their avatar (sending a hash of their email address) and keeps a local copy. Visitors' browsers never contact Gravatar. Turn off "Show team avatars" in Flareo AI → AI Chatbot → Settings → Human support to skip it.
-Terms: https://automattic.com/tos/
-Privacy: https://automattic.com/privacy/
-
-= Speech recognition (the visitor's browser) =
-
-Only when Voice input is on (on by default) and a visitor taps the microphone. The visitor's browser turns speech into text, on the device or through the browser maker's speech service (Google for Chrome, Microsoft for Edge, Apple for Safari). Your site never receives the audio; only the text the visitor sends reaches your AI provider.
-Privacy: https://www.google.com/chrome/privacy/, https://www.microsoft.com/en-us/privacy/privacystatement and https://www.apple.com/legal/privacy/
-
-= Your mail server (SMTP) =
-
-Only when you choose "SMTP (built in)" under Human support → Sending email (off by default). Hand-off emails, with the visitor's name, email address and question, go to the mail server you enter, and nowhere else. "Test connection" there connects to it once, only when you click it.
+* **Your AI app (MCP Server):** what an app you approved reads or changes goes to that app's company, under your account and its terms.
+* **WordPress.org:** downloads MCP Adapter when you click Install, and plugins or themes a connected AI app installs or updates. Privacy: https://wordpress.org/about/privacy/
+* **Web addresses your AI app names:** your site downloads an image when an app adds one from a web address (private and local addresses are blocked).
+* **Anthropic:** chat requests (and token counting near the size limit) go to api.anthropic.com when it's your provider. Terms: https://www.anthropic.com/legal/commercial-terms Privacy: https://www.anthropic.com/legal/privacy
+* **OpenAI:** chat requests, and content sections and questions for search when chosen, go to api.openai.com. Terms: https://openai.com/policies/business-terms Privacy: https://openai.com/policies/privacy-policy
+* **Google Gemini API:** chat requests, and content sections and questions for search when chosen, go to generativelanguage.googleapis.com. Terms: https://ai.google.dev/gemini-api/terms Privacy: https://policies.google.com/privacy
+* **OpenRouter:** chat requests (and search, when chosen) go to openrouter.ai when it's your provider. Terms: https://openrouter.ai/terms Privacy: https://openrouter.ai/privacy
+* **Mistral:** chat requests (and search, when chosen) go to api.mistral.ai when it's your provider. Terms: https://legal.mistral.ai/terms Privacy: https://legal.mistral.ai/terms/privacy-policy
+* **xAI:** chat requests go to api.x.ai when it's your provider. Terms: https://spacexsi.com/legal/terms-of-service-enterprise Privacy: https://spacexsi.com/legal/data-processing-addendum
+* **Perplexity:** chat requests go to api.perplexity.ai when it's your provider. Terms: https://www.perplexity.ai/hub/legal/perplexity-api-terms-of-service Privacy: https://www.perplexity.ai/hub/legal/privacy-policy
+* **Azure OpenAI and Custom providers:** chat requests go only to the address you enter. Azure privacy: https://www.microsoft.com/en-us/privacy/privacystatement
+* **Ollama and LM Studio:** run on your own server, so nothing leaves it.
+* **Cloudflare Turnstile:** only when Spam protection is on; the visitor's browser loads Turnstile, and the site sends the token, your secret key and the visitor's IP address to Cloudflare. Terms: https://www.cloudflare.com/website-terms/ Privacy: https://www.cloudflare.com/turnstile-privacy-policy/
+* **Freemius:** only if an admin opts in to usage data after activation (nothing about MCP use). Terms: https://freemius.com/terms/ Privacy: https://freemius.com/privacy/
+* **Gravatar:** only for team members in the chat box with no picture; the site sends a hash of their email and keeps a local copy. Terms: https://automattic.com/tos/ Privacy: https://automattic.com/privacy/
+* **Speech recognition:** only when a visitor taps the microphone; their own browser may send the audio to its maker's speech service. Your site never receives the audio.
+* **Your mail server (SMTP):** only when you choose built-in SMTP; hand-off emails go to the server you enter.
 
 == Privacy ==
 
-Flareo AI stores chats in your database (its own tables, `{prefix}p21_flareo_*`) and deletes them after the period you set in "Keep chats for" in Flareo AI → AI Chatbot → Settings → Chat box (90 days by default). It records the visitor's name and email only when they send a message to your team. Visitor IP addresses are never stored: rate limits use a hash with a salt that changes every day. The WordPress privacy tools (Tools → Export and Erase Personal Data) include Flareo AI's chats.
-
-MCP Server keeps its connected apps and change log on your site. When an administrator's AI app reads chatbot conversations over MCP, the visitor's messages in them go to that AI app's provider. Lists of conversations mask email addresses, and each full conversation read is logged in the change log. Tokens are stored hashed, and masked values are never logged. When an AI app creates or updates a user, the change log keeps that user's earlier details, including their email address, so the change can be undone. It's kept for the change-log period (90 days by default; 30, 90 or 365, and at most the newest 10,000 changes). The WordPress export and erase tools include it, and erasing anonymises it.
-
-Uninstalling always removes the saved API keys, the connected AI apps with their access and tokens, the capabilities and the scheduled jobs. Everything else, for every feature, is removed too when "Delete all Flareo AI data when the plugin is deleted" is on in Flareo AI → Settings (Plugin data). Uninstalling never removes MCP Adapter.
+Chats, the change log and connected apps stay on your site, old chats and log entries are deleted automatically, and the WordPress export and erase tools include Flareo AI's data. Retention, keys, what uninstalling removes and every service in full: https://github.com/analogwp/flareo/blob/main/privacy-readme.md
 
 == Screenshots ==
 
