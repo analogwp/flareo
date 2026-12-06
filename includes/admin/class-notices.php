@@ -10,9 +10,10 @@ declare( strict_types=1 );
 namespace P21\Flareo\Admin;
 
 use P21\Flareo\Conversations\Repository;
+use P21\Flareo\Features;
 use P21\Flareo\Hooks;
 use P21\Flareo\Mail\Transport;
-use P21\Flareo\Rest\Visitor_Controller;
+use P21\Flareo\Plugin;
 use P21\Flareo\Security\Turnstile;
 use P21\Flareo\Settings;
 
@@ -132,6 +133,10 @@ final class Notices {
 			);
 		}
 
+		if ( ! Features::loaded( 'chatbot' ) ) {
+			return $out; // The rest are the chatbot's: mail, hand-offs, Turnstile.
+		}
+
 		$status = Transport::status();
 		if ( (int) $status['consecutive_failures'] >= Transport::NOTICE_AFTER ) {
 			$out[] = self::notice(
@@ -215,7 +220,7 @@ final class Notices {
 	public static function dismiss_script(): void {
 		$script = sprintf(
 			'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-flareo-notice] .notice-dismiss");if(!b)return;var n=b.closest("[data-flareo-notice]");window.fetch(%1$s+"admin/notices/"+encodeURIComponent(n.getAttribute("data-flareo-notice"))+"/dismiss",{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":%2$s}});});',
-			wp_json_encode( esc_url_raw( rest_url( Visitor_Controller::NAMESPACE . '/' ) ) ),
+			wp_json_encode( esc_url_raw( rest_url( Plugin::REST_NS . '/' ) ) ),
 			wp_json_encode( wp_create_nonce( 'wp_rest' ) )
 		);
 		wp_print_inline_script_tag( $script, array( 'id' => 'flareo-notice-dismiss' ) );
@@ -245,7 +250,7 @@ final class Notices {
 	 */
 	public static function routes(): void {
 		register_rest_route(
-			Visitor_Controller::NAMESPACE,
+			Plugin::REST_NS,
 			'/admin/notices/(?P<id>[a-z0-9-]{1,40})/dismiss',
 			array(
 				'methods'             => 'POST',

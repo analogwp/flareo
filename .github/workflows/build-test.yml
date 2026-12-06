@@ -111,6 +111,11 @@ jobs:
                   WP_ENV_PHP_VERSION: ${{ matrix.php }}
               run: npm run test:int
 
+            - name: Integration tests, AI Chatbot off (D11, PHP ${{ matrix.php }})
+              env:
+                  WP_ENV_PHP_VERSION: ${{ matrix.php }}
+              run: npm run test:int:off
+
             - name: Integration output on failure
               if: failure()
               uses: actions/upload-artifact@v4

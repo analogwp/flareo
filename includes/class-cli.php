@@ -48,6 +48,9 @@ final class CLI {
 	 * @param array<string, string> $assoc_args Flags.
 	 */
 	public function index( array $args, array $assoc_args ): void {
+		if ( ! class_exists( Index::class ) ) {
+			\WP_CLI::error( 'The AI Chatbot is turned off, so it has no index. Turn it on in Flareo AI first.' );
+		}
 		if ( isset( $assoc_args['rebuild'] ) ) {
 			if ( isset( $assoc_args['queue'] ) ) {
 				Index::queue_rebuild();

@@ -11,7 +11,6 @@ namespace P21\Flareo\Rest;
 
 use P21\Flareo\AI\Anthropic_Provider;
 use P21\Flareo\AI\Answer;
-use P21\Flareo\AI\Answerer;
 use P21\Flareo\AI\Google_Provider;
 use P21\Flareo\AI\OpenAI_Provider;
 use P21\Flareo\AI\Prompt;
@@ -36,7 +35,7 @@ final class Providers_Controller {
 	 * Register routes.
 	 */
 	public function register_routes(): void {
-		$ns  = Visitor_Controller::NAMESPACE;
+		$ns  = \P21\Flareo\Plugin::REST_NS;
 		$ids = '(?P<id>anthropic|openai|google|compatible)';
 		register_rest_route(
 			$ns,
@@ -93,7 +92,7 @@ final class Providers_Controller {
 					static fn( array $p ): array => array_diff_key( $p, array( 'stream_usage' => true ) ),
 					Registry::presets()
 				);
-				$item['ready']   = Answerer::compatible_ready();
+				$item['ready']   = Settings::compatible_ready();
 			}
 			$out[] = $item;
 		}
@@ -150,7 +149,7 @@ final class Providers_Controller {
 		$id       = (string) $request['id'];
 		$provider = self::provider( $id );
 		$model    = Settings::model( $id );
-		if ( 'compatible' === $id && ! Answerer::compatible_ready() ) {
+		if ( 'compatible' === $id && ! Settings::compatible_ready() ) {
 			return self::result( false, 'not_configured', __( 'Fill in the base URL, the model and (unless it runs on this server) the key first.', 'flareo' ), 0 );
 		}
 		if ( 'compatible' !== $id && '' === Settings::api_key( $id ) ) {

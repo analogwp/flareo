@@ -9,6 +9,9 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Admin;
 
+use P21\Flareo\Features;
+use P21\Flareo\Plugin;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -52,9 +55,37 @@ final class Admin_Page {
 			81
 		);
 		self::$screens['settings'] = (string) add_submenu_page( self::SLUG, __( 'Flareo AI settings', 'flareo' ), __( 'Settings', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render' ) );
+		// D11: with the chatbot off, Knowledge and Conversations have no menu item; their old links still
+		// open (hidden pages) and show the off-state page.
+		$parent = Features::loaded( 'chatbot' ) ? self::SLUG : '';
 		// §7.6: between Settings and Conversations, as in the design mockup.
-		self::$screens['knowledge']     = (string) add_submenu_page( self::SLUG, __( 'Knowledge', 'flareo' ), __( 'Knowledge', 'flareo' ), 'manage_options', self::KNOWLEDGE, array( self::class, 'render' ) );
-		self::$screens['conversations'] = (string) add_submenu_page( self::SLUG, __( 'Conversations', 'flareo' ), __( 'Conversations', 'flareo' ), 'manage_options', self::CONVERSATIONS, array( self::class, 'render' ) );
+		self::$screens['knowledge']     = (string) add_submenu_page( $parent, __( 'Knowledge', 'flareo' ), __( 'Knowledge', 'flareo' ), 'manage_options', self::KNOWLEDGE, array( self::class, 'render' ) );
+		self::$screens['conversations'] = (string) add_submenu_page( $parent, __( 'Conversations', 'flareo' ), __( 'Conversations', 'flareo' ), 'manage_options', self::CONVERSATIONS, array( self::class, 'render' ) );
+	}
+
+	/**
+	 * The off-state page (D11), drawn by Core with none of the module's code: what is kept, and "Turn on"
+	 * for those who may. DSGN's design replaces the markup; the form stays.
+	 *
+	 * @param string $module The module that is off.
+	 * @param string $label  Its name, translated.
+	 * @param string $page   The page to come back to.
+	 */
+	public static function render_off( string $module, string $label, string $page ): void {
+		echo '<div class="wrap flareo-off" data-module="' . esc_attr( $module ) . '">';
+		/* translators: %s: a feature name such as "AI Chatbot". */
+		echo '<h1>' . esc_html( sprintf( __( '%s is turned off', 'flareo' ), $label ) ) . '</h1>';
+		echo '<p>' . esc_html__( 'Its code is not running on your site. Its settings and data are kept, so it comes back as it was.', 'flareo' ) . '</p>';
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( Features::ACTION . '_' . $module );
+			echo '<input type="hidden" name="action" value="' . esc_attr( Features::ACTION ) . '" />';
+			echo '<input type="hidden" name="module" value="' . esc_attr( $module ) . '" />';
+			echo '<input type="hidden" name="back" value="' . esc_attr( $page ) . '" />';
+			echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Turn on', 'flareo' ) . '</button></p>';
+			echo '</form>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -65,6 +96,10 @@ final class Admin_Page {
 		$screen = self::CONVERSATIONS === $page ? 'conversations' : ( self::KNOWLEDGE === $page ? 'knowledge' : 'settings' );
 		if ( in_array( $screen, array( 'settings', 'knowledge' ), true ) && ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
+		if ( ! Features::loaded( 'chatbot' ) ) {
+			self::render_off( 'chatbot', __( 'AI Chatbot', 'flareo' ), $page );
+			return;
 		}
 		// 0.2.5: the screen's frame as the app draws it (no "Loading…" text, no layout jump). Its data is in the
 		// page already (preload, see enqueue()), so the app replaces this as soon as its script has run.
@@ -171,7 +206,7 @@ final class Admin_Page {
 	private static function frame_script(): void {
 		$script = sprintf(
 			'(function(){var r=document.getElementById("flareo-admin");if(!r)return;var b=document.getElementById("flareo-build-notice");var t="light";try{if(localStorage.getItem("flareo-admin-theme")==="dark")t="dark";}catch(e){}var s=r.querySelector(".flareo-admin");if(s)s.setAttribute("data-theme",t);if(b)b.setAttribute("data-theme",t);if(b&&b.firstElementChild){var n=b.firstElementChild,p=function(){var y=r.querySelector(".plugin__body");if(y){if(n.parentNode!==y)y.insertBefore(n,y.firstChild);}else if(n.parentNode!==b){b.appendChild(n);}};new MutationObserver(p).observe(r,{childList:true,subtree:true});p();}setTimeout(function(){if(!r.dataset.mounted){r.innerHTML=%1$s;}},%2$d);})();',
-			wp_json_encode( self::failed_notice(), \P21\Flareo\Widget::INLINE_JSON ),
+			wp_json_encode( self::failed_notice(), Plugin::INLINE_JSON ),
 			self::APP_START_TIMEOUT
 		);
 		wp_print_inline_script_tag( $script, array( 'id' => 'flareo-admin-frame' ) );
@@ -208,8 +243,8 @@ final class Admin_Page {
 	 * @param string $hook Screen hook suffix.
 	 */
 	public static function enqueue( $hook ): void {
-		if ( ! in_array( $hook, self::$screens, true ) ) {
-			return;
+		if ( ! in_array( $hook, self::$screens, true ) || ! Features::loaded( 'chatbot' ) ) {
+			return; // The off-state page needs no assets.
 		}
 		$js = P21_FLAREO_DIR . '/build/admin/admin.js';
 		if ( ! is_readable( $js ) ) {
@@ -234,7 +269,7 @@ final class Admin_Page {
 		if ( $preload ) {
 			wp_add_inline_script(
 				'wp-api-fetch',
-				sprintf( 'wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( %s ) );', wp_json_encode( array_reduce( $preload, 'rest_preload_api_request', array() ), \P21\Flareo\Widget::INLINE_JSON ) ),
+				sprintf( 'wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( %s ) );', wp_json_encode( array_reduce( $preload, 'rest_preload_api_request', array() ), Plugin::INLINE_JSON ) ),
 				'after'
 			);
 		}
@@ -252,7 +287,7 @@ final class Admin_Page {
 					'widgetI18n' => (object) \P21\Flareo\Widget_Strings::translated(), // The live preview's chat box strings (§19.3).
 					'notices'    => Notices::for_screen( (string) array_search( $hook, self::$screens, true ) ), // Shown in the content column, not by admin_notices (0.2.5).
 				),
-				\P21\Flareo\Widget::INLINE_JSON
+				Plugin::INLINE_JSON
 			) . ';',
 			'before'
 		);

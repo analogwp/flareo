@@ -142,20 +142,9 @@ final class Answerer {
 	 * deployment and an api-version), and a key unless the preset runs without one (a local server).
 	 */
 	public static function compatible_ready(): bool {
-		$profile = (array) Settings::get( 'compatible' );
-		$preset  = Registry::preset( (string) ( $profile['preset'] ?? '' ) );
-		if ( '' === (string) ( $profile['base_url'] ?? '' ) ) {
-			return false;
-		}
-		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
-			if ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) {
-				return false;
-			}
-		} elseif ( '' === (string) ( $profile['model'] ?? '' ) ) {
-			return false;
-		}
-		return ! ( ( $preset['needs_key'] ?? true ) && '' === Settings::api_key( 'compatible' ) );
+		return Settings::compatible_ready();
 	}
+
 
 	/**
 	 * Answer the last visitor message of a conversation (already stored by the caller).

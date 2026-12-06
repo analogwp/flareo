@@ -46,13 +46,20 @@ final class Bot_Icon {
 	public static function current(): string {
 		$icon = (string) Settings::get( 'launcher_icon' );
 		if ( 'image' === $icon ) {
-			return '' !== Avatars::bot_url() ? 'image' : 'assistant';
+			return '' !== self::avatar_url() ? 'image' : 'assistant';
 		}
 		return in_array( $icon, self::BUILTINS, true ) ? $icon : 'assistant';
 	}
 
 	/** The Flareo AI mark for the wp-admin menu (one fill colour, tinted by wp-admin). */
 	public const MENU_ICON = 'assets/menu-icon.svg';
+
+	/**
+	 * The bot's avatar copy, or '' (also while the chatbot, which owns the team's avatars, is off).
+	 */
+	private static function avatar_url(): string {
+		return class_exists( Avatars::class ) ? Avatars::bot_url() : '';
+	}
 
 	/**
 	 * The add_menu_page() icon: the Flareo AI mark as a base64 SVG data URI ('' if the file is missing).
@@ -73,7 +80,7 @@ final class Bot_Icon {
 		if ( 'image' === $icon ) {
 			return array(
 				'kind' => 'image',
-				'url'  => Avatars::bot_url(),
+				'url'  => self::avatar_url(),
 			);
 		}
 		return array(
