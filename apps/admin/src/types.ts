@@ -448,9 +448,9 @@ export interface McpChange {
 	args?: unknown;
 	before_data?: unknown;
 	after_data?: unknown;
-	status: 'applied' | 'failed' | 'undone';
+	/** D18: only these two exist (the PHP drops every other status). */
+	status: 'applied' | 'undone';
 	note?: string;
-	decided_by?: number;
 	created_at: string;
 	updated_at?: string;
 }

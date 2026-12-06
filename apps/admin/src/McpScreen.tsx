@@ -23,9 +23,8 @@ const SCOPE_CLASS: Record< string, string > = { 'flareo.read': 'view', 'flareo.w
 const STATUS_LABEL: Record< string, string > = {
 	applied: __( 'Applied', 'flareo' ),
 	undone: __( 'Undone', 'flareo' ),
-	failed: __( 'Failed', 'flareo' ),
 };
-const STATUS_BADGE: Record< string, string > = { applied: 'badge badge--success', failed: 'badge badge--danger' };
+const STATUS_BADGE: Record< string, string > = { applied: 'badge badge--success' };
 
 /** The tab from the page (PHP prints data-tab from ?tab=); the harness passes ?tab= too. */
 function currentTab(): McpTab {
@@ -70,7 +69,7 @@ export function McpScreen() {
 				<AppNotices />
 				<header className="page-header">
 					<h2 className="page-header__title">{ __( 'MCP Server', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'Let your own AI app (Claude, Cursor, ChatGPT and others) work on this site. Each app connects straight to this site, as the WordPress user who approves it, and can do nothing until you approve it. Nothing passes through AnalogWP.', 'flareo' ) }</p>
+					<p className="page-header__lead">{ __( 'Let your own AI app (Claude, Cursor, ChatGPT and others) work on this site. Each app connects straight to this site, as the WordPress user who approves it. No app can connect until you approve it on this site, and nothing that can’t be undone runs unless you gave that app Permanent access. Nothing passes through AnalogWP.', 'flareo' ) }</p>
 				</header>
 				{ error ? (
 					<LoadError
