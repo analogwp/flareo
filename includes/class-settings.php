@@ -81,6 +81,7 @@ final class Settings {
 				'embed_model' => '',
 				'api_version' => '',
 				'deployment'  => '',
+				'test_model'  => '', // The model Test sends, kept apart from the features' choices (D8).
 			),
 			'sources'              => array(),
 			'context_budget'       => 90000,
@@ -1060,7 +1061,7 @@ Instructions:
 			}
 			$out['base_url'] = '' === $url ? '' : esc_url_raw( $url, array( 'http', 'https' ) );
 		}
-		foreach ( array( 'model', 'embed_model', 'deployment' ) as $field ) {
+		foreach ( array( 'model', 'embed_model', 'deployment', 'test_model' ) as $field ) {
 			if ( array_key_exists( $field, $input ) ) {
 				$value = trim( (string) $input[ $field ] );
 				if ( '' !== $value && ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,150}$/', $value ) ) {

@@ -116,6 +116,8 @@ export interface CompatibleProfile {
 	embed_model?: string;
 	api_version?: string;
 	deployment?: string;
+	/** 1.1 (D8 fix): the model Test sends, apart from the features' choices. */
+	test_model?: string;
 }
 
 export interface Placement {

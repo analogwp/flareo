@@ -68,6 +68,7 @@ final class Providers_Controller {
 					'base_url'    => array( 'type' => 'string' ),
 					'api_version' => array( 'type' => 'string' ),
 					'deployment'  => array( 'type' => 'string' ),
+					'test_model'  => array( 'type' => 'string' ),
 				),
 			)
 		);
@@ -93,6 +94,13 @@ final class Providers_Controller {
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'test' ),
 				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					// OpenAI-compatible only: the model to test with (saved as the provider's test_model).
+					'model' => array(
+						'type'      => 'string',
+						'maxLength' => 150,
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -260,17 +268,21 @@ final class Providers_Controller {
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function test( \WP_REST_Request $request ): \WP_REST_Response {
-		$id       = (string) $request['id'];
+		$id = (string) $request['id'];
+		if ( 'compatible' === $id ) {
+			$model = self::compatible_test_model( $request );
+			if ( $model instanceof \WP_REST_Response ) {
+				return $model;
+			}
+		} else {
+			$model = Settings::model( $id ); // The built-in default when no feature picked one.
+			if ( '' === Settings::api_key( $id ) ) {
+				return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
+			}
+		}
 		$provider = self::provider( $id );
-		$model    = Settings::model( $id );
-		if ( 'compatible' === $id && ! Settings::compatible_ready() ) {
-			return self::result( false, 'not_configured', __( 'Fill in the base URL, the model and (unless it runs on this server) the key first.', 'flareo' ), 0 );
-		}
-		if ( 'compatible' !== $id && '' === Settings::api_key( $id ) ) {
-			return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
-		}
-		$started = microtime( true );
-		$result  = $provider->answer(
+		$started  = microtime( true );
+		$result   = $provider->answer(
 			new Prompt( 'This is a connection test. Reply with the single word OK.', '' ),
 			array(
 				array(
@@ -283,7 +295,7 @@ final class Providers_Controller {
 				'max_tokens' => self::TEST_TOKENS,
 			)
 		);
-		$latency = (int) round( ( microtime( true ) - $started ) * 1000 );
+		$latency  = (int) round( ( microtime( true ) - $started ) * 1000 );
 		if ( $result instanceof Answer ) {
 			Usage::record( $result->usage, Pricing::cost( $result->model, $result->usage ), $result->model );
 			return self::result( true, 'ok', __( 'Connected.', 'flareo' ), $latency );
@@ -297,6 +309,41 @@ final class Providers_Controller {
 			return self::result( true, 'ok', __( 'Connected (the model answered, without text, inside the 16-token test).', 'flareo' ), $latency );
 		}
 		return self::result( false, $reason, self::explain( $reason ), $latency );
+	}
+
+	/**
+	 * The model an OpenAI-compatible provider is tested with, whether or not a feature uses it (D8: "add a
+	 * key, test it"): the request's model (then saved as test_model), else the saved test_model; Azure tests
+	 * its deployment. Or the result that says what is missing.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return string|\WP_REST_Response
+	 */
+	private static function compatible_test_model( \WP_REST_Request $request ) {
+		$profile = (array) Settings::get( 'compatible' );
+		if ( '' === (string) ( $profile['base_url'] ?? '' ) ) {
+			return self::result( false, 'no_base_url', __( 'Fill in the base URL first.', 'flareo' ), 0 );
+		}
+		$preset = Registry::preset( (string) ( $profile['preset'] ?? '' ) );
+		if ( ( $preset['needs_key'] ?? true ) && '' === Settings::api_key( 'compatible' ) ) {
+			return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
+		}
+		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
+			if ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) {
+				return self::result( false, 'not_configured', __( 'Fill in the Azure deployment and API version first.', 'flareo' ), 0 );
+			}
+			return (string) $profile['deployment'];
+		}
+		$asked = trim( (string) $request->get_param( 'model' ) );
+		if ( '' !== $asked ) {
+			$saved = Settings::update( array( 'compatible' => array( 'test_model' => $asked ) ) );
+			if ( is_wp_error( $saved ) ) {
+				return self::result( false, 'bad_model', $saved->get_error_message(), 0 );
+			}
+			return $asked;
+		}
+		$model = (string) ( $profile['test_model'] ?? '' );
+		return '' !== $model ? $model : self::result( false, 'needs_model', __( 'Load models, then pick one to test with.', 'flareo' ), 0 );
 	}
 
 	/**
