@@ -751,10 +751,6 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 				<p className="card__description">{ __( 'Administrators only.', 'flareo' ) }</p>
 			</div>
 			<div className="card__body stack">
-				{ /* D19: the other-plugins switch and list moved to Context → Abilities (pointer for 1.1 upgraders; drop in 1.2). */ }
-				<p className="setting__note">
-					{ __( 'Other plugins’ abilities are now in Context → Abilities.', 'flareo' ) } <a href={ contextUrl( 'abilities' ) }>{ __( 'Go to Abilities', 'flareo' ) }</a>
-				</p>
 				<Toggle
 					label={ __( 'Also allow MCP Adapter\'s default server', 'flareo' ) }
 					hint={ __( 'MCP Adapter has its own server that lists the public abilities of every plugin on this site, and any logged-in user, even a subscriber, can see that list. It skips Flareo AI’s change log and undo. Leave it off unless another tool needs it', 'flareo' ) }
