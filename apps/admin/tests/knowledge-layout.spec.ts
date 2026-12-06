@@ -12,6 +12,8 @@ const open = async ( p: Page, width: number ) => {
 const main = ( p: Page ) => p.locator( '.knowledge-columns > .columns__main' );
 const aside = ( p: Page ) => p.getByRole( 'complementary', { name: 'Search index' } );
 const box = async ( p: Page, l: ReturnType< typeof main > ) => ( await l.boundingBox() )!;
+/** Each fact's box (boundingBox per item: evaluateAll crashes Firefox's page here). */
+const facts = async ( p: Page ) => Promise.all( ( await aside( p ).locator( '.facts__item' ).all() ).map( async ( l ) => ( await l.boundingBox() )! ) );
 const sideways = ( p: Page ) => p.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
 
 test( '1280: the Search index sits right of the entries, facts stacked, Rebuild full width', async ( { page } ) => {
@@ -27,7 +29,7 @@ test( '1280: the Search index sits right of the entries, facts stacked, Rebuild 
 	await expect( aside( page ).getByRole( 'heading', { name: 'Search index' } ) ).toBeVisible();
 	await expect( aside( page ).locator( '.facts dt' ) ).toHaveText( [ 'Sections', 'Embeddings', 'Whole site', 'Last built' ] );
 	// Stacked: every fact starts at the same x, one under the other.
-	const xs = await aside( page ).locator( '.facts__item' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect().left ) );
+	const xs = ( await facts( page ) ).map( ( b ) => Math.round( b.x ) );
 	expect( new Set( xs ).size ).toBe( 1 );
 	const card = await box( page, aside( page ).locator( '.index-status' ) );
 	const rebuild = await box( page, aside( page ).getByRole( 'button', { name: 'Rebuild now' } ) );
@@ -41,7 +43,7 @@ test( '960: the Search index drops below the entries, full width, facts side by 
 	const a = await box( page, aside( page ) );
 	expect( a.y ).toBeGreaterThanOrEqual( m.y + m.height );
 	expect( Math.round( a.width ) ).toBe( Math.round( m.width ) );
-	const ys = await aside( page ).locator( '.facts__item' ).evaluateAll( ( els ) => els.map( ( e ) => Math.round( e.getBoundingClientRect().top ) ) );
+	const ys = ( await facts( page ) ).map( ( b ) => Math.round( b.y ) );
 	expect( new Set( ys ).size ).toBeLessThan( ys.length ); // at least two on one line
 	// Keyboard and reading order: entries first.
 	const order = await page.evaluate( () => {
@@ -62,7 +64,7 @@ test( '375: Title and Status only; source, length and updated under the title; f
 	// The title has room: not one word per line.
 	const title = await box( page, first.locator( 'td' ).nth( 1 ) );
 	expect( title.width ).toBeGreaterThan( 150 );
-	const xs = await aside( page ).locator( '.facts__item' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect().left ) );
+	const xs = ( await facts( page ) ).map( ( b ) => Math.round( b.x ) );
 	expect( new Set( xs ).size ).toBe( 1 );
 	expect( await sideways( page ) ).toBeLessThanOrEqual( 0 );
 	// Wider screens show the columns and not the line under the title.
