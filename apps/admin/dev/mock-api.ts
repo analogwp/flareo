@@ -108,7 +108,14 @@ if ( q.get( 'keys' ) === 'anthropic' ) {
 if ( q.get( 'provider' ) === 'none' ) st.provider = '';
 if ( q.get( 'mock' ) === '0' ) st.mock_allowed = false;
 const chatbotOn = q.get( 'chatbot' ) !== 'off';
-const pluginState = { delete_on_uninstall: !! st.delete_on_uninstall, budget_month_usd: Number( st.budget_month_usd ) || 0, spent_month_usd: q.get( 'usage' ) === 'budget' ? 4.6 : 3.12, modules: { chatbot: chatbotOn, mcp: true } };
+// D15: ?usage_data=on|off|pending|unavailable (the Freemius SDK's state, WPD #91).
+const USAGE_DATA: Record< string, { status: string; action: string; url: string } > = {
+	on: { status: 'on', action: 'opt_out', url: '/wp-admin/plugins.php' },
+	off: { status: 'off', action: 'opt_in', url: '/wp-admin/admin.php?page=flareo-setup&fs_action=reconnect' },
+	pending: { status: 'pending', action: '', url: '' },
+	unavailable: { status: 'unavailable', action: '', url: '' },
+};
+const pluginState = { delete_on_uninstall: !! st.delete_on_uninstall, budget_month_usd: Number( st.budget_month_usd ) || 0, spent_month_usd: q.get( 'usage' ) === 'budget' ? 4.6 : 3.12, modules: { chatbot: chatbotOn, mcp: true }, usage_data: USAGE_DATA[ q.get( 'usage_data' ) || 'on' ] };
 const INDEX_PRESETS: Record< string, object > = {
 	building: { mode: 'keyword', reason: 'embedding_in_progress', chunks: 1840, embedded: 460, queue: { pending: 3, running: true, rebuilt: 20 } },
 	keyword: { mode: 'keyword', reason: 'no_embed_provider', embedded: 0, embed_model: '', dims: 0 },
@@ -337,6 +344,9 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
 	}
 	if ( p === '/admin/mcp/self-test/fix' && method === 'POST' ) return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
+	// D15 (?features=fail: POST /features answers a 500).
+	if ( p === '/features' && method === 'GET' ) return { chatbot: setupState.modules.chatbot, mcp: setupState.modules.mcp, assistant: false };
+	if ( p === '/features' && method === 'POST' && q.get( 'features' ) === 'fail' ) throw fail( 500, 'internal_server_error', 'There has been a critical error on this website.' );
 	if ( p === '/features' && method === 'POST' ) {
 		if ( body.module === 'mcp' || body.module === 'chatbot' ) setupState.modules[ body.module ] = !! body.on;
 		return { module: body.module, on: !! body.on };
