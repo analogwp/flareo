@@ -55,6 +55,9 @@ root.dataset.screen = screen;
 // Connections: PHP prints the tab it opens (MCP Server, or API Providers while MCP is off); ?tab= picks one.
 const mcpTab = screen === 'mcp' ? ( [ 'mcp', 'providers', 'changes' ].includes( q.get( 'tab' ) || '' ) ? q.get( 'tab' )! : q.get( 'mcp' ) === 'off' ? 'providers' : 'mcp' ) : '';
 if ( screen === 'mcp' ) root.dataset.tab = mcpTab;
+// D19: Context tabs (Admin_Page prints data-tab from ?tab=, abilities by default).
+const contextTab = screen === 'context' ? ( [ 'skills', 'rules' ].includes( q.get( 'tab' ) || '' ) ? q.get( 'tab' )! : 'abilities' ) : '';
+if ( screen === 'context' ) root.dataset.tab = contextTab;
 if ( screen === 'setup' ) root.dataset.step = q.get( 'step' ) || 'features';
 
 // The screen's first requests, answered from the page as Admin_Page::preload_paths() + rest_preload_api_request do
@@ -80,7 +83,8 @@ const PRELOAD: Record< string, string[] > = {
 			? []
 			: [ '/p21-flareo/v1/admin/mcp', mcpTab === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps' ],
 	// D19: Context → Abilities, plus the other plugins' list while MCP is on.
-	context: [ '/p21-flareo/v1/admin/context/abilities', ...( q.get( 'mcp' ) === 'off' ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ) ],
+	// Skills and Rules ("Coming soon") load nothing.
+	context: contextTab !== 'abilities' ? [] : [ '/p21-flareo/v1/admin/context/abilities', ...( q.get( 'mcp' ) === 'off' ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ) ],
 };
 ( async () => {
 	if ( q.get( 'preload' ) !== '0' && PRELOAD[ screen ] ) {

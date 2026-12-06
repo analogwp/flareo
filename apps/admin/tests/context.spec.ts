@@ -1,4 +1,5 @@
-// 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`). 1.1 shows only Abilities (no tab row):
+// 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`), tabs Abilities · Skills · Rules;
+// Skills and Rules are "Coming soon" cards in 1.1 (owner; SMM 18 §10). Abilities:
 // every Flareo ability, grouped by area, with what it does, the access it needs and Drafts only; read-only, with
 // search. Below, the Other plugins' abilities switch and list (moved from MCP Server → Safety), for administrators.
 // With MCP Server off the registry isn't loaded (D11): an off card, and no other-plugins block.
@@ -18,7 +19,6 @@ const others = ( p: Page ) => p.locator( 'section.other-abilities' );
 
 test( 'Abilities: grouped in SMM\'s order, each with what it does, its access and Drafts only; preloaded @mobile', async ( { page } ) => {
 	await open( page );
-	await expect( page.getByRole( 'navigation', { name: 'Context' } ) ).toHaveCount( 0 ); // no tab row in 1.1
 	await expect( count( page ) ).toHaveText( '14 abilities' );
 	await expect( table( page ).locator( '.abilities__group' ) ).toHaveText( [ 'Posts and pages', 'SEO', 'WooCommerce products', 'Media', 'Categories, tags, menus and comments', 'Plugins and themes', 'Site info and settings', 'Chatbot' ] );
 	const del = table( page ).locator( 'tr[data-ability="flareo/post-delete"]' );
@@ -105,3 +105,36 @@ test( '375: each ability is a block (name and access, then what it does, then Dr
 		expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
 	}
 } );
+
+test( 'Context tabs: Abilities · Skills · Rules, Abilities by default @mobile', async ( { page } ) => {
+	await open( page );
+	const nav = page.getByRole( 'navigation', { name: 'Context' } );
+	await expect( nav.getByRole( 'link' ) ).toHaveText( [ 'Abilities', 'Skills', 'Rules' ] );
+	await expect( nav.getByRole( 'link', { name: 'Abilities' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	for ( const t of [ 'abilities', 'skills', 'rules' ] ) {
+		await expect( nav.getByRole( 'link', { name: t[ 0 ].toUpperCase() + t.slice( 1 ) } ) ).toHaveAttribute( 'href', new RegExp( `page=flareo-context&tab=${ t }$` ) );
+	}
+	await expect( table( page ) ).toBeVisible();
+	await expect( page.locator( '.coming-soon' ) ).toHaveCount( 0 );
+	expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
+} );
+
+for ( const [ tab, title, line ] of [
+	[ 'skills', 'Skills', 'Skills will be reusable instructions your AI can use for common jobs on this site.' ],
+	[ 'rules', 'Rules', 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.' ],
+] ) {
+	test( `Context → ${ title }: a Coming soon card, no controls, no requests @mobile`, async ( { page } ) => {
+		await open( page, `&tab=${ tab }&preload=0` );
+		const nav = page.getByRole( 'navigation', { name: 'Context' } );
+		await expect( nav.getByRole( 'link', { name: title } ) ).toHaveAttribute( 'aria-current', 'page' );
+		const card = page.getByRole( 'region', { name: title } );
+		await expect( card ).toBeVisible();
+		await expect( card.locator( '.badge' ) ).toHaveText( 'Coming soon' );
+		await expect( card.locator( '.coming-soon__text' ) ).toHaveText( line );
+		await expect( card.locator( 'a, button, input, select, textarea' ) ).toHaveCount( 0 );
+		await expect( table( page ) ).toHaveCount( 0 );
+		await expect( others( page ) ).toHaveCount( 0 );
+		expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
+		expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
+	} );
+}

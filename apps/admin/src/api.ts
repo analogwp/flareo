@@ -89,8 +89,9 @@ export const connectionsUrl = ( tab: ConnectionsTab = 'mcp', extra: Record< stri
 /** Connections → API Providers (D19; the old flareo-providers page redirects here): every key and connection. */
 export const providersUrl = (): string => connectionsUrl( 'providers' );
 
-/** D19: Context (`page=flareo-context`, Core). 1.1 has only Abilities, so no tab. */
-export const contextUrl = (): string => adminPage( 'flareo-context' );
+/** D19: Context (`page=flareo-context`, Core): Abilities · Skills · Rules (the last two are "Coming soon" in 1.1). */
+export type ContextTab = 'abilities' | 'skills' | 'rules';
+export const contextUrl = ( tab: ContextTab = 'abilities' ): string => adminPage( 'flareo-context', { tab } );
 
 /** Whether MCP Server is on (Admin_Page prints FlareoAdmin.modules); an older page without it counts as on. */
 export const mcpOn = (): boolean => window.FlareoAdmin.modules?.mcp !== false;

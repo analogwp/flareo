@@ -121,7 +121,7 @@ test( 'Safety points to Context → Abilities, where the other plugins\' switch 
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
 	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).toHaveCount( 0 );
 	await expect( safety ).toContainText( 'Other plugins’ abilities are now in Context → Abilities.' );
-	await expect( safety.getByRole( 'link', { name: 'Go to Abilities' } ) ).toHaveAttribute( 'href', /page=flareo-context$/ );
+	await expect( safety.getByRole( 'link', { name: 'Go to Abilities' } ) ).toHaveAttribute( 'href', /page=flareo-context&tab=abilities$/ );
 } );
 
 test( 'Change log: another plugin\'s change has no Undo', async ( { page } ) => {

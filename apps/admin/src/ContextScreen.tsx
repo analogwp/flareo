@@ -1,16 +1,16 @@
 /**
- * 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`, Core), where the AI's context lives. 1.1 has
- * only Abilities, so there is no tab row: every ability Flareo AI offers, grouped by area, with what it does, the access
+ * 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`, Core), where the AI's context lives. Tabs
+ * Abilities · Skills · Rules (owner: Skills and Rules are "Coming soon" cards in 1.1). Abilities: every ability Flareo AI offers, grouped by area, with what it does, the access
  * it needs and whether Drafts only allows it. Read-only, with search (label, id and description; case and accents
  * ignored). Below it, administrators get the Other plugins' abilities switch and list (moved from MCP Server → Safety).
  * Data: GET /admin/context/abilities (WPD); works with MCP Server off (the list is for reference).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { errorText, get, mcpOn, post } from './api';
+import { contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
 import { McpOff } from './McpScreen';
 import type { ContextAbility, OthersState } from './types';
-import { AppNotices, Icon, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
+import { AppNotices, Icon, PageNav, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
 
 /**
  * SMM 18 §9 group headings, in DSGN's order, each with the server's areas (WPD: the 4b/PR 5 groups) it holds. The
@@ -43,12 +43,12 @@ const DRAFTS: Record< string, [ string, string ] > = {
 /** Lowercased, accents off: "Café" → "cafe". */
 const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase();
 
-export function ContextScreen() {
+/** Context → Abilities: the list (or the MCP-off card) and, below, the other plugins' card. */
+function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 	const [ items, setItems ] = useState< ContextAbility[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ query, setQuery ] = useState( '' );
-	const [ toast, setToast ] = useState( '' );
 	useEffect( () => {
 		if ( ! mcpOn() ) return; // The registry is MCP Server's code: with it off there is nothing to list (D11).
 		get< { items: ContextAbility[] } | ContextAbility[] >( '/admin/context/abilities' ).then(
@@ -67,13 +67,7 @@ export function ContextScreen() {
 	const count = groups.reduce( ( n, g ) => n + g.rows.length, 0 );
 
 	return (
-		<Shell>
-			<div className="plugin__body">
-				<AppNotices />
-				<header className="page-header">
-					<h2 className="page-header__title">{ __( 'Context', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'What AI can do on this site, and the access each ability needs. Connected apps only ever see the abilities their access allows.', 'flareo' ) }</p>
-				</header>
+		<>
 				{ ! mcpOn() ? (
 					<McpOff body={ __( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />
 				) : (
@@ -151,6 +145,62 @@ export function ContextScreen() {
 				</section>
 				) }
 				{ mcpOn() && window.FlareoAdmin.canManage && <OtherAbilities setToast={ setToast } /> }
+		</>
+	);
+}
+
+/** The tab from the page (PHP prints data-tab from ?tab=; the harness passes ?tab= too). Anything else opens Abilities. */
+function currentTab(): ContextTab {
+	const t = document.getElementById( 'flareo-admin' )?.dataset.tab || new URLSearchParams( window.location.search ).get( 'tab' ) || '';
+	return t === 'skills' || t === 'rules' ? t : 'abilities';
+}
+
+/**
+ * D19 (owner; SMM 18 §10): Skills and Rules show in 1.1 as a "Coming soon" card each: one line about what the tab will hold, with
+ * no controls, no data and no requests (this overrides the no-placeholder rule for these two tabs only).
+ */
+const SOON: Record< 'skills' | 'rules', { title: string; text: string } > = {
+	skills: { title: __( 'Skills', 'flareo' ), text: __( 'Skills will be reusable instructions your AI can use for common jobs on this site.', 'flareo' ) },
+	rules: { title: __( 'Rules', 'flareo' ), text: __( 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.', 'flareo' ) },
+};
+
+export function ContextScreen() {
+	const tab = currentTab();
+	const [ toast, setToast ] = useState( '' );
+	const nav = (
+		<PageNav
+			label={ __( 'Context', 'flareo' ) }
+			current={ tab }
+			tabs={ [
+				{ id: 'abilities', label: __( 'Abilities', 'flareo' ), href: contextUrl( 'abilities' ) },
+				{ id: 'skills', label: __( 'Skills', 'flareo' ), href: contextUrl( 'skills' ) },
+				{ id: 'rules', label: __( 'Rules', 'flareo' ), href: contextUrl( 'rules' ) },
+			] }
+		/>
+	);
+	return (
+		<Shell nav={ nav }>
+			<div className="plugin__body">
+				<AppNotices />
+				<header className="page-header">
+					<h2 className="page-header__title">{ __( 'Context', 'flareo' ) }</h2>
+					<p className="page-header__lead">{ __( 'What AI can do on this site, and the access each ability needs. Connected apps only ever see the abilities their access allows.', 'flareo' ) }</p>
+				</header>
+				{ tab === 'abilities' ? (
+					<AbilitiesTab setToast={ setToast } />
+				) : (
+					<section className="card coming-soon" aria-labelledby="flareo-soon-title" data-tab={ tab }>
+						<div className="card__header">
+							<h3 className="card__title" id="flareo-soon-title">
+								{ SOON[ tab ].title }
+							</h3>
+							<span className="badge">{ __( 'Coming soon', 'flareo' ) }</span>
+						</div>
+						<div className="card__body">
+							<p className="coming-soon__text">{ SOON[ tab ].text }</p>
+						</div>
+					</section>
+				) }
 			</div>
 			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
 		</Shell>

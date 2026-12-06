@@ -653,7 +653,7 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 			<div className="card__body stack">
 				{ /* D19: the other-plugins switch and list moved to Context → Abilities (pointer for 1.1 upgraders; drop in 1.2). */ }
 				<p className="setting__note">
-					{ __( 'Other plugins’ abilities are now in Context → Abilities.', 'flareo' ) } <a href={ contextUrl() }>{ __( 'Go to Abilities', 'flareo' ) }</a>
+					{ __( 'Other plugins’ abilities are now in Context → Abilities.', 'flareo' ) } <a href={ contextUrl( 'abilities' ) }>{ __( 'Go to Abilities', 'flareo' ) }</a>
 				</p>
 				<Toggle
 					label={ __( 'Also allow MCP Adapter\'s default server', 'flareo' ) }
