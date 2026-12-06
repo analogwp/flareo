@@ -251,15 +251,16 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( 'flareo/post-delete', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ), 'logged, as the app' );
 	}
 
-	public function test_an_application_password_never_has_permanent_access(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+	public function test_only_an_oauth_grant_or_wp_cli_has_permanent_access(): void {
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
 		OAuth::set_grant( null );
-		$this->assertSame( OAuth::SCOPES, Context::scopes(), 'WP-CLI and wp-admin: full (shell access, an admin\'s undo)' );
+		$this->assertSame( array(), Context::scopes(), 'D18, default deny: no grant, no access (cookie calls, other auth plugins)' );
 		$post = self::factory()->post->create();
 		do_action( 'application_password_did_authenticate', wp_get_current_user(), array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
 		try {
 			$this->assertSame( 'app-password', Context::client()['via'] );
-			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes(), 'View and Edit only (D18: Permanent is off by default)' );
+			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes(), 'an Application Password: View and Edit only' );
 			$refused = Gateway::execute(
 				array(
 					'ability' => 'flareo/post-delete',
@@ -280,6 +281,39 @@ final class Gateway_Test extends \WP_UnitTestCase {
 			$this->assertSame( 'trash', get_post_status( $post ) );
 		} finally {
 			unset( $GLOBALS['wp_actions']['application_password_did_authenticate'] ); // Other tests run without it.
+		}
+	}
+
+	/**
+	 * Another auth plugin (JWT, Basic Auth) signs a REST request in through determine_current_user: no grant, so
+	 * no access, even for an administrator, whichever way the ability is called (the MCP route answers 401).
+	 */
+	public function test_a_request_signed_in_by_another_auth_plugin_has_no_access(): void {
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$post  = self::factory()->post->create();
+		OAuth::set_grant( null );
+		wp_set_current_user( 0 );
+		$auth = static fn( $user ) => $user ? $user : $admin;
+		add_filter( 'determine_current_user', $auth, 30 );
+		try {
+			$GLOBALS['current_user'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Make WordPress ask determine_current_user again.
+			$this->assertSame( $admin, get_current_user_id(), 'signed in by the filter' );
+			$this->assertSame( 'wp-admin', Context::client()['via'] );
+			$this->assertSame( array(), Context::scopes() );
+			$this->assertNotTrue( wp_get_ability( 'flareo/post-delete' )->check_permissions( array( 'id' => $post ) ), 'the ability\'s own permission check, as any caller meets it' );
+			$this->assertNotTrue( wp_get_ability( 'flareo/post-trash' )->check_permissions( array( 'id' => $post ) ), 'nor Edit: no access at all' );
+			$this->assertInstanceOf( \WP_Post::class, get_post( $post ), 'nothing deleted' );
+			$refused = Gateway::execute(
+				array(
+					'ability' => 'flareo/post-delete',
+					'input'   => array( 'id' => $post ),
+				)
+			);
+			$this->assertSame( 'needs_permanent_access', $refused->get_error_code() );
+			$this->assertInstanceOf( \WP_Post::class, get_post( $post ) );
+		} finally {
+			remove_filter( 'determine_current_user', $auth, 30 );
+			wp_set_current_user( 0 );
 		}
 	}
 

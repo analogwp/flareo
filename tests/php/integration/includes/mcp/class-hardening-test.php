@@ -71,7 +71,8 @@ final class Mcp_Hardening_Test extends Integration_Test_Case {
 		$this->assertTrue( Tools::can_view() );
 		$this->assertFalse( Tools::can_edit(), 'fails closed, not only in the gateway' );
 		OAuth::set_grant( null );
-		$this->assertTrue( Tools::can_edit(), 'no app (wp-admin, WP-CLI): the user\'s own rights' );
+		$this->assertFalse( Tools::can_view(), 'D18, default deny: no OAuth grant, Application Password or WP-CLI, no access' );
+		$this->assertFalse( Tools::can_edit() );
 	}
 
 	public function test_the_htaccess_block_goes_above_wordpress(): void {

@@ -778,7 +778,7 @@ final class OAuth {
 		if ( ! $response instanceof \WP_HTTP_Response || '/' . Server::NS . '/' . Server::ROUTE !== untrailingslashit( $request->get_route() ) ) {
 			return $response;
 		}
-		if ( self::$bad_token && 403 === $response->get_status() ) {
+		if ( ( self::$bad_token || Server::untrusted() ) && 403 === $response->get_status() ) { // D18: another plugin's sign-in is no sign-in here.
 			$response->set_status( 401 );
 		}
 		if ( 401 === $response->get_status() ) {

@@ -55,8 +55,41 @@ final class Server {
 			array_values( Gateway::TOOLS ),
 			array(),
 			array(),
-			static fn(): bool => current_user_can( Caps::CONNECT )
+			array( self::class, 'can_connect' )
 		);
+	}
+
+	/**
+	 * Whether the request was refused because of how it signed in (OAuth::challenge() makes that a 401).
+	 *
+	 * @var bool
+	 */
+	private static bool $untrusted = false;
+
+	/**
+	 * Who may use the endpoint (D18, default deny): a request signed in by a Flareo OAuth token, an Application
+	 * Password or WP-CLI, by a user who may connect apps.
+	 */
+	public static function can_connect(): bool {
+		if ( ! Context::trusted() ) {
+			self::$untrusted = true;
+			return false;
+		}
+		return current_user_can( Caps::CONNECT );
+	}
+
+	/**
+	 * Whether can_connect() refused this request's sign-in.
+	 */
+	public static function untrusted(): bool {
+		return self::$untrusted;
+	}
+
+	/**
+	 * Forget it (tests).
+	 */
+	public static function reset(): void {
+		self::$untrusted = false;
 	}
 
 	/**

@@ -13,6 +13,7 @@ namespace P21\Flareo\Tests\Adapter;
 use P21\Flareo\Features;
 use P21\Flareo\Mcp\Mcp_Adapter;
 use P21\Flareo\Mcp\Changes;
+use P21\Flareo\Mcp\Context;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Server;
 
@@ -43,6 +44,7 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 	public function tear_down(): void {
 		$_SERVER = $this->server;
 		OAuth::set_grant( null );
+		Server::reset();
 		parent::tear_down();
 	}
 
@@ -166,6 +168,67 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$r = $this->rpc( 'tools/list', array(), 'x' );
 		$this->assertSame( 401, $r->get_status() );
 		$this->assertStringContainsString( 'resource_metadata="', (string) ( $r->get_headers()['WWW-Authenticate'] ?? '' ) );
+	}
+
+	/**
+	 * D18, default deny: the route takes a Flareo OAuth token (the tests below), an Application Password or
+	 * WP-CLI. Another plugin's sign-in (JWT, Basic Auth: a user set through determine_current_user) and a bare
+	 * cookie get 401 and no scopes, even for an administrator.
+	 */
+	public function test_only_oauth_application_passwords_and_wp_cli_may_use_the_route(): void {
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		// A bare cookie (wp-admin's own session, no OAuth token).
+		wp_set_current_user( $admin );
+		Server::reset();
+		$r = $this->rpc( 'tools/list', array(), 'x' );
+		$this->assertSame( 401, $r->get_status(), 'a cookie: refused' );
+		$this->assertStringContainsString( 'resource_metadata="', (string) ( $r->get_headers()['WWW-Authenticate'] ?? '' ), 'the challenge points to OAuth' );
+		$this->assertSame( array(), Context::scopes() );
+
+		// Another auth plugin.
+		wp_set_current_user( 0 );
+		$auth = static fn( $user ) => $user ? $user : $admin;
+		add_filter( 'determine_current_user', $auth, 40 );
+		try {
+			$GLOBALS['current_user'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress asks determine_current_user again.
+			$this->assertSame( $admin, get_current_user_id(), 'signed in by the other plugin' );
+			Server::reset();
+			$r = $this->rpc( 'tools/list', array(), 'x' );
+			$this->assertSame( 401, $r->get_status(), 'another plugin\'s sign-in: refused' );
+			$this->assertSame( array(), Context::scopes() );
+		} finally {
+			remove_filter( 'determine_current_user', $auth, 40 );
+			wp_set_current_user( 0 );
+		}
+
+		// An Application Password: View and Edit.
+		wp_set_current_user( $admin );
+		do_action( 'application_password_did_authenticate', wp_get_current_user(), array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
+		try {
+			Server::reset();
+			$this->assertTrue( Server::can_connect() );
+			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes() );
+			$session = $this->session();
+			$post    = self::factory()->post->create();
+			$denied  = $this->call_tool(
+				$session,
+				'execute-ability',
+				array(
+					'ability' => 'flareo/post-delete',
+					'input'   => array( 'id' => $post ),
+				)
+			);
+			$this->assertStringContainsString( 'an Application Password never has it', (string) wp_json_encode( $denied ) );
+			$this->assertNotNull( get_post( $post ) );
+		} finally {
+			unset( $GLOBALS['wp_actions']['application_password_did_authenticate'] ); // Other tests run without it.
+		}
+
+		// WP-CLI (mcp-adapter serve): everything; shell access is full trust.
+		$this->assertSame( OAuth::SCOPES, Context::scopes_for( 'wp-cli' ) );
+		$this->assertSame( array(), Context::scopes_for( 'wp-admin' ) );
+		Server::reset();
 	}
 
 	/**

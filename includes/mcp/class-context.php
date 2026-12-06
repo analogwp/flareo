@@ -53,9 +53,18 @@ final class Context {
 	}
 
 	/**
-	 * What the current request may do: the OAuth grant's scopes; View and Edit for an Application Password (D18:
-	 * Permanent is off unless an administrator ticked it on a grant, and an Application Password has no grant);
-	 * everything on WP-CLI (shell access is full trust) and in wp-admin itself (an admin's undo).
+	 * Whether the request signed in a way the MCP route accepts (D18, default deny): a Flareo OAuth token, an
+	 * Application Password or WP-CLI. Anything else (a JWT or Basic Auth plugin, a bare cookie, a user set through
+	 * a filter) is refused with 401 (Server::can_connect()).
+	 */
+	public static function trusted(): bool {
+		return null !== OAuth::grant() || in_array( self::client()['via'], array( 'app-password', 'wp-cli' ), true );
+	}
+
+	/**
+	 * What the current request may do, from how it signed in (D18): a Flareo OAuth token gets exactly its granted
+	 * scopes; an Application Password View and Edit; WP-CLI everything (shell access is full trust); anything else
+	 * none. Permanent needs an administrator's tick on a grant.
 	 *
 	 * @return list<string>
 	 */
@@ -64,6 +73,20 @@ final class Context {
 		if ( null !== $grant ) {
 			return array_values( (array) $grant['scope'] );
 		}
-		return 'app-password' === self::client()['via'] ? array( 'flareo.read', 'flareo.write' ) : OAuth::SCOPES;
+		return self::scopes_for( self::client()['via'] );
+	}
+
+	/**
+	 * The scopes of a sign-in without an OAuth grant.
+	 *
+	 * @param string $via wp-cli|app-password|wp-admin (Context::client()).
+	 * @return list<string>
+	 */
+	public static function scopes_for( string $via ): array {
+		return match ( $via ) {
+			'wp-cli'       => OAuth::SCOPES,
+			'app-password' => array( 'flareo.read', 'flareo.write' ),
+			default        => array(),
+		};
 	}
 }
