@@ -116,9 +116,17 @@ test( 'D24 More / Less: only on a description that is really clamped', async ( {
 	await expect( more ).toHaveAttribute( 'aria-expanded', 'false' );
 	await more.click();
 	await expect( row.getByRole( 'button', { name: 'Less' } ) ).toHaveAttribute( 'aria-expanded', 'true' );
-	await expect( table( page ).locator( 'tr[data-ability="flareo/posts-list"] .ab-more' ) ).toHaveCount( 0 );
+	// Every row: a More button exactly when its description is cut off (font-independent: CI's Linux fonts wrap differently).
 	await open( page, '&cat=posts' );
-	await expect( table( page ).locator( '.ab-more' ) ).toHaveCount( 0 );
+	await expect( rows( page ).first() ).toBeVisible();
+	const mismatched = await table( page ).locator( 'tbody tr[data-ability]' ).evaluateAll( ( trs ) =>
+		trs.filter( ( tr ) => {
+			const clamp = tr.querySelector( '.ab-clamp' ) as HTMLElement | null;
+			const cut = !! clamp && clamp.scrollHeight > clamp.clientHeight + 1;
+			return cut !== !! tr.querySelector( '.ab-more' );
+		} ).map( ( tr ) => tr.getAttribute( 'data-ability' ) )
+	);
+	expect( mismatched ).toEqual( [] );
 } );
 
 test( 'D24 a category emptied while open: unticking its plugin keeps it with 0 and says why; Show all abilities', async ( { page } ) => {
