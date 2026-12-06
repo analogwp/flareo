@@ -116,6 +116,8 @@ export interface CompatibleProfile {
 	embed_model?: string;
 	api_version?: string;
 	deployment?: string;
+	/** 1.1 (D8 fix): the model Test sends, apart from the features' choices. */
+	test_model?: string;
 }
 
 export interface Placement {
@@ -155,6 +157,8 @@ export interface PluginData {
 	/** This month's estimated spend, USD; null when the server can't say. */
 	spent_month_usd: number | null;
 	modules?: Partial< Record< 'chatbot' | 'mcp', boolean > >;
+	/** D15 (WPD #91): the Freemius SDK's opt-in state and where its own opt in / opt out is. */
+	usage_data?: { status: 'on' | 'off' | 'pending' | 'unavailable'; action: 'opt_in' | 'opt_out' | ''; url: string };
 }
 export interface ProviderModel {
 	id: string;

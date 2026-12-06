@@ -65,8 +65,12 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 
 	public function test_the_menu(): void {
 		global $submenu;
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
-		$this->assertSame( array( 'MCP Server', 'AI Chatbot', 'AI API Provider' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
+		// D15: Settings is always last.
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
+		$this->assertSame( array( 'MCP Server', 'AI Chatbot', 'AI API Provider', 'Settings' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
+		$this->assertSame( 'manage_options', $submenu[ Admin_Page::SLUG ][3][1] );
+		$this->assertSame( admin_url( 'admin.php?page=flareo-settings' ), Admin_Page::url( Admin_Page::SETTINGS ) );
+		$this->assertContains( Admin_Page::SETTINGS, Admin_Page::slugs(), 'notices, the opt-in guard and Turn on\'s way back know it' );
 		$this->assertNotFalse( has_action( 'load-toplevel_page_' . Admin_Page::SLUG, array( Setup::class, 'maybe_redirect' ) ), 'D9: the one-time trip to Setup' );
 		$this->assertFalse( has_action( 'load-' . get_plugin_page_hookname( Admin_Page::SETUP, '' ), array( Admin_Page::class, 'redirect_hidden' ) ), 'Setup is a page of its own now' );
 		foreach ( array( Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $hidden ) {
