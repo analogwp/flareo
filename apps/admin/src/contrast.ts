@@ -24,7 +24,9 @@ export function onBrandContrast( brand: string ): number {
 	return Math.max( ratio( brand, EDGE ), ratio( brand, '#FFFFFF' ) );
 }
 
-/** The 1.5px midnight edge the chat box draws around every brand fill (1.0 design), and its dark text. */
+/** The 1.5px midnight edge the chat box draws around every brand fill (1.0 design), and its dark text. D29: these mirror
+ *  apps/widget, which keeps its 1.0 colours in 1.1 (ARCH: changing them would alter existing sites), so they stay navy
+ *  here too; tests/no-navy.spec.ts allows this file only. */
 export const EDGE = '#141B3C';
 
 /** What the chat box shows when an owner hasn't picked colours: the one 1.0 theme, "Soft" (DSGN21000x's tokens,
