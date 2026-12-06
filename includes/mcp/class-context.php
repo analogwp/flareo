@@ -62,31 +62,27 @@ final class Context {
 	}
 
 	/**
-	 * What the current request may do, from how it signed in (D18): a Flareo OAuth token gets exactly its granted
-	 * scopes; an Application Password View and Edit; WP-CLI everything (shell access is full trust); anything else
-	 * none. Permanent needs an administrator's tick on a grant.
+	 * What the current request may do (D22): read, edit or both. A Flareo OAuth token: what the administrator ticked
+	 * (changeable later). An Application Password or WP-CLI (no approve screen): both; WordPress capabilities still
+	 * apply. Anything else: nothing (the MCP route answers 401).
 	 *
 	 * @return list<string>
 	 */
 	public static function scopes(): array {
 		$grant = OAuth::grant();
 		if ( null !== $grant ) {
-			return array_values( (array) $grant['scope'] );
+			return OAuth::access( (array) ( $grant['scope'] ?? array() ) );
 		}
 		return self::scopes_for( self::client()['via'] );
 	}
 
 	/**
-	 * The scopes of a sign-in without an OAuth grant.
+	 * The access of a sign-in without an OAuth grant.
 	 *
 	 * @param string $via wp-cli|app-password|wp-admin (Context::client()).
 	 * @return list<string>
 	 */
 	public static function scopes_for( string $via ): array {
-		return match ( $via ) {
-			'wp-cli'       => OAuth::SCOPES,
-			'app-password' => array( 'flareo.read', 'flareo.write' ),
-			default        => array(),
-		};
+		return in_array( $via, array( 'wp-cli', 'app-password' ), true ) ? array( 'read', 'edit' ) : array();
 	}
 }

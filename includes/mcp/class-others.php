@@ -1,8 +1,8 @@
 <?php
 /**
  * Other plugins' abilities through Flareo's four tools (PR 4b-2). The site owner turns them on or off as a
- * whole and per plugin (by ability namespace). Read-only ones run under View; every other one needs Permanent
- * access (Flareo can't undo it, D18) and is refused under "Drafts only".
+ * whole and per plugin (by ability namespace): that decides what is listed. Read-only ones need Read access,
+ * every other one Edit (D22); Flareo logs their changes but can't undo them.
  *
  * @package P21\Flareo
  */
@@ -96,7 +96,7 @@ final class Others {
 
 	/**
 	 * Every other plugin's ability on the site, name => class: readonly → view, anything else → permanent
-	 * (Flareo can't undo another plugin's change). An ability that opts out of MCP (meta mcp.public false) is
+	 * (Flareo can't undo another plugin's change; Edit access runs it, D22). An ability that opts out of MCP (meta mcp.public false) is
 	 * left out.
 	 *
 	 * @return array<string, string>
@@ -117,7 +117,7 @@ final class Others {
 				continue;
 			}
 			$notes = (array) ( $meta['annotations'] ?? array() );
-			// Destructive wins over readonly: an ability that says both needs Permanent.
+			// Destructive wins over readonly: an ability that says both is a change.
 			self::$kinds[ $name ] = true === ( $notes['destructive'] ?? null ) ? 'destructive' : ( true === ( $notes['readonly'] ?? null ) ? 'read' : 'write' );
 			$out[ $name ]         = 'read' === self::$kinds[ $name ] ? 'view' : 'permanent';
 		}
@@ -172,7 +172,7 @@ final class Others {
 	}
 
 	/**
-	 * Run one through the gateway (its gates already passed: a write only with Permanent access). A write is
+	 * Run one through the gateway (its gates already passed: a write only with Edit access). A write is
 	 * logged; it can't be undone from Flareo.
 	 *
 	 * @param string               $name Ability name.

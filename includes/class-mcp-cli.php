@@ -102,7 +102,7 @@ final class Mcp_Cli {
 				'user_id'   => $g['user_id'],
 				'user'      => $g['user'],
 				'app'       => $g['client_name'],
-				'scope'     => implode( ' ', $g['scope'] ),
+				'access'    => implode( ' ', $g['scope'] ), // D22: read, edit.
 				'connected' => $g['created'] ? gmdate( 'Y-m-d H:i', (int) $g['created'] ) : '',
 				'last_used' => $g['last_used'] ? gmdate( 'Y-m-d H:i', (int) $g['last_used'] ) : '',
 			),
@@ -113,7 +113,7 @@ final class Mcp_Cli {
 			\WP_CLI::line( implode( ' ', array_column( $items, 'id' ) ) );
 			return;
 		}
-		\WP_CLI\Utils\format_items( $format, $items, array( 'id', 'user_id', 'user', 'app', 'scope', 'connected', 'last_used' ) );
+		\WP_CLI\Utils\format_items( $format, $items, array( 'id', 'user_id', 'user', 'app', 'access', 'connected', 'last_used' ) );
 	}
 
 	/**

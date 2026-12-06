@@ -63,19 +63,22 @@ final class Consent {
 					)
 				);
 			}
-			$scope = array( 'flareo.read' );
-			foreach ( array(
-				'flareo.write'       => 'edit',
-				'flareo.destructive' => 'permanent',
-			) as $s => $box ) {
-				if ( in_array( $s, $req['scope'], true ) && ! empty( $_POST[ $box ] ) ) {
-					$scope[] = $s;
-				}
+			$access = self::ticked( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			if ( array() === $access ) {
+				self::page(
+					'ask',
+					array(
+						'req'    => $req,
+						'q'      => $q,
+						'bind'   => $bind,
+						'error'  => __( 'Tick Read, Edit or both.', 'flareo' ),
+						'ticked' => array(),
+					),
+					400
+				);
 			}
-			if ( in_array( 'flareo.write', $scope, true ) && ! empty( $_POST['drafts'] ) ) {
-				$scope[] = OAuth::DRAFTS_ONLY;
-			}
-			$code = OAuth::issue_code(
+			$scope = OAuth::scope_of( $access );
+			$code  = OAuth::issue_code(
 				array(
 					'client_id'      => $req['client_id'],
 					'client_name'    => $req['client']['name'],
@@ -101,6 +104,23 @@ final class Consent {
 				'req'  => $req,
 				'q'    => $q,
 				'bind' => $bind,
+			)
+		);
+	}
+
+	/**
+	 * What the administrator ticked (D22): read, edit or both. Empty means none: the screen asks again.
+	 *
+	 * @param array<string, mixed> $form The posted form.
+	 * @return list<string>
+	 */
+	public static function ticked( array $form ): array {
+		return array_keys(
+			array_filter(
+				array(
+					'read' => ! empty( $form['read'] ),
+					'edit' => ! empty( $form['edit'] ),
+				)
 			)
 		);
 	}
@@ -162,11 +182,7 @@ final class Consent {
 		if ( untrailingslashit( $q['resource'] ?? OAuth::resource() ) !== untrailingslashit( OAuth::resource() ) ) {
 			return $err( 'invalid_target', 'This server only issues tokens for ' . OAuth::resource() );
 		}
-		$asked = array_filter( explode( ' ', $q['scope'] ?? '' ) );
-		$scope = array() === $asked ? OAuth::SCOPES : array_values( array_intersect( OAuth::SCOPES, $asked ) );
-		if ( array() === $scope ) {
-			return $err( 'invalid_scope', 'Unknown scope.' );
-		}
+		// The scopes an app asks for don't limit the choice: the administrator ticks Read and Edit here (D22).
 		return array(
 			'client_id'      => $client_id,
 			'client'         => $client,
@@ -174,7 +190,6 @@ final class Consent {
 			'state'          => $q['state'] ?? '',
 			'code_challenge' => $challenge,
 			'resource'       => OAuth::resource(),
-			'scope'          => array_values( array_unique( array_merge( array( 'flareo.read' ), $scope ) ) ),
 		);
 	}
 
@@ -236,22 +251,23 @@ final class Consent {
 		/* translators: %s: an app name. */
 		echo '<p class="m">' . esc_html( sprintf( __( 'Only approve if you just asked %s to connect to this site.', 'flareo' ), $name ) ) . '</p>';
 		echo '<p><strong>' . esc_html__( 'It will act as', 'flareo' ) . '</strong><br>' . esc_html( $user->display_name . ' (' . $user->user_login . ')' ) . ' · <a href="' . esc_url( wp_logout_url( add_query_arg( array_map( 'rawurlencode', $data['q'] ), OAuth::authorize_url() ) ) ) . '">' . esc_html__( 'Not you? Log out', 'flareo' ) . '</a><br><span class="m">' . esc_html__( 'It can never do more than this account can.', 'flareo' ) . '</span></p>';
-		echo '<form method="post" action="' . esc_url( OAuth::authorize_url() ) . '" id="f"><fieldset><legend class="m">' . esc_html__( 'What it can do', 'flareo' ) . '</legend>';
-		echo '<label><input type="checkbox" checked disabled> <strong>' . esc_html__( 'View', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'See posts, pages, media, settings and users. Passwords and keys stay hidden.', 'flareo' ) . '</span></label>';
-		if ( in_array( 'flareo.write', $req['scope'], true ) ) {
-			echo '<label><input type="checkbox" name="edit" value="1" checked> <strong>' . esc_html__( 'Edit', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Create and edit content. Every change is logged, and most can be undone.', 'flareo' ) . '</span></label>';
-			echo '<label style="margin-left:24px"><input type="checkbox" name="drafts" value="1"> <strong>' . esc_html__( 'Drafts only', 'flareo' ) . '</strong><br><span class="m">' . esc_html__( 'Can\'t change or publish live content. New media uploads are allowed.', 'flareo' ) . '</span></label>';
+		echo '<form method="post" action="' . esc_url( OAuth::authorize_url() ) . '" id="f"><fieldset><legend class="m">' . esc_html__( 'What can this app do?', 'flareo' ) . '</legend>';
+		if ( isset( $data['error'] ) ) {
+			echo '<p class="n" role="alert">' . esc_html( (string) $data['error'] ) . '</p>';
 		}
-		if ( in_array( 'flareo.destructive', $req['scope'], true ) ) {
-			echo '<label><input type="checkbox" name="permanent" value="1"> <strong>' . esc_html__( 'Permanent', 'flareo' ) . '</strong><span class="badge">' . esc_html__( 'Can\'t be undone', 'flareo' ) . '</span><br><span class="m">' . esc_html__( 'Allows changes that can\'t be undone: deleting for good, installing, updating or activating plugins and themes, rebuilding the chatbot\'s knowledge, and other plugins\' changes. They\'re logged, and most have no undo.', 'flareo' ) . '</span></label>';
-		}
+		// D22: two independent boxes, both ticked by default (SMM 18 §8).
+		// SMM 18 §8. After a refused submit, the boxes show what was posted (none), not the defaults.
+		$ticked = (array) ( $data['ticked'] ?? array( 'read', 'edit' ) );
+		echo '<label><input type="checkbox" name="read" value="1"' . checked( in_array( 'read', $ticked, true ), true, false ) . '> ' . esc_html__( 'Read: can look at this site, but not change anything.', 'flareo' ) . '</label>';
+		echo '<label><input type="checkbox" name="edit" value="1"' . checked( in_array( 'edit', $ticked, true ), true, false ) . '> ' . esc_html__( 'Edit: can change anything you can change on this site.', 'flareo' ) . '</label>';
+		echo '<p class="m">' . esc_html__( 'This app can do anything you can do on this site.', 'flareo' ) . '</p>';
 		echo '</fieldset>';
 		wp_nonce_field( $data['bind'] );
 		foreach ( $data['q'] as $k => $v ) {
 			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
 		echo '</div><div class="f"><button type="submit" name="cancel" value="1">' . esc_html__( 'Cancel', 'flareo' ) . '</button><button type="submit" name="approve" value="1" class="p" id="a">' . esc_html__( 'Approve', 'flareo' ) . '</button></div>';
-		echo '<p class="m" style="padding:0 24px 16px">' . esc_html__( 'You can revoke it any time in Flareo AI → MCP Server.', 'flareo' ) . '</p></form></div>';
+		echo '<p class="m" style="padding:0 24px 16px">' . esc_html__( 'Every change is logged, and most can be undone. You can revoke it any time in Flareo AI → Connections → MCP Server.', 'flareo' ) . '</p></form></div>';
 		// Focus the title, not Approve (a stray Enter can't approve), and ignore Approve for the first 500 ms.
 		wp_print_inline_script_tag( '(function(){var t=document.getElementById("t"),a=document.getElementById("a"),s=Date.now();t&&t.focus();a&&a.addEventListener("click",function(e){if(Date.now()-s<500){e.preventDefault();}});})();' );
 		echo '</body></html>';

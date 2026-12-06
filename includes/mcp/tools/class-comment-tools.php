@@ -239,7 +239,7 @@ final class Comment_Tools extends Group {
 	}
 
 	/**
-	 * Delete permanently (needs Permanent access).
+	 * Delete permanently (can't be undone).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error

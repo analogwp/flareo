@@ -94,7 +94,7 @@ final class OAuth_Test extends Integration_Test_Case {
 	 * @param list<string> $scope Scopes.
 	 * @return array<string, mixed>
 	 */
-	private function tokens( array $scope = array( 'flareo.read', 'flareo.write' ) ): array {
+	private function tokens( array $scope = array( 'flareo.read', 'flareo.edit' ) ): array {
 		$client                       = $this->client();
 		list( $verifier, $challenge ) = self::pkce();
 		$code                         = OAuth::issue_code(
@@ -171,14 +171,40 @@ final class OAuth_Test extends Integration_Test_Case {
 		);
 		$req                 = Consent::validate( $good );
 		$this->assertIsArray( $req );
-		$this->assertSame( array( 'flareo.read', 'flareo.write' ), $req['scope'] );
+		$this->assertArrayNotHasKey( 'scope', $req, 'D22: what the app asks for doesn\'t limit the choice' );
 		$this->assertIsString( Consent::validate( array( 'client_id' => 'nope' ) + $good ), 'unknown app: shown here, never redirected' );
 		$this->assertIsString( Consent::validate( array( 'redirect_uri' => 'https://claude.ai/other' ) + $good ), 'a return address not registered' );
 		$this->assertSame( 'invalid_request', Consent::validate( array( 'code_challenge_method' => 'plain' ) + $good )['error'] );
 		$this->assertSame( 'invalid_target', Consent::validate( array( 'resource' => 'https://other.example/mcp' ) + $good )['error'] );
-		$this->assertSame( 'invalid_scope', Consent::validate( array( 'scope' => 'admin' ) + $good )['error'] );
-		$all = Consent::validate( array( 'scope' => '' ) + $good );
-		$this->assertSame( OAuth::SCOPES, $all['scope'], 'no scope asks for all three; the screen leaves Permanent unticked' );
+		$this->assertIsArray( Consent::validate( array( 'scope' => 'admin' ) + $good ), 'an unknown scope is ignored, not an error' );
+	}
+
+	/**
+	 * D22: Read and Edit are two boxes, both ticked by default; none ticked is refused; old development scopes
+	 * mean nothing; an app's access changes on its next call.
+	 */
+	public function test_read_and_edit_scopes_and_changing_them(): void {
+		$this->assertSame( array( 'read', 'edit' ), Consent::ticked( array( 'read' => '1', 'edit' => '1' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( array( 'read' ), Consent::ticked( array( 'read' => '1' ) ) );
+		$this->assertSame( array( 'edit' ), Consent::ticked( array( 'edit' => '1' ) ) );
+		$this->assertSame( array(), Consent::ticked( array( 'approve' => '1' ) ), 'none ticked: the screen asks again' );
+		$this->assertSame( array( 'flareo.read', 'flareo.edit' ), OAuth::SCOPES );
+		$this->assertSame( array( 'read', 'edit' ), OAuth::access( array( 'flareo.edit', 'flareo.destructive', 'flareo.read', 'flareo.drafts' . '_only' ) ), 'the old Permanent and drafts scopes are ignored' );
+		$this->assertSame( array( 'edit' ), OAuth::access( array( 'flareo.write' ) ), '1.1 development grants: write is edit' );
+
+		$t = $this->tokens( array( 'flareo.read' ) );
+		$this->assertSame( 'flareo.read', $t['scope'] );
+		$app = OAuth::grants( get_current_user_id() )[0];
+		$this->assertSame( array( 'read' ), $app['scope'] );
+		$this->assertNull( OAuth::set_access( get_current_user_id(), $app['id'], array() ), 'at least one' );
+		$this->assertSame( array( 'read', 'edit' ), OAuth::set_access( get_current_user_id(), $app['id'], array( 'edit', 'read' ) )['scope'] );
+
+		$_SERVER['REQUEST_URI']        = (string) wp_parse_url( OAuth::resource(), PHP_URL_PATH );
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $t['access_token'];
+		$this->assertSame( get_current_user_id(), OAuth::bearer_user( false ) );
+		$this->assertSame( array( 'read', 'edit' ), \P21\Flareo\Mcp\Context::scopes(), 'the next call has the new access, same token' );
+		unset( $_SERVER['HTTP_AUTHORIZATION'] );
+		OAuth::set_grant( null );
 	}
 
 	public function test_code_exchange_needs_pkce_and_is_single_use(): void {

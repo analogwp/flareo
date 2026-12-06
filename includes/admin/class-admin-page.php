@@ -463,7 +463,7 @@ final class Admin_Page {
 					. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			} else {
 				$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
-					. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. Every change is logged, and nothing that can\'t be undone runs unless you gave that app Permanent access.', 'flareo' ) )
+					. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. It can do what you allow, Read, Edit or both; every change is logged, and most can be undone.', 'flareo' ) )
 					. '<div class="card__body">' . $rows( 6, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
 			}
 			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';

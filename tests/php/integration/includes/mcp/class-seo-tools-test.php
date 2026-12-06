@@ -171,7 +171,7 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( '', (string) ob_get_clean(), 'with an SEO plugin, Flareo prints nothing' );
 	}
 
-	public function test_checks_and_drafts_only(): void {
+	public function test_checks(): void {
 		$other = self::factory()->post->create( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
 		$this->assertSame(
@@ -198,11 +198,6 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 		);
 		$this->assertSame( 'bad_value', self::ability( 'flareo/seo-update', array( 'id' => $other ) )->get_error_code(), 'nothing to change' );
 		$this->assertSame( 'not_found', self::ability( 'flareo/seo-get', array( 'id' => 999999 ) )->get_error_code() );
-
-		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/seo-update', array( 'id' => $draft ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/seo-update', array( 'id' => $other ) ), 'live content' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/seo-audit', array() ), 'reads' );
 	}
 
 	public function test_the_audit(): void {

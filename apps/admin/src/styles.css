@@ -101,6 +101,10 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .placement__types legend { margin-bottom: 4px; padding: 0; }
 .flareo-admin.flareo-admin .field__message--warning { padding-inline-start: 8px; border-inline-start: 3px solid var(--flareo-a-warning); color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .field__message--error { color: var(--flareo-a-danger); }
+/* D22: Change access (Read, Edit or both) and the app row's two buttons. */
+.flareo-admin.flareo-admin .access-choice { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.flareo-admin.flareo-admin .access-choice__legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.flareo-admin.flareo-admin .abilities__tag { margin-inline-start: 8px; vertical-align: 1px; }
 
 /* Wide tables scroll inside their row on a phone instead of widening the page (colours, usage). */
 .flareo-admin.flareo-admin .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -158,19 +162,13 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .abilities .abilities__group + tr :is(th, td) { border-top: 0; }
 .flareo-admin.flareo-admin .abilities__name { display: block; font-weight: 600; }
 .flareo-admin.flareo-admin .abilities__id { display: block; padding: 0; border: 0; border-radius: 0; background: none; font: var(--flareo-a-text-xs)/1.4 var(--flareo-a-font-mono); color: var(--flareo-a-ink-muted); overflow-wrap: anywhere; }
-.flareo-admin.flareo-admin .abilities__drafts { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.flareo-admin.flareo-admin .abilities__drafts--yes .icon { color: var(--flareo-a-success); }
-.flareo-admin.flareo-admin .abilities__drafts--no { color: var(--flareo-a-ink-muted); }
-.flareo-admin.flareo-admin .abilities__mark { display: inline-block; width: 16px; text-align: center; color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .abilities-empty { margin: 0; padding: 20px 12px; text-align: center; color: var(--flareo-a-ink-muted); }
 @media (max-width: 782px) {
 	.flareo-admin.flareo-admin .abilities thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 	.flareo-admin.flareo-admin :is(.abilities, .abilities tbody) { display: block; }
 	.flareo-admin.flareo-admin .abilities tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--flareo-a-border); }
 	.flareo-admin.flareo-admin .abilities tbody :is(th, td) { display: block; padding: 0; border: 0; }
-	.flareo-admin.flareo-admin .abilities tbody td:nth-child(3) { grid-column: 2; grid-row: 1; }
-	.flareo-admin.flareo-admin .abilities tbody td:is(:nth-child(2), :nth-child(4)) { grid-column: 1 / -1; margin-top: 4px; }
-	.flareo-admin.flareo-admin .abilities tbody td:nth-child(4)::before { content: attr(data-label) ": "; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); }
+	.flareo-admin.flareo-admin .abilities tbody td:nth-child(2) { grid-column: 1 / -1; margin-top: 4px; }
 	.flareo-admin.flareo-admin .abilities .abilities__group { padding: 16px 0 0; border-top: 0; }
 	.flareo-admin.flareo-admin .abilities .abilities__group th { grid-column: 1 / -1; padding: 0; }
 	.flareo-admin.flareo-admin .abilities .abilities__group + tr { border-top: 0; }

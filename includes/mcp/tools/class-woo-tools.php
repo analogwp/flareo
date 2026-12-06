@@ -25,7 +25,10 @@ defined( 'ABSPATH' ) || exit;
 final class Woo_Tools extends Group {
 
 	/** The fields an app can change. */
-	public const FIELDS = array( 'name', 'sku', 'regular_price', 'sale_price', 'manage_stock', 'stock_quantity', 'stock_status', 'short_description', 'description' );
+	public const FIELDS = array( 'name', 'status', 'sku', 'regular_price', 'sale_price', 'manage_stock', 'stock_quantity', 'stock_status', 'short_description', 'description' );
+
+	/** The statuses a product can be given (D20); a variation is enabled (publish) or disabled (private). */
+	private const STATUSES = array( 'draft', 'publish', 'pending', 'private' );
 
 	/** Products in one bulk change (one change-log row; the logged before and after stay small). */
 	public const BULK_MAX = 50;
@@ -57,6 +60,11 @@ final class Woo_Tools extends Group {
 	public static function defs(): array {
 		$fields = array(
 			'name'              => self::text( 'Product name.', 400 ),
+			'status'            => array(
+				'type'        => 'string',
+				'enum'        => self::STATUSES,
+				'description' => 'publish (live in the shop), draft, pending (for review) or private. A variation: publish (enabled) or private (disabled).',
+			),
 			'sku'               => self::text( 'SKU (unique on the site); "" to clear.', 100 ),
 			'regular_price'     => self::text( 'Regular price as a decimal string, e.g. "19.99"; "" to clear. Not for variable or grouped products (set it on each variation).', 30 ),
 			'sale_price'        => self::text( 'Sale price, lower than the regular price; "" to end the sale (and its dates).', 30 ),
@@ -128,8 +136,7 @@ final class Woo_Tools extends Group {
 					array( 'id' => self::id( 'Product or variation ID.' ) ) + $fields,
 					array( 'id' ),
 					array( self::class, 'update' ),
-					self::undoer( 'undo' ),
-					array( self::class, 'draft_product' )
+					self::undoer( 'undo' )
 				)
 			),
 			'flareo/woo-products-bulk-preview' => self::needs(
@@ -159,40 +166,10 @@ final class Woo_Tools extends Group {
 					),
 					array( 'items' ),
 					array( self::class, 'bulk' ),
-					self::undoer( 'bulk_undo' ),
-					array( self::class, 'draft_products' )
+					self::undoer( 'bulk_undo' )
 				)
 			),
 		);
-	}
-
-	/**
-	 * Drafts only: a product that isn't live.
-	 *
-	 * @param mixed $input Input.
-	 */
-	public static function draft_product( $input ): bool {
-		$product = wc_get_product( (int) ( ( (array) $input )['id'] ?? 0 ) );
-		if ( ! $product instanceof \WC_Product ) {
-			return false;
-		}
-		$id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
-		return Tools::draft_post( array( 'id' => $id ) );
-	}
-
-	/**
-	 * Drafts only, for a batch: every product isn't live.
-	 *
-	 * @param mixed $input Input.
-	 */
-	public static function draft_products( $input ): bool {
-		$items = (array) ( ( (array) $input )['items'] ?? array() );
-		foreach ( $items as $item ) {
-			if ( ! self::draft_product( (array) $item ) ) {
-				return false;
-			}
-		}
-		return array() !== $items;
 	}
 
 	/**
@@ -223,6 +200,7 @@ final class Woo_Tools extends Group {
 		$qty = $product->get_stock_quantity( 'edit' );
 		return array(
 			'name'              => $product->get_name( 'edit' ),
+			'status'            => (string) $product->get_status( 'edit' ),
 			'sku'               => (string) $product->get_sku( 'edit' ),
 			'regular_price'     => (string) $product->get_regular_price( 'edit' ),
 			'sale_price'        => (string) $product->get_sale_price( 'edit' ),
@@ -379,6 +357,19 @@ final class Woo_Tools extends Group {
 		}
 		if ( isset( $out['name'] ) && '' === $out['name'] ) {
 			return self::bad( __( 'name can\'t be empty.', 'flareo' ) );
+		}
+		if ( array_key_exists( 'status', $input ) ) {
+			$status  = (string) $input['status'];
+			$allowed = $product->is_type( 'variation' ) ? array( 'publish', 'private' ) : self::STATUSES;
+			if ( ! in_array( $status, $allowed, true ) ) {
+				/* translators: %s: the allowed statuses, comma-separated. */
+				return self::bad( sprintf( __( 'status must be one of: %s.', 'flareo' ), implode( ', ', $allowed ) ) );
+			}
+			$type = get_post_type_object( $product->is_type( 'variation' ) ? 'product_variation' : 'product' );
+			if ( in_array( $status, array( 'publish', 'private' ), true ) && $status !== $product->get_status( 'edit' ) && ( ! $type || ! current_user_can( $type->cap->publish_posts ) ) ) {
+				return self::bad( __( 'Your account on this site can\'t publish products. Use status draft or pending.', 'flareo' ) );
+			}
+			$out['status'] = $status;
 		}
 		foreach ( array( 'short_description', 'description' ) as $field ) {
 			if ( array_key_exists( $field, $input ) ) {

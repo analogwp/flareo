@@ -106,9 +106,27 @@ final class Rest_Controller {
 			$ns,
 			'/admin/mcp/apps/(?P<user>\d+)/(?P<id>[a-f0-9]{16})',
 			array(
-				'methods'             => 'DELETE',
-				'callback'            => array( self::class, 'revoke' ),
-				'permission_callback' => static fn( \WP_REST_Request $r ): bool => current_user_can( Caps::MANAGE ) || ( current_user_can( Caps::CONNECT ) && get_current_user_id() === (int) $r['user'] ),
+				array(
+					'methods'             => 'DELETE',
+					'callback'            => array( self::class, 'revoke' ),
+					'permission_callback' => array( self::class, 'own_or_manage' ),
+				),
+				// D22: change a connected app's access (Read, Edit or both) without reconnecting.
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( self::class, 'set_access' ),
+					'permission_callback' => array( self::class, 'own_or_manage' ),
+					'args'                => array(
+						'scope' => array(
+							'type'     => 'array',
+							'required' => true,
+							'items'    => array(
+								'type' => 'string',
+								'enum' => array( 'read', 'edit' ),
+							),
+						),
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -283,6 +301,34 @@ final class Rest_Controller {
 	}
 
 	/**
+	 * An app's own user, or an administrator (revoke, change access).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 */
+	public static function own_or_manage( \WP_REST_Request $request ): bool {
+		return current_user_can( Caps::MANAGE ) || ( current_user_can( Caps::CONNECT ) && get_current_user_id() === (int) $request['user'] );
+	}
+
+	/**
+	 * POST /admin/mcp/apps/{user}/{id} {scope: ['read', 'edit']}: the app as GET /admin/mcp/apps lists it. It
+	 * applies on the app's next call.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function set_access( \WP_REST_Request $request ) {
+		$access = OAuth::access( (array) $request['scope'] );
+		if ( array() === $access ) {
+			return new \WP_Error( 'no_access', __( 'Tick Read, Edit or both.', 'flareo' ), array( 'status' => 400 ) );
+		}
+		$app = OAuth::set_access( (int) $request['user'], (string) $request['id'], $access );
+		if ( null === $app ) {
+			return new \WP_Error( 'not_found', __( 'That app is not connected.', 'flareo' ), array( 'status' => 404 ) );
+		}
+		return new \WP_REST_Response( $app );
+	}
+
+	/**
 	 * POST /admin/mcp/apps/revoke-all: the kill switch.
 	 */
 	public static function revoke_all(): \WP_REST_Response {
@@ -299,7 +345,26 @@ final class Rest_Controller {
 		if ( ! current_user_can( Caps::MANAGE ) ) {
 			$filter['user'] = get_current_user_id();
 		}
-		return new \WP_REST_Response( Changes::query( $filter ) );
+		$result = Changes::query( $filter );
+		foreach ( $result['items'] as &$row ) {
+			$row['undoable'] = self::undoable( $row ); // D21: the screen no longer works it out from access classes.
+		}
+		unset( $row );
+		return new \WP_REST_Response( $result );
+	}
+
+	/**
+	 * Whether a change can be undone from the change log: applied, by an ability that has an undo (not another
+	 * plugin's, not an undo itself), and its earlier version was kept.
+	 *
+	 * @param array<string, mixed> $row A change row.
+	 */
+	private static function undoable( array $row ): bool {
+		if ( Changes::APPLIED !== $row['status'] ) {
+			return false;
+		}
+		$def = Tools::defs()[ (string) $row['ability'] ] ?? null;
+		return null !== $def && null !== $def['undo'] && ! ( is_array( $row['before_data'] ) && isset( $row['before_data']['_too_large'] ) );
 	}
 
 	/**

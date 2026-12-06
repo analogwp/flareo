@@ -25,7 +25,7 @@ use P21\Flareo\Tests\Support\Integration_Test_Case;
  */
 final class Mcp_Tools_Test extends Integration_Test_Case {
 
-	/** An editor, connected as "Claude" with View + Edit. */
+	/** An editor, connected as "Claude" with Read + Edit. */
 	private int $editor = 0;
 
 	public function set_up(): void {
@@ -33,7 +33,7 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		delete_option( Mcp_Options::OPTION );
 		$this->editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $this->editor );
-		self::as_app( array( 'flareo.read', 'flareo.write', 'flareo.destructive' ) );
+		self::as_app( array( 'flareo.read', 'flareo.edit' ) );
 	}
 
 	public function tear_down(): void {
@@ -82,6 +82,121 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'trash', get_post_status( $r['id'] ), 'undo of a created draft trashes it' );
 		$this->assertSame( Changes::UNDONE, Changes::get( $row['id'] )['status'] );
 		$this->assertSame( 'flareo/undo', self::last()['ability'], 'undo is logged too' );
+	}
+
+	/**
+	 * D20: no draft-only limits. post-create takes a status (draft only when none is given) and a date.
+	 */
+	public function test_create_with_each_status(): void {
+		$future = gmdate( 'Y-m-d\\TH:i:s\\Z', time() + 2 * DAY_IN_SECONDS );
+		foreach (
+			array(
+				'publish' => array( array( 'status' => 'publish' ), 'publish' ),
+				'future'  => array( array( 'status' => 'future', 'date' => $future ), 'future' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+				'pending' => array( array( 'status' => 'pending' ), 'pending' ),
+				'private' => array( array( 'status' => 'private' ), 'private' ),
+				'draft'   => array( array( 'status' => 'draft' ), 'draft' ),
+				'none'    => array( array(), 'draft' ),
+			) as $case => list( $extra, $status )
+		) {
+			$r = Tools::post_create(
+				array(
+					'title'     => 'Post ' . $case,
+					'content'   => 'Text',
+					'post_type' => 'page',
+				) + $extra
+			);
+			$this->assertIsArray( $r, $case );
+			$this->assertSame( $status, $r['status'], $case );
+			$this->assertSame( 'page', $r['type'], 'pages too' );
+		}
+		$post      = get_page_by_path( 'post-future', OBJECT, 'page' );
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( gmdate( 'Y-m-d H:i:s', strtotime( $future ) ), $post->post_date_gmt, 'scheduled on the given date' );
+		$this->assertStringContainsString( '(Published)', Changes::query( array( 'search' => 'Post publish' ) )['items'][0]['summary'] ?? '', 'the log says what it did' );
+
+		$this->assertSame( 'bad_date', Tools::post_create( array( 'title' => 'x', 'content' => 'y', 'status' => 'future' ) )->get_error_code(), 'future needs a date' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'bad_status', Tools::post_create( array( 'title' => 'x', 'content' => 'y', 'status' => 'trash' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'bad_date', Tools::post_create( array( 'title' => 'x', 'content' => 'y', 'date' => 'soon' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+
+		// WordPress's own rule still applies: a contributor can't publish (and can't through Flareo).
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'contributor' ) ) );
+		$this->assertSame( 'forbidden', Tools::post_create( array( 'title' => 'x', 'content' => 'y', 'status' => 'publish' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'pending', Tools::post_create( array( 'title' => 'x', 'content' => 'y', 'status' => 'pending' ) )['status'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+	}
+
+	/**
+	 * D20: post-update publishes, unpublishes and schedules; undo puts back the earlier status and date.
+	 */
+	public function test_publish_then_unpublish_then_undo(): void {
+		$id = self::factory()->post->create(
+			array(
+				'post_status' => 'draft',
+				'post_author' => $this->editor,
+				'post_title'  => 'News',
+			)
+		);
+		$published = Tools::post_update(
+			array(
+				'id'     => $id,
+				'status' => 'publish',
+			)
+		);
+		$this->assertSame( 'publish', $published['status'], 'status alone is a change' );
+		$this->assertStringContainsString( '(now Published)', self::last()['summary'] );
+		$live_date = get_post( $id )->post_date_gmt;
+
+		$this->assertSame(
+			'draft',
+			Tools::post_update(
+				array(
+					'id'     => $id,
+					'status' => 'draft',
+				)
+			)['status'],
+			'unpublish'
+		);
+		$this->assertSame( array( 'undone' => self::last()['id'] ), Tools::undo( self::last()['id'] ) );
+		clean_post_cache( $id );
+		$this->assertSame( 'publish', get_post_status( $id ), 'undo of an unpublish publishes again' );
+		$this->assertSame( $live_date, get_post( $id )->post_date_gmt, 'on its old date' );
+
+		$later = gmdate( 'Y-m-d\\TH:i:s\\Z', time() + 3 * DAY_IN_SECONDS );
+		$this->assertSame(
+			'future',
+			Tools::post_update(
+				array(
+					'id'     => $id,
+					'status' => 'future',
+					'date'   => $later,
+				)
+			)['status'],
+			'reschedule'
+		);
+		Tools::undo( self::last()['id'] );
+		clean_post_cache( $id );
+		$this->assertSame( array( 'publish', $live_date ), array( get_post_status( $id ), get_post( $id )->post_date_gmt ), 'undo of a schedule' );
+
+		$this->assertSame( 'private', Tools::post_update( array( 'id' => $id, 'status' => 'private' ) )['status'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+	}
+
+	/**
+	 * D21: the change log says per row whether it can be undone (the screen no longer works it out).
+	 */
+	public function test_change_rows_say_whether_they_can_be_undone(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::as_app( array( 'flareo.read', 'flareo.edit' ) );
+		$made = Tools::post_create( array( 'title' => 'A', 'content' => 'b' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$gone = self::factory()->post->create();
+		Tools::post_delete( array( 'id' => $gone ) );
+		$rows = array_column( $this->rest( 'GET', '/admin/mcp/changes' )->get_data()['items'], null, 'ability' );
+		$this->assertTrue( $rows['flareo/post-create']['undoable'] );
+		$this->assertFalse( $rows['flareo/post-delete']['undoable'], 'can\'t be undone' );
+		Tools::undo( $rows['flareo/post-create']['id'] );
+		$rows = array_column( $this->rest( 'GET', '/admin/mcp/changes' )->get_data()['items'], null, 'ability' );
+		$this->assertFalse( $rows['flareo/post-create']['undoable'], 'already undone' );
+		$this->assertFalse( $rows['flareo/undo']['undoable'], 'an undo itself' );
+		$this->assertSame( 'trash', get_post_status( $made['id'] ) );
 	}
 
 	public function test_update_find_replace_and_undo_with_conflict(): void {
@@ -198,7 +313,7 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 				'deleted' => true,
 			),
 			$r,
-			'D18: no hold; the gateway already required Permanent access'
+			'D18: no hold, D21: no Permanent tier'
 		);
 		$this->assertNull( get_post( $id ) );
 		$row = self::last();

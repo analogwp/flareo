@@ -38,7 +38,7 @@ test( 'Connect: the URL copies, the steps follow the app type, the CLI command n
 	await expect( page.locator( '.copy-field' ).getByRole( 'button', { name: 'Copied' } ) ).toBeVisible();
 	expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toBe( 'https://example.com/wp-json/flareo/mcp' );
 
-	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow, within the access you approve.' );
+	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow.' );
 	const group = page.getByRole( 'radiogroup', { name: 'Where you use AI' } );
 	await expect( page.locator( '.steps__item' ) ).toHaveCount( 3 );
 	await group.getByText( 'Claude Desktop or Cursor' ).click();
@@ -72,13 +72,37 @@ test( 'turning MCP Server off asks first', async ( { page } ) => {
 	expect( await posted( page, '/features' ) ).toEqual( [] );
 } );
 
-test( 'connected apps: who each acts as, access badges, Revoke asks first @mobile', async ( { page } ) => {
+test( 'connected apps: who each acts as, Read / Edit access, Change access, Revoke asks first @mobile', async ( { page } ) => {
 	await open( page );
 	const table = page.locator( 'section.card', { has: page.locator( '#flareo-mcp-apps' ) } ).locator( 'table' );
 	await expect( table.locator( 'tbody tr' ) ).toHaveCount( 2 );
 	await expect( table.locator( 'tbody tr' ).first() ).toContainText( 'Rio Admin' );
 	await expect( table.locator( 'tbody tr' ).first() ).toContainText( 'claude.ai' );
-	await expect( table.locator( 'tbody tr' ).first().locator( '.badge' ) ).toHaveText( [ 'View', 'Edit' ] );
+	// D22: Read, Edit or both, one badge.
+	await expect( table.locator( 'tbody tr' ).first().locator( '.badge' ) ).toHaveText( 'Read + Edit' );
+	await expect( table.locator( 'tbody tr' ).nth( 1 ).locator( '.badge' ) ).toHaveText( 'Read' );
+	// Change access: the approve screen's two checkboxes; none ticked can't be saved.
+	// By keyboard, so focus starts on the button in every engine (WebKit doesn't focus a clicked button).
+	await page.getByRole( 'button', { name: 'Change access: Claude' } ).focus();
+	await page.keyboard.press( 'Enter' );
+	const change = page.getByRole( 'dialog', { name: 'Change access: Claude' } );
+	const read = change.getByRole( 'checkbox', { name: /^Read:/ } );
+	const edit = change.getByRole( 'checkbox', { name: /^Edit:/ } );
+	await expect( change.getByRole( 'group', { name: 'What can this app do?' } ) ).toBeVisible();
+	await expect( read ).toBeChecked();
+	await expect( edit ).toBeChecked();
+	await expect( change ).toContainText( 'This app can do anything you can do on this site.' );
+	await read.uncheck();
+	await edit.uncheck();
+	await expect( change.getByRole( 'alert' ) ).toHaveText( 'Tick Read, Edit or both.' );
+	await expect( change.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	await edit.check();
+	await change.getByRole( 'button', { name: 'Save' } ).click();
+	await expect( change ).toBeHidden();
+	await expect( page.locator( '.toast' ) ).toContainText( 'Claude’s access is now Edit.' );
+	await expect( table.locator( 'tbody tr' ).first().locator( '.badge' ) ).toHaveText( 'Edit' );
+	await expect( page.getByRole( 'button', { name: 'Change access: Claude' } ) ).toBeFocused();
+	expect( ( await posted( page, '/admin/mcp/apps/1/a1b2c3d4e5f60718' ) )[ 0 ].data ).toEqual( { scope: [ 'edit' ] } );
 	await page.getByRole( 'button', { name: 'Revoke Cursor' } ).click();
 	const dialog = page.getByRole( 'dialog', { name: 'Revoke Cursor?' } );
 	await expect( dialog ).toContainText( 'loses access' );
@@ -105,7 +129,7 @@ test( 'Safety: no Bypass approvals (D18); retention and rate save together', asy
 	await expect( safety.getByRole( 'button', { name: 'Save changes' } ) ).toHaveCount( 0 );
 
 	await safety.getByText( 'Also allow MCP Adapter\'s default server' ).click();
-	await expect( safety.locator( '.notice--warning' ) ).toContainText( 'The default server is on. Apps that use it skip Flareo AI\'s access levels and change log.' );
+	await expect( safety.locator( '.notice--warning' ) ).toContainText( 'The default server is on. Apps that use it skip Flareo AI\'s change log and undo.' );
 } );
 
 test( 'http:// and a subfolder install each say what works instead', async ( { page } ) => {
@@ -187,7 +211,9 @@ test( 'Change log: views with counts, filters in the URL, undo only where it can
 	const rows = page.locator( '.list-table tbody tr' );
 	await expect( rows ).toHaveCount( 4 );
 	await expect( rows.nth( 2 ) ).toContainText( 'Undone' );
-	await expect( rows.nth( 3 ) ).toContainText( 'Permanent: can\'t undo' );
+	await expect( rows.nth( 3 ) ).toContainText( 'Can\'t be undone' ); // D21: from the server's undoable, no access class
+	await expect( page.locator( '.list-table thead' ) ).not.toContainText( 'Type' );
+	await expect( page.locator( '.list-table' ) ).not.toContainText( /Permanent|\bView\b/ );
 
 	await views.getByRole( 'link', { name: /Applied/ } ).click();
 	await expect( rows ).toHaveCount( 3 );
@@ -261,3 +287,20 @@ test( 'MCP off: Turn on MCP Server posts the feature switch and reloads', async 
 	await page.getByRole( 'button', { name: 'Turn on MCP Server' } ).click();
 	await expect.poll( async () => ( JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
 } );
+
+// Owner bug: the Server card's long description squeezed the header switch, wrapping "MCP Server is on" under it.
+for ( const w of [ 1280, 375 ] ) {
+	test( `${ w }: the Server card's header toggle label is one line, in line with the switch @mobile`, async ( { page } ) => {
+		await page.setViewportSize( { width: w, height: 900 } );
+		await open( page );
+		const toggle = page.locator( '#flareo-mcp-server' ).locator( 'xpath=ancestor::section[1]' ).locator( '.card__header > .toggle' );
+		await expect( toggle ).toContainText( 'MCP Server is on' );
+		const track = ( await toggle.locator( '.toggle__track' ).boundingBox() )!;
+		const label = ( await toggle.locator( '> span:not(.toggle__track)' ).boundingBox() )!;
+		const line = await toggle.evaluate( ( el ) => parseFloat( getComputedStyle( el ).lineHeight ) || 20 );
+		expect( label.height ).toBeLessThan( line * 1.5 ); // one line
+		expect( label.x ).toBeGreaterThan( track.x + track.width - 1 ); // beside the switch, not under it
+		expect( Math.abs( label.y + label.height / 2 - ( track.y + track.height / 2 ) ) ).toBeLessThan( 8 );
+		await expect( page.locator( '#flareo-mcp-server' ).locator( 'xpath=ancestor::section[1]' ) ).not.toContainText( 'Permanent' );
+	} );
+}

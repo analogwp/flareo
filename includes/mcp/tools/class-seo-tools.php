@@ -95,8 +95,7 @@ final class Seo_Tools extends Group {
 				),
 				array( 'id' ),
 				array( self::class, 'update' ),
-				self::undoer( 'undo' ),
-				array( Tools::class, 'draft_post' )
+				self::undoer( 'undo' )
 			),
 			'flareo/seo-audit'  => Tools::def(
 				'view',

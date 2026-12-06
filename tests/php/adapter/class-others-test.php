@@ -1,8 +1,8 @@
 <?php
 /**
  * PR 4b-2: other plugins' abilities through the four tools. The switch and the per-plugin checklist; reads
- * run under View and are masked; every write needs Permanent access (D18), then runs at once and is logged;
- * Drafts only refuses them; the adapter's own abilities never pass through; the REST fields WAD's screen uses.
+ * need Read access and are masked; writes need Edit access (D22), then run at once and are logged; the
+ * adapter's own abilities never pass through; the REST fields WAD's screen uses.
  *
  * @package P21\Flareo\Tests
  */
@@ -184,32 +184,34 @@ final class Others_Test extends \WP_UnitTestCase {
 		}
 	}
 
-	public function test_a_read_runs_under_view_masked_and_the_role_still_counts(): void {
+	public function test_a_read_runs_with_read_masked_and_the_role_still_counts(): void {
 		$this->app( array( 'flareo.read' ) );
 		$out = self::call( 'acme/read-thing', array( 'n' => 3 ) );
 		$this->assertSame( 'acme/read-thing', $out['ran'] );
 		$this->assertSame( 3, $out['n'] );
 		$this->assertSame( Mask::PLACEHOLDER, $out['api_key'], 'secrets in another plugin\'s answer are hidden' );
-		$this->assertSame( 'needs_permanent_access', self::call( 'acme/write-thing' )->get_error_code(), 'View only: no writes' );
+		$this->assertSame( 'read_only_connection', self::call( 'acme/write-thing' )->get_error_code(), 'Read only: no writes' );
 		$this->assertSame( 'not_allowed', self::call( 'beta/locked' )->get_error_code(), 'the ability\'s own permission check' );
 		$this->assertNotContains( 'beta/locked', array_column( Gateway::discover( array( 'per_page' => 50 ) )['abilities'], 'name' ) );
 		$this->assertInstanceOf( \WP_Error::class, self::call( 'acme/read-thing', array( 'n' => 'x' ) ), 'its schema still applies' );
 		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'reads are not logged' );
 	}
 
-	public function test_writes_need_permanent_then_run_at_once_and_are_logged(): void {
-		$this->app( array( 'flareo.read', 'flareo.write' ) );
+	public function test_writes_need_edit_then_run_at_once_and_are_logged(): void {
+		$this->app( array( 'flareo.read' ) );
 		foreach ( array( 'acme/write-thing', 'acme/nuke' ) as $name ) {
-			$this->assertSame( 'needs_permanent_access', self::call( $name, array( 'n' => 7 ) )->get_error_code(), $name . ': Edit is not enough' );
+			$this->assertSame( 'read_only_connection', self::call( $name, array( 'n' => 7 ) )->get_error_code(), $name . ': Read is not enough' );
 		}
 		$this->assertSame( array(), self::$calls, 'nothing ran' );
 
-		$this->app( OAuth::SCOPES );
+		$this->app( array( 'flareo.edit' ) );
+		$this->assertSame( 'edit_only_connection', self::call( 'acme/read-thing' )->get_error_code(), 'Edit only: no reads' );
 		$out = self::call( 'acme/write-thing', array( 'n' => 7 ) );
-		$this->assertSame( 'acme/write-thing', $out['ran'] );
+		$this->assertSame( 'acme/write-thing', $out['ran'], 'D21: no Permanent tier' );
+		$this->assertSame( 'acme/nuke', self::call( 'acme/nuke' )['ran'], 'a destructive one too' );
 		$this->assertSame( Mask::PLACEHOLDER, $out['api_key'], 'secrets in its answer are hidden' );
 		$this->assertSame( 1, self::$calls['acme/write-thing'] );
-		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$row = array_column( Changes::query( array( 'per_page' => 5 ) )['items'], null, 'ability' )['acme/write-thing'];
 		$this->assertSame( array( 'acme/write-thing', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ) );
 		$this->assertSame( Mask::PLACEHOLDER, $row['after_data']['api_key'], 'the log keeps no secret' );
 		$this->assertSame( 'not_undoable', Tools::undo( (int) $row['id'] )->get_error_code(), 'Flareo can\'t undo another plugin\'s change' );
@@ -222,18 +224,10 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertSame( 0, self::$calls['acme/nuke'] ?? 0 );
 	}
 
-	public function test_drafts_only_refuses_their_writes_but_not_their_reads(): void {
-		$this->app( array_merge( OAuth::SCOPES, array( OAuth::DRAFTS_ONLY ) ) );
-		$this->assertSame( 'drafts_only', self::call( 'acme/write-thing' )->get_error_code() );
-		$this->assertSame( 'drafts_only', self::call( 'acme/nuke' )->get_error_code() );
-		$this->assertSame( 'acme/read-thing', self::call( 'acme/read-thing' )['ran'] );
-		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing ran' );
-	}
-
-	public function test_readonly_and_destructive_needs_permanent_and_foreign_flareo_names_stay_out(): void {
+	public function test_readonly_and_destructive_is_a_change_and_foreign_flareo_names_stay_out(): void {
 		$this->assertSame( 'permanent', Gateway::catalog()['acme/both'], 'destructive wins' );
-		$this->app( array( 'flareo.read', 'flareo.write' ) );
-		$this->assertSame( 'needs_permanent_access', self::call( 'acme/both' )->get_error_code() );
+		$this->app( array( 'flareo.read' ) );
+		$this->assertSame( 'read_only_connection', self::call( 'acme/both' )->get_error_code(), 'so Read alone can\'t run it' );
 		$this->assertSame( 0, self::$calls['acme/both'] ?? 0 );
 		$this->assertArrayNotHasKey( 'flareo/foreign-x', Gateway::catalog(), 'Flareo\'s namespace is Flareo\'s own abilities only' );
 		$this->assertSame( 'unknown_ability', self::call( 'flareo/foreign-x' )->get_error_code() );
@@ -250,7 +244,7 @@ final class Others_Test extends \WP_UnitTestCase {
 	}
 
 	public function test_get_started_says_so(): void {
-		$this->assertContains( 'Abilities from other plugins (not flareo/…) that change anything need Permanent access: Flareo can\'t undo them.', Gateway::get_started()['how_it_works'] );
+		$this->assertContains( 'Abilities from other plugins (not flareo/…) are logged, but Flareo can\'t undo their changes.', Gateway::get_started()['how_it_works'] );
 		$this->assertSame( array(), preg_grep( '/approv/i', Gateway::get_started()['how_it_works'] ), 'D18: no approvals' );
 	}
 
