@@ -15,6 +15,7 @@ use P21\Flareo\AI\Google_Provider;
 use P21\Flareo\AI\OpenAI_Provider;
 use P21\Flareo\AI\Prompt;
 use P21\Flareo\AI\Provider;
+use P21\Flareo\AI\Providers;
 use P21\Flareo\AI\Registry;
 use P21\Flareo\Pricing;
 use P21\Flareo\Settings;
@@ -44,6 +45,31 @@ final class Providers_Controller {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'list' ),
 				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+		// D8: save a provider's key or connection, and remove its key (ARCH, PLAN §18 #9).
+		register_rest_route(
+			$ns,
+			'/admin/providers/' . $ids,
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/providers/' . $ids . '/key',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'remove_key' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'confirm' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -81,11 +107,12 @@ final class Providers_Controller {
 		foreach ( Registry::CHAT as $id ) {
 			$entry = Registry::provider( $id );
 			$item  = array(
-				'id'     => $id,
-				'label'  => $entry['label'],
-				'can'    => $entry['can'],
-				'key'    => Settings::key_status( $id ),
-				'models' => self::models( $id ),
+				'id'      => $id,
+				'label'   => $entry['label'],
+				'can'     => $entry['can'],
+				'key'     => Settings::key_status( $id ),
+				'models'  => self::models( $id ),
+				'used_by' => Providers::used_by( $id ), // D8 §7.
 			);
 			if ( 'compatible' === $id ) {
 				$item['presets'] = array_map(
@@ -97,6 +124,72 @@ final class Providers_Controller {
 			$out[] = $item;
 		}
 		return new \WP_REST_Response( array( 'providers' => $out ) );
+	}
+
+	/**
+	 * POST /admin/providers/{id}: a new key (replacing one is always allowed) and, for compatible, the
+	 * connection (preset, base_url, api_version, deployment). An empty key is a removal: DELETE's rules.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function save( \WP_REST_Request $request ) {
+		$id    = (string) $request['id'];
+		$body  = (array) $request->get_json_params();
+		$input = array();
+		if ( 'compatible' === $id ) {
+			$connection = array_intersect_key( $body, array_flip( Providers::CONNECTION ) );
+			if ( $connection ) {
+				$input['compatible'] = $connection;
+			}
+		}
+		if ( array_key_exists( 'key', $body ) && null !== $body['key'] ) {
+			$key = trim( (string) $body['key'] );
+			if ( '' === $key ) {
+				$removed = Providers::remove_key( $id, ! empty( $body['confirm'] ) );
+				if ( is_wp_error( $removed ) ) {
+					return $removed;
+				}
+			} else {
+				$input[ $id . '_key' ] = $key;
+			}
+		}
+		if ( $input ) {
+			$saved = Settings::update( $input );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+		}
+		return $this->item( $id );
+	}
+
+	/**
+	 * DELETE /admin/providers/{id}/key: blocked (409 provider_in_use) while a feature that is on uses it;
+	 * 409 confirm_clear when only turned-off features do, until sent again with confirm=true.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function remove_key( \WP_REST_Request $request ) {
+		$result = Providers::remove_key( (string) $request['id'], (bool) $request['confirm'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return new \WP_REST_Response( $result + array( 'provider' => $this->item( (string) $request['id'] )->get_data() ) );
+	}
+
+	/**
+	 * One provider as the list shows it.
+	 *
+	 * @param string $id Provider id.
+	 */
+	private function item( string $id ): \WP_REST_Response {
+		foreach ( (array) $this->list()->get_data()['providers'] as $item ) {
+			if ( $item['id'] === $id ) {
+				return new \WP_REST_Response( $item );
+			}
+		}
+		return new \WP_REST_Response( null, 404 );
 	}
 
 	/**

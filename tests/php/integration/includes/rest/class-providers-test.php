@@ -268,6 +268,7 @@ final class Providers_Test extends Integration_Test_Case {
 			Settings::key_status( 'anthropic' )
 		);
 		$this->assertStringNotContainsString( 'sk-ant-from', (string) wp_json_encode( get_option( Settings::OPTION ) ), 'nothing copied' );
+		$this->assertStringNotContainsString( 'sk-ant-from', (string) wp_json_encode( get_option( \P21\Flareo\AI\Providers::OPTION ) ), 'nothing copied to the store' );
 
 		$this->settings( array( 'anthropic_key' => 'sk-ant-flareo-own-9999' ) );
 		$this->assertSame( 'sk-ant-flareo-own-9999', Settings::api_key( 'anthropic' ), "Flareo's own key wins" );

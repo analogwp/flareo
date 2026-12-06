@@ -255,6 +255,22 @@ final class Features_Test extends Integration_Test_Case {
 	}
 
 	/**
+	 * ARCH's guard (D11): a file added to a chatbot folder must be in Features::FILES['chatbot'], or the
+	 * module would run with it missing (or Core would load it). The chatbot's folders and its files elsewhere.
+	 */
+	public function test_chatbot_folders_are_all_in_the_module(): void {
+		$owned = Features::FILES['chatbot'];
+		foreach ( array( 'knowledge', 'mail', 'team', 'security' ) as $folder ) {
+			foreach ( (array) glob( P21_FLAREO_DIR . '/includes/' . $folder . '/*.php' ) as $file ) {
+				$this->assertContains( 'includes/' . $folder . '/' . basename( (string) $file ), $owned, basename( (string) $file ) . ' is in a chatbot folder but not in Features::FILES[\'chatbot\'].' );
+			}
+		}
+		foreach ( array( 'includes/class-widget.php', 'includes/class-widget-strings.php', 'includes/ai/class-answerer.php', 'includes/rest/class-visitor-controller.php', 'includes/rest/class-admin-controller.php', 'includes/rest/class-knowledge-controller.php', 'includes/modules/class-chatbot.php' ) as $file ) {
+			$this->assertContains( $file, $owned );
+		}
+	}
+
+	/**
 	 * Core's list of the chatbot's cron hooks matches the module's own.
 	 */
 	public function test_core_knows_the_chatbot_crons(): void {

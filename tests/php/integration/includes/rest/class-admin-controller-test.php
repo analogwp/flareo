@@ -71,7 +71,10 @@ final class Admin_Controller_Test extends Integration_Test_Case {
 			),
 			$response->get_data()['settings']['anthropic_key']
 		);
-		$this->assertStringNotContainsString( 'sk-ant-secret', (string) get_option( 'p21_flareo_settings' )['anthropic_key_enc'], 'stored encrypted' );
+		$stored = (string) get_option( \P21\Flareo\AI\Providers::OPTION )['items']['anthropic']['key_enc'];
+		$this->assertNotSame( '', $stored, 'stored in the provider store (D8)' );
+		$this->assertStringNotContainsString( 'sk-ant-secret', $stored, 'stored encrypted' );
+		$this->assertArrayNotHasKey( 'anthropic_key_enc', (array) get_option( 'p21_flareo_settings' ), 'not in the settings (D8)' );
 	}
 
 	public function test_cloudflare_ranges_are_bundled_only_and_never_downloaded(): void {

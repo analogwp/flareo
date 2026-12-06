@@ -26,7 +26,7 @@ final class Settings {
 	public const REV_OPTION = 'p21_flareo_settings_rev';
 
 	/** Bump with each new settings migration. */
-	public const REV = 1;
+	public const REV = 2;
 
 	/** Migration 1 (R4): the offsets' new defaults, for a stored old default of 24. */
 	private const NEW_OFFSETS = array(
@@ -175,9 +175,32 @@ final class Settings {
 	public static function all(): array {
 		if ( null === self::$memo ) {
 			$stored     = get_option( self::OPTION, array() );
-			self::$memo = array_merge( self::defaults(), is_array( $stored ) ? $stored : array() );
+			self::$memo = self::with_store( array_merge( self::defaults(), is_array( $stored ) ? $stored : array() ) );
 		}
 		return self::$memo;
+	}
+
+	/**
+	 * D8: the keys and the compatible connection live in the provider store (AI\Providers). Settings shows
+	 * them under their 1.0 names, so every reader keeps working; before the migration wrote the store, the
+	 * 1.0 fields are read as they are.
+	 *
+	 * @param array<string, mixed> $all Settings.
+	 * @return array<string, mixed>
+	 */
+	private static function with_store( array $all ): array {
+		if ( ! class_exists( AI\Providers::class, false ) || null === AI\Providers::store() ) {
+			return $all; // The unit layer loads Settings alone.
+		}
+		foreach ( AI\Providers::TYPES as $id ) {
+			$item                      = AI\Providers::item( $id );
+			$all[ $id . '_key_enc' ]   = $item['key_enc'];
+			$all[ $id . '_key_last4' ] = $item['key_last4'];
+			if ( 'compatible' === $id ) {
+				$all['compatible'] = array_merge( (array) $all['compatible'], array_intersect_key( $item, array_flip( AI\Providers::CONNECTION ) ) );
+			}
+		}
+		return $all;
 	}
 
 	/**
@@ -195,6 +218,9 @@ final class Settings {
 	 */
 	public static function flush(): void {
 		self::$memo = null;
+		if ( class_exists( AI\Providers::class, false ) ) {
+			AI\Providers::flush_store();
+		}
 	}
 
 	/**
@@ -215,6 +241,11 @@ final class Settings {
 				}
 			}
 			update_option( self::OPTION, $stored, true );
+			self::flush();
+		}
+		if ( $rev < 2 ) {
+			// 2 (D8, 1.1): keys and the compatible connection are copied into the provider store.
+			AI\Providers::migrate( is_array( $stored ) ? $stored : array() );
 			self::flush();
 		}
 		update_option( self::REV_OPTION, self::REV, true );
@@ -498,24 +529,6 @@ Instructions:
 	}
 
 	/**
-	 * A provider key from wp-config, or ''. The compatible key (D13, audit M1) goes only to the host
-	 * named by P21_FLAREO_COMPATIBLE_HOST when that is defined; without it the key is used and the
-	 * admin is warned with the host it goes to (key_status()).
-	 *
-	 * @param string $provider Provider id.
-	 */
-	private static function key_constant( string $provider ): string {
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' === $constant ) {
-			return '';
-		}
-		if ( 'compatible' === $provider && ! self::constant_key_applies( self::compatible_host(), Config::has( 'COMPATIBLE_HOST' ) ? Config::string( 'COMPATIBLE_HOST' ) : null ) ) {
-			return '';
-		}
-		return Config::string( $constant );
-	}
-
-	/**
 	 * Whether P21_FLAREO_COMPATIBLE_KEY may go to the saved base URL's host (D13): always when
 	 * P21_FLAREO_COMPATIBLE_HOST is not defined (the admin is warned), else only to that host. Pure.
 	 *
@@ -544,76 +557,22 @@ Instructions:
 	}
 
 	/**
-	 * The API key of a provider: the constant, else the stored encrypted key, else ''. The filter
-	 * lets a test runner or a secrets manager hand the key in at runtime without writing it anywhere.
+	 * The API key of a provider (D8: AI\Providers::key()).
 	 *
-	 * @param string $provider anthropic|openai.
+	 * @param string $provider anthropic|openai|google|compatible.
 	 */
 	public static function api_key( string $provider ): string {
-		$key      = '';
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== self::key_constant( $provider ) ) {
-			$key = self::key_constant( $provider );
-		} else {
-			$key = self::decrypt( (string) self::get( $provider . '_key_enc' ) );
-		}
-		if ( '' === $key && '' === (string) self::get( $provider . '_key_enc' ) ) {
-			$key = Connectors::key( $provider ); // W5: WordPress 7.x Connectors, read at request time, never stored here.
-		}
-		/**
-		 * Filters the provider API key.
-		 *
-		 * @param string $key      Key, or ''.
-		 * @param string $provider anthropic|openai.
-		 */
-		return (string) \P21\Flareo\Hooks::filter( 'api_key', $key, $provider );
+		return AI\Providers::key( $provider );
 	}
 
 	/**
-	 * What the admin screen may know about a key.
+	 * What the admin screen may know about a key (D8: AI\Providers::status()).
 	 *
 	 * @param string $provider anthropic|openai|google|compatible.
 	 * @return array{set: bool, source: string, last4: string, host?: string, host_pinned?: bool}
 	 */
 	public static function key_status( string $provider ): array {
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== self::key_constant( $provider ) ) {
-			$status = array(
-				'set'    => true,
-				'source' => 'constant',
-				'last4'  => substr( self::key_constant( $provider ), -4 ),
-			);
-			if ( 'compatible' === $provider ) {
-				// D13: where the wp-config key goes; unpinned (no P21_FLAREO_COMPATIBLE_HOST) means a warning.
-				$status['host']        = self::compatible_host();
-				$status['host_pinned'] = Config::has( 'COMPATIBLE_HOST' );
-			}
-			return $status;
-		}
-		$enc = (string) self::get( $provider . '_key_enc' );
-		if ( '' !== $enc && '' === self::decrypt( $enc ) ) {
-			// Stored but not readable (the site's keys changed): never treated as set (§10b).
-			return array(
-				'set'    => false,
-				'source' => 'unreadable',
-				'last4'  => (string) self::get( $provider . '_key_last4' ),
-			);
-		}
-		if ( '' === $enc ) {
-			$shared = Connectors::key( $provider );
-			if ( '' !== $shared ) {
-				return array(
-					'set'    => true,
-					'source' => 'connectors',
-					'last4'  => substr( $shared, -4 ),
-				);
-			}
-		}
-		return array(
-			'set'    => '' !== $enc,
-			'source' => '' !== $enc ? 'settings' : 'none',
-			'last4'  => '' !== $enc ? (string) self::get( $provider . '_key_last4' ) : '',
-		);
+		return AI\Providers::status( $provider );
 	}
 
 	/**
@@ -700,6 +659,42 @@ Instructions:
 		$clean = self::sanitize( $input, self::all() );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
+		}
+		$stored = get_option( self::OPTION, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		if ( null === AI\Providers::store() ) {
+			AI\Providers::migrate( $stored );
+		}
+		// D8: keys and the compatible connection go to the provider store. p21_flareo_settings keeps its 1.0
+		// copies untouched (a rollback to 1.0.1 reads them; 1.2 deletes them).
+		$items = array();
+		foreach ( AI\Providers::TYPES as $id ) {
+			$items[ $id ] = array(
+				'key_enc'   => (string) $clean[ $id . '_key_enc' ],
+				'key_last4' => (string) $clean[ $id . '_key_last4' ],
+			);
+			if ( array_key_exists( $id . '_key_enc', $stored ) ) {
+				$clean[ $id . '_key_enc' ]   = $stored[ $id . '_key_enc' ];
+				$clean[ $id . '_key_last4' ] = $stored[ $id . '_key_last4' ] ?? '';
+			} else {
+				unset( $clean[ $id . '_key_enc' ], $clean[ $id . '_key_last4' ] );
+			}
+		}
+		$profile = (array) $clean['compatible'];
+		$kept    = (array) ( $stored['compatible'] ?? array() );
+		foreach ( AI\Providers::CONNECTION as $field ) {
+			$items['compatible'][ $field ] = (string) ( $profile[ $field ] ?? '' );
+			$profile[ $field ]             = (string) ( $kept[ $field ] ?? '' );
+		}
+		$clean['compatible'] = $profile;
+		$changed             = array();
+		foreach ( $items as $id => $fields ) {
+			if ( array_intersect_key( AI\Providers::item( $id ), $fields ) !== $fields ) {
+				$changed[ $id ] = $fields;
+			}
+		}
+		if ( $changed ) {
+			AI\Providers::write( $changed );
 		}
 		update_option( self::OPTION, $clean, true );
 		self::flush();

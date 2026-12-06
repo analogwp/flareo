@@ -93,8 +93,9 @@ final class Usage {
 	 * @param string             $model     Model id, for the daily rollup (W9).
 	 * @param bool               $estimated The tokens are an estimate (an aborted stream, D3). The cost
 	 *                                      still counts toward the monthly cap.
+	 * @param string             $feature   The feature that spent it (D8): the rollup's `surface` column.
 	 */
-	public static function record( array $tokens, float $cost, string $model = '', bool $estimated = false ): void {
+	public static function record( array $tokens, float $cost, string $model = '', bool $estimated = false, string $feature = 'chatbot' ): void {
 		// Atomic increments (§10b): parallel answers never lose each other's counts. Kept 400 days.
 		$prefix = 'usage:' . gmdate( 'Ym' ) . ':';
 		$keep   = 400 * DAY_IN_SECONDS;
@@ -118,7 +119,7 @@ final class Usage {
 			(int) ( $tokens['input'] ?? 0 ) + (int) ( $tokens['cache_write'] ?? 0 ) + (int) ( $tokens['cache_read'] ?? 0 ),
 			(int) ( $tokens['output'] ?? 0 ),
 			$cost,
-			'chatbot',
+			$feature,
 			0,
 			$estimated
 		);
