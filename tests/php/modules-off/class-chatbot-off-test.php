@@ -185,7 +185,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		Settings::update( array( 'compatible' => array( 'base_url' => '' ) ) );
 		$request = new \WP_REST_Request( 'POST', '/' . Plugin::REST_NS . '/admin/providers/compatible/test' );
 		$test    = rest_get_server()->dispatch( $request );
-		$this->assertSame( 'not_configured', $test->get_data()['code'] );
+		$this->assertSame( 'no_base_url', $test->get_data()['code'] ); // 1.1 (D8): an empty base URL has its own code.
 		$this->assertSame( 200, rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/' . Plugin::REST_NS . '/admin/providers' ) )->get_status() );
 
 		Notices::flush();
