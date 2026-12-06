@@ -32,7 +32,6 @@ final class Context_Controller {
 		'User_Tools'      => 'users',
 		'Option_Tools'    => 'site',
 		'Extension_Tools' => 'plugins',
-		'Seo_Tools'       => 'seo',
 		'Woo_Tools'       => 'woo',
 		'Chatbot_Tools'   => 'chatbot',
 	);

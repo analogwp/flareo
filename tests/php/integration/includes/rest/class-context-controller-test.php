@@ -39,7 +39,7 @@ final class Context_Controller_Test extends Integration_Test_Case {
 		foreach ( $rows as $name => $row ) {
 			$this->assertSame( array( 'name', 'label', 'description', 'area', 'readonly' ), array_keys( $row ), $name . ': D20/D21: no access or drafts field' );
 			$this->assertIsBool( $row['readonly'], $name );
-			$this->assertContains( $row['area'], array( 'site', 'posts', 'media', 'terms', 'menus', 'comments', 'users', 'plugins', 'seo', 'woo', 'chatbot' ), $name );
+			$this->assertContains( $row['area'], array( 'site', 'posts', 'media', 'terms', 'menus', 'comments', 'users', 'plugins', 'woo', 'chatbot' ), $name );
 			$this->assertNotSame( '', $row['label'], $name );
 			$this->assertStringNotContainsStringIgnoringCase( 'draft only', $row['description'], $name );
 		}

@@ -62,7 +62,6 @@ final class Tools {
 		Tools\User_Tools::class,
 		Tools\Option_Tools::class,
 		Tools\Extension_Tools::class,
-		Tools\Seo_Tools::class,
 		Tools\Woo_Tools::class,
 		Tools\Chatbot_Tools::class,
 	);

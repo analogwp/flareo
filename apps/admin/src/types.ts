@@ -499,7 +499,7 @@ export interface ContextAbility {
 	name: string;
 	label: string;
 	description: string;
-	/** posts · seo · woo · media · terms · settings · plugins · users · site · chatbot. */
+	/** posts · woo · media · terms · settings · plugins · users · site · chatbot. */
 	area: string;
 	/** D22: a read ability (a Read connection can run it). */
 	readonly?: boolean;

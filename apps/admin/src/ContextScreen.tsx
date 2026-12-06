@@ -28,7 +28,6 @@ const CATS: [ string, string ][] = [
 	[ 'users', __( 'Users', 'flareo' ) ],
 	[ 'site', __( 'Site info & settings', 'flareo' ) ],
 	[ 'plugins', __( 'Plugins & themes', 'flareo' ) ],
-	[ 'seo', __( 'SEO', 'flareo' ) ],
 	[ 'woo', __( 'WooCommerce', 'flareo' ) ],
 	[ 'chatbot', __( 'AI Chatbot', 'flareo' ) ],
 ];

@@ -14,7 +14,7 @@ MCP server for WordPress: connect Claude, Cursor or other AI apps you approve, w
 
 MCP server for WordPress: connect Claude, Cursor and other AI apps straight to your site.
 
-Tell your AI app what to change, and it does it on your site: write and publish posts, fix SEO, update products, change settings. It can do anything you can do on your site. Every change is logged, and most can be undone. It runs on the AI subscription you already have. There's no Flareo cloud, no relay, no account with us and no daily limit from us.
+Tell your AI app what to change, and it does it on your site: write and publish posts, update products, change settings. It can do anything you can do on your site. Every change is logged, and most can be undone. It runs on the AI subscription you already have. There's no Flareo cloud, no relay, no account with us and no daily limit from us.
 
 Flareo AI also includes an AI chatbot for your visitors. It answers from your own pages and links its sources.
 
@@ -35,7 +35,6 @@ MCP Server uses the free MCP Adapter plugin from WordPress.org (installed with o
 Flareo AI gives your AI app 4 tools that reach every Flareo ability (and other plugins' abilities you allow): one to get started, one to find abilities, one to read how an ability works, and one to run it. Your AI app can use every ability its access allows (Read, Edit or both) and the WordPress user who connected it is allowed to use, and every run goes through the same checks: that user's permissions, the change log, masking and rate limits. The abilities in 1.1:
 
 * **Posts, pages and custom post types:** create and publish, schedule for later, unpublish or make private, edit by replacing exact text, keep revisions, and move to the trash. A new post is saved as a draft unless your app asks to publish it. Publishing can be undone from the change log.
-* **SEO:** read and write titles, meta descriptions and focus keywords with Yoast SEO, Rank Math or All in One SEO 4.0 or later (or post meta), plus an on-page check of headings, alt text, links and meta lengths. The check runs on your site.
 * **WooCommerce products:** read, create, publish and edit products, prices, stock and descriptions. Bulk edits show a dry run first and can be undone.
 * **Media:** upload files or add an image from a web address. SVG files are cleaned first.
 * **Categories, tags, menus and comments.**
@@ -323,7 +322,7 @@ Uninstalling always removes the saved API keys, the connected AI apps with their
 
 = 1.1.0 =
 * New: MCP Server. Connect Claude, ChatGPT, Cursor and other AI apps straight to your site, with no Flareo cloud. Works with the free MCP Adapter plugin from WordPress.org, installed with one click when you ask.
-* New: 4 MCP tools that reach every Flareo ability (and other plugins' abilities you allow): posts and pages, SEO (with Yoast SEO, Rank Math or All in One SEO 4.0 or later), WooCommerce products, media, categories, tags, menus, comments, settings, plugins and themes, plus other plugins' abilities.
+* New: 4 MCP tools that reach every Flareo ability (and other plugins' abilities you allow): posts and pages, WooCommerce products, media, categories, tags, menus, comments, settings, plugins and themes, plus other plugins' abilities.
 * New: you approve every AI app before it connects and choose its access: Read, Edit or both. It acts as the WordPress user who connected it, every change is logged and most can be undone, and secrets are masked.
 * New: a connection check in Connections → MCP Server and in Site Health.
 * New: the WP-CLI command for local and dev sites.
