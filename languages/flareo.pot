@@ -316,7 +316,7 @@ msgid "I answer from this site's pages and link the ones I used."
 msgstr ""
 
 #: includes/class-settings.php:266
-#: includes/class-widget-strings.php:133
+#: includes/class-widget-strings.php:134
 msgid "We reply by email"
 msgstr ""
 
@@ -334,7 +334,7 @@ msgstr ""
 
 #. translators: %s: the bot's name.
 #: includes/class-settings.php:270
-#: includes/class-widget-strings.php:117
+#: includes/class-widget-strings.php:118
 #: build/admin/admin.js:5158
 msgid "Talk to a human"
 msgstr ""
@@ -854,18 +854,22 @@ msgstr ""
 
 #. translators: %s: the bot's name.
 #: includes/class-widget-strings.php:112
-msgid "Still reading the docs…"
+msgid "Still need help?"
 msgstr ""
 
 #: includes/class-widget-strings.php:113
-msgid "Stop dictation"
+msgid "Still reading the docs…"
 msgstr ""
 
 #: includes/class-widget-strings.php:114
-msgid "Stopped"
+msgid "Stop dictation"
 msgstr ""
 
 #: includes/class-widget-strings.php:115
+msgid "Stopped"
+msgstr ""
+
+#: includes/class-widget-strings.php:116
 #: includes/mail/class-mailer.php:121
 #: includes/team/class-team.php:107
 #: build/admin/admin.js:1127
@@ -873,135 +877,135 @@ msgid "Support"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-widget-strings.php:116
+#: includes/class-widget-strings.php:117
 msgid "Talk to %s"
 msgstr ""
 
 #. translators: %s: list of names.
-#: includes/class-widget-strings.php:118
+#: includes/class-widget-strings.php:119
 msgid "Talk to a human. Team: %s"
 msgstr ""
 
 #. translators: %s: list of names.
-#: includes/class-widget-strings.php:119
+#: includes/class-widget-strings.php:120
 msgid "The chatbot is unavailable right now"
 msgstr ""
 
-#: includes/class-widget-strings.php:120
+#: includes/class-widget-strings.php:121
 msgid "The chatbot is writing an answer"
 msgstr ""
 
-#: includes/class-widget-strings.php:121
+#: includes/class-widget-strings.php:122
 msgid "The connection dropped. Your question is saved."
 msgstr ""
 
-#: includes/class-widget-strings.php:122
+#: includes/class-widget-strings.php:123
 msgid "The security check couldn't load. You can still send your message."
 msgstr ""
 
-#: includes/class-widget-strings.php:123
+#: includes/class-widget-strings.php:124
 msgid "The security check didn't go through. Please try it again."
 msgstr ""
 
-#: includes/class-widget-strings.php:124
+#: includes/class-widget-strings.php:125
 msgid "The team will see this conversation."
 msgstr ""
 
 #. translators: %s: the visitor's email address.
-#: includes/class-widget-strings.php:125
+#: includes/class-widget-strings.php:126
 msgid "The team will see your message and reply to %s."
 msgstr ""
 
 #. translators: %s: the visitor's email address.
-#: includes/class-widget-strings.php:126
+#: includes/class-widget-strings.php:127
 msgid "Thinking…"
 msgstr ""
 
-#: includes/class-widget-strings.php:127
+#: includes/class-widget-strings.php:128
 msgid "This chat has ended."
 msgstr ""
 
-#: includes/class-widget-strings.php:128
+#: includes/class-widget-strings.php:129
 msgid "This is a preview, so nothing was sent. On your site, the chatbot answers from your content here."
 msgstr ""
 
-#: includes/class-widget-strings.php:129
+#: includes/class-widget-strings.php:130
 msgid "This question can't be answered here."
 msgstr ""
 
-#: includes/class-widget-strings.php:130
+#: includes/class-widget-strings.php:131
 msgid "Too many messages from this connection. Try again in an hour."
 msgstr ""
 
-#: includes/class-widget-strings.php:131
+#: includes/class-widget-strings.php:132
 #: build/admin/admin.js:429
 msgid "Try again"
 msgstr ""
 
-#: includes/class-widget-strings.php:132
+#: includes/class-widget-strings.php:133
 msgid "Want to ask the team?"
 msgstr ""
 
-#: includes/class-widget-strings.php:134
+#: includes/class-widget-strings.php:135
 msgid "Website"
 msgstr ""
 
-#: includes/class-widget-strings.php:135
+#: includes/class-widget-strings.php:136
 msgid "Write a message."
 msgstr ""
 
-#: includes/class-widget-strings.php:136
+#: includes/class-widget-strings.php:137
 msgid "Writing…"
 msgstr ""
 
-#: includes/class-widget-strings.php:137
+#: includes/class-widget-strings.php:138
 msgid "You can ask again after midnight (site time), or email the team."
 msgstr ""
 
 #. translators: %s: minutes.
-#: includes/class-widget-strings.php:138
+#: includes/class-widget-strings.php:139
 msgid "You can ask again in %s min"
 msgstr ""
 
 #. translators: %s: minutes (2 or more).
-#: includes/class-widget-strings.php:139
+#: includes/class-widget-strings.php:140
 msgid "You can ask again in about %s minutes, or email the team."
 msgstr ""
 
 #. translators: %s: minutes (2 or more).
-#: includes/class-widget-strings.php:140
+#: includes/class-widget-strings.php:141
 msgid "You can ask again in about 1 minute, or email the team."
 msgstr ""
 
-#: includes/class-widget-strings.php:141
+#: includes/class-widget-strings.php:142
 msgid "You can ask again in about an hour"
 msgstr ""
 
-#: includes/class-widget-strings.php:142
+#: includes/class-widget-strings.php:143
 msgid "You can ask again in about an hour, or email the team."
 msgstr ""
 
-#: includes/class-widget-strings.php:143
+#: includes/class-widget-strings.php:144
 msgid "You can still email the team."
 msgstr ""
 
-#: includes/class-widget-strings.php:144
+#: includes/class-widget-strings.php:145
 msgid "You:"
 msgstr ""
 
-#: includes/class-widget-strings.php:145
+#: includes/class-widget-strings.php:146
 msgid "You've reached the question limit."
 msgstr ""
 
-#: includes/class-widget-strings.php:146
+#: includes/class-widget-strings.php:147
 msgid "You've reached today's question limit."
 msgstr ""
 
-#: includes/class-widget-strings.php:147
+#: includes/class-widget-strings.php:148
 msgid "Your email"
 msgstr ""
 
-#: includes/class-widget-strings.php:148
+#: includes/class-widget-strings.php:149
 msgid "Your question"
 msgstr ""
 
