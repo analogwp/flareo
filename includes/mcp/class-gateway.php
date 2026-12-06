@@ -213,9 +213,12 @@ final class Gateway {
 		$class = $catalog[ $name ];
 		if ( ! in_array( Tools::SCOPE[ $class ], Context::scopes(), true ) ) {
 			// D18: Permanent access is the only gate on what can't be undone.
-			return 'permanent' === $class
-				? new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which this app doesn\'t have. Use an undoable option instead (for example, move to the trash), or ask a site administrator to reconnect this app with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) )
-				: new \WP_Error( 'insufficient_scope', __( 'This connection may only read. Reconnect and allow Edit to use this ability.', 'flareo' ) );
+			if ( 'permanent' !== $class ) {
+				return new \WP_Error( 'insufficient_scope', __( 'This connection may only read. Reconnect and allow Edit to use this ability.', 'flareo' ) );
+			}
+			return 'app-password' === Context::client()['via']
+				? new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which an Application Password connection never has. Use an undoable option instead (for example, move to the trash), or connect this app through OAuth with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) )
+				: new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which this app doesn\'t have. Use an undoable option instead (for example, move to the trash), or ask a site administrator to reconnect this app with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		if ( true !== $ability->check_permissions( null === $input || array() === $input ? null : $input ) ) {
 			return new \WP_Error( 'not_allowed', __( 'Your account on this site can\'t use this ability.', 'flareo' ) );

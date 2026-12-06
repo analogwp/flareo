@@ -11,6 +11,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Tests\Adapter;
 
 use P21\Flareo\Mcp\Changes;
+use P21\Flareo\Mcp\Context;
 use P21\Flareo\Mcp\Gateway;
 use P21\Flareo\Mcp\Mask;
 use P21\Flareo\Mcp\OAuth;
@@ -248,6 +249,38 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertNull( get_post( $post ) );
 		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
 		$this->assertSame( array( 'flareo/post-delete', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ), 'logged, as the app' );
+	}
+
+	public function test_an_application_password_never_has_permanent_access(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		OAuth::set_grant( null );
+		$this->assertSame( OAuth::SCOPES, Context::scopes(), 'WP-CLI and wp-admin: full (shell access, an admin\'s undo)' );
+		$post = self::factory()->post->create();
+		do_action( 'application_password_did_authenticate', wp_get_current_user(), array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
+		try {
+			$this->assertSame( 'app-password', Context::client()['via'] );
+			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes(), 'View and Edit only (D18: Permanent is off by default)' );
+			$refused = Gateway::execute(
+				array(
+					'ability' => 'flareo/post-delete',
+					'input'   => array( 'id' => $post ),
+				)
+			);
+			$this->assertWPError( $refused );
+			$this->assertSame( 'needs_permanent_access', $refused->get_error_code() );
+			$this->assertStringContainsString( 'Application Password', $refused->get_error_message() );
+			$this->assertInstanceOf( \WP_Post::class, get_post( $post ), 'nothing deleted' );
+			$trashed = Gateway::execute(
+				array(
+					'ability' => 'flareo/post-trash',
+					'input'   => array( 'id' => $post ),
+				)
+			);
+			$this->assertNotWPError( $trashed, 'an undoable write still runs' );
+			$this->assertSame( 'trash', get_post_status( $post ) );
+		} finally {
+			unset( $GLOBALS['wp_actions']['application_password_did_authenticate'] ); // Other tests run without it.
+		}
 	}
 
 	public function test_masked_values_and_bad_input(): void {

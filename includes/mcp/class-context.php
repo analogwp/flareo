@@ -53,13 +53,17 @@ final class Context {
 	}
 
 	/**
-	 * What the current request may do: the OAuth grant's scopes, or everything the user can do on the
-	 * other paths (an Application Password or WP-CLI already acts with the user's full rights).
+	 * What the current request may do: the OAuth grant's scopes; View and Edit for an Application Password (D18:
+	 * Permanent is off unless an administrator ticked it on a grant, and an Application Password has no grant);
+	 * everything on WP-CLI (shell access is full trust) and in wp-admin itself (an admin's undo).
 	 *
 	 * @return list<string>
 	 */
 	public static function scopes(): array {
 		$grant = OAuth::grant();
-		return null !== $grant ? array_values( (array) $grant['scope'] ) : OAuth::SCOPES;
+		if ( null !== $grant ) {
+			return array_values( (array) $grant['scope'] );
+		}
+		return 'app-password' === self::client()['via'] ? array( 'flareo.read', 'flareo.write' ) : OAuth::SCOPES;
 	}
 }
