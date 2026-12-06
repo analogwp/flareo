@@ -3,6 +3,7 @@
 // until the adapter is active, the steps per app type, connected apps with Revoke, and the Safety card.
 // Change log: views, filters in the URL, undo with the conflict modal.
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=mcp${ query }` );
@@ -122,7 +123,7 @@ test( 'Safety: no Bypass approvals (D18); retention and rate save together', asy
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
 	await expect( safety.getByRole( 'checkbox', { name: /Bypass/ } ) ).toHaveCount( 0 );
 
-	await safety.locator( '#flareo-mcp-retention' ).selectOption( '365' );
+	await choose( safety.locator( '#flareo-mcp-retention' ), '365' );
 	await safety.locator( '#flareo-mcp-rate' ).fill( '120' );
 	await safety.getByRole( 'button', { name: 'Save changes' } ).click();
 	await expect.poll( async () => ( await posted( page, '/admin/mcp/settings' ) ).map( ( c ) => c.data ) ).toEqual( [ { retention_days: 365, rate_per_minute: 120 } ] );

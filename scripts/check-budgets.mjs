@@ -4,7 +4,7 @@
  *   build/widget/widget.js      loader, on every page with a chat     ≤ 8 KB gzip
  *   build/widget/panel-*.js     panel, lazy, on first open            ≤ 30 KB gzip
  *   build/block/index.js        block editor script (editor only)     ≤ 15 KB gzip, once apps/block exists
- *   build/admin/admin.css       admin styles (base.css + styles.css)  ≤ 12,773 B gzip (R4: no larger than with Alpha)
+ *   build/admin/admin.css       admin styles (base.css + styles.css)  ≤ 13,517 B gzip (13.2 KB: R4 12,773 B, + D16 Select, ARCH 2026-12-06)
  * gzip level 9, the same as apps/widget/build.mjs. Exit 1 when a file is over or missing. Writes a Markdown table
  * to $GITHUB_STEP_SUMMARY when CI sets it. Run after `npm run build`.
  */
@@ -20,7 +20,7 @@ const budgets = [
 	{ name: 'block index.js (editor)', dir: 'build/block', match: /^index\.js$/, gzip: 15 * KB, required: existsSync( join( ROOT, 'apps/block' ) ) },
 	// 1.1 PR 4c: loads on every wp-admin screen while a request waits, and on profiles: keep it tiny.
 	{ name: 'core-ui.js (wp-admin)', dir: 'build/admin-core', match: /^core-ui\.js$/, gzip: 2 * KB, required: existsSync( join( ROOT, 'apps/admin/src/core-ui.ts' ) ) },
-	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 12773, required: existsSync( join( ROOT, 'apps/admin' ) ) },
+	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 13517, required: existsSync( join( ROOT, 'apps/admin' ) ) },
 ];
 
 const rows = [];

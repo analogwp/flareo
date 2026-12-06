@@ -3,6 +3,7 @@
 // against the in-memory REST mock (dev/mock-api.ts). Desktop engines run everything; phones run @mobile.
 //   FLAREO_SHOTS=<dir> also saves screenshots.
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './helpers/select';
 import { mkdirSync } from 'node:fs';
 
 const shots = process.env.FLAREO_SHOTS;
@@ -222,14 +223,14 @@ test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply ne
 	await expect( apply ).toBeDisabled();
 	await page.getByRole( 'checkbox', { name: 'Select WooCommerce support' } ).check();
 	await page.getByRole( 'checkbox', { name: 'Select Shipping times' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'activate' );
+	await choose( page.getByRole( 'button', { name: 'Bulk actions', exact: true } ), 'activate' );
 	await apply.click();
 	await expect( toast( page ) ).toContainText( '2 entries made active.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (5)' );
 	expect( ( await calls( page ) ).find( ( c ) => c.path.endsWith( '/bulk' ) )?.data.action ).toBe( 'activate' );
 	// Select all → Move to draft.
 	await page.getByRole( 'checkbox', { name: 'Select all' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'draft' );
+	await choose( page.getByRole( 'button', { name: 'Bulk actions', exact: true } ), 'draft' );
 	await apply.click();
 	await expect( toast( page ) ).toContainText( '6 entries moved to draft.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (0)' );
@@ -237,7 +238,7 @@ test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply ne
 	// Delete two, confirmed.
 	await page.getByRole( 'checkbox', { name: 'Select Refund policy' } ).check();
 	await page.getByRole( 'checkbox', { name: 'Select Unsafe sample' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'delete' );
+	await choose( page.getByRole( 'button', { name: 'Bulk actions', exact: true } ), 'delete' );
 	await apply.click();
 	const m = page.getByRole( 'dialog', { name: 'Delete 2 entries?' } );
 	await expect( m ).toContainText( 'The chatbot stops using them at once.' );

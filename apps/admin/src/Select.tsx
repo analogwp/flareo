@@ -372,6 +372,7 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 											key={ r.kind === 'opt' ? `o${ r.i }` : 'custom' }
 											id={ optId( k ) }
 											role="option"
+											data-value={ r.kind === 'custom' ? r.value : r.opt.value }
 											className={ `select__option${ r.kind === 'custom' ? ' select__custom' : '' }${ k === active ? ' is-active' : '' }${ tall ? ' select__option--tall' : '' }` }
 											aria-selected={ sel }
 											aria-disabled={ r.kind === 'opt' && r.opt.disabled ? true : undefined }
