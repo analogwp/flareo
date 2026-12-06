@@ -130,7 +130,7 @@ final class Optin {
 	 * Uses up a state and returns its record (null when there is none for this user).
 	 *
 	 * @param string $state The state from the request.
-	 * @return array{hash: string, exp: int, pending: bool}|null
+	 * @return array{hash: string, exp: int, pending: bool, email: string}|null
 	 */
 	private static function take_state( string $state ): ?array {
 		$user = get_current_user_id();
@@ -153,12 +153,15 @@ final class Optin {
 	/**
 	 * The pending return (Freemius asked the admin to confirm their email): the state stays, now good for
 	 * PENDING_TTL from here, for the keyed return the confirmation email brings. It is not used up here, and
-	 * a second pending return with it does not extend it again.
+	 * a second pending return with it does not extend it again. The first one also records the email
+	 * Freemius sent the confirmation to; the keyed return must come from a Freemius user with that email
+	 * (1.0.1, L4).
 	 *
 	 * @param string $state The state from the request.
+	 * @param string $email The email Freemius asked the admin to confirm.
 	 * @return bool Whether this user has that state.
 	 */
-	private static function hold_state( string $state ): bool {
+	private static function hold_state( string $state, string $email ): bool {
 		$user = get_current_user_id();
 		if ( 0 === $user || ! preg_match( '/^[0-9a-f]{32}$/', $state ) ) {
 			return false;
@@ -174,12 +177,29 @@ final class Optin {
 						'hash'    => $row['hash'],
 						'exp'     => time() + self::PENDING_TTL,
 						'pending' => true,
+						'email'   => $email,
 					);
 				}
 			}
 		}
 		update_user_meta( $user, self::STATE_META, array_values( $live ) );
 		return $found;
+	}
+
+	/**
+	 * Puts back a state taken for a keyed return that could not be checked (the Freemius API failed), so
+	 * the same email link works once the API answers again.
+	 *
+	 * @param array{hash: string, exp: int, pending: bool, email: string} $row The state's record.
+	 */
+	private static function put_back_state( array $row ): void {
+		$user = get_current_user_id();
+		if ( 0 === $user ) {
+			return;
+		}
+		$live   = self::live_states( $user );
+		$live[] = $row;
+		update_user_meta( $user, self::STATE_META, array_slice( $live, -5 ) );
 	}
 
 	/**
@@ -193,7 +213,7 @@ final class Optin {
 	 * The user's unexpired states.
 	 *
 	 * @param int $user User id.
-	 * @return list<array{hash: string, exp: int, pending: bool}>
+	 * @return list<array{hash: string, exp: int, pending: bool, email: string}>
 	 */
 	private static function live_states( int $user ): array {
 		$out = array();
@@ -203,6 +223,7 @@ final class Optin {
 					'hash'    => $row['hash'],
 					'exp'     => (int) $row['exp'],
 					'pending' => ! empty( $row['pending'] ),
+					'email'   => is_string( $row['email'] ?? null ) ? $row['email'] : '',
 				);
 			}
 		}
@@ -307,7 +328,9 @@ final class Optin {
 		}
 		// WordPress's do_action() hands a one-object array over as the object itself.
 		$plans = $plans instanceof \FS_Plugin_Plan ? array( $plans ) : $plans;
-		$ok    = is_array( $plans ) && array() !== $plans;
+		// A list of plans is an answer, an empty one too: the free product may have none (1.0.1, L2). The
+		// SDK's own check (is_array_instanceof) accepts it too. A failure is the API's error object.
+		$ok = is_array( $plans );
 		foreach ( $ok ? $plans : array() as $plan ) {
 			$ok = $ok && $plan instanceof \FS_Plugin_Plan;
 		}
@@ -315,11 +338,89 @@ final class Optin {
 			self::$installing = false;
 			// The SDK's API cache now holds the new user's and install's answers, secret keys included; they
 			// are of no use after a failed opt-in (WAD re-audit 3, N-b).
-			if ( class_exists( '\FS_Api' ) ) {
-				\FS_Api::clear_cache();
-			}
+			self::forget_api_answers( self::asked_id( 'user_id' ), self::asked_id( 'install_id' ) );
 			self::back_to_optin( 'flareo-optin-failed' );
 		}
+	}
+
+	/**
+	 * A numeric id from the request (0 when there is none).
+	 *
+	 * @param string $key The query argument.
+	 */
+	private static function asked_id( string $key ): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read for the guard's own check and cleanup.
+		return isset( $_REQUEST[ $key ] ) && is_string( $_REQUEST[ $key ] ) ? absint( wp_unslash( $_REQUEST[ $key ] ) ) : 0;
+	}
+
+	/**
+	 * Removes from the SDK's API cache the answers about Flareo's product and this opt-in's user and install,
+	 * and leaves every other Freemius product's answers on the site alone (1.0.1, N-c: FS_Api::clear_cache()
+	 * empties them all). Cache keys are the SDK's "get:/v1/…" paths (FS_Api::get_cache_key, SDK 2.13.5).
+	 *
+	 * @param int $user_id    The Freemius user id from the request (0: none).
+	 * @param int $install_id The Freemius install id from the request (0: none).
+	 */
+	private static function forget_api_answers( int $user_id, int $install_id ): void {
+		$fs = self::$fs;
+		if ( ! is_object( $fs ) || ! class_exists( '\FS_Option_Manager' ) || ! defined( 'WP_FS__API_CACHE_OPTION_NAME' ) ) {
+			return;
+		}
+		$parts = array( 'plugins/' . (int) $fs->get_id() );
+		if ( $user_id > 0 ) {
+			$parts[] = 'users/' . $user_id;
+		}
+		if ( $install_id > 0 ) {
+			$parts[] = 'installs/' . $install_id;
+		}
+		// "/users/1" must not match "/users/12": the id ends at a "/", ".", "?", "#" or the key's end.
+		$pattern = '~/(?:' . implode( '|', $parts ) . ')(?:[/.?#]|$)~';
+		// The same shared instance FS_Cache_Manager reads and writes (network-wide on multisite, as there).
+		$cache   = \FS_Option_Manager::get_manager( WP_FS__API_CACHE_OPTION_NAME, true, true, false );
+		$changed = false;
+		foreach ( $cache->get_options_keys() as $key ) {
+			if ( preg_match( $pattern, (string) $key ) ) {
+				$cache->unset_option( (string) $key );
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			$cache->store();
+		}
+	}
+
+	/**
+	 * L4 (1.0.1): whether the keys in the email's return belong to the Freemius user whose email the pending
+	 * return recorded. Asks Freemius with those keys, after dropping any cached answer for that user (the SDK
+	 * would otherwise fall back to it when the keys are wrong).
+	 *
+	 * @param array{hash: string, exp: int, pending: bool, email: string} $row The pending state's record.
+	 * @return bool|null True: the same email. False: another user, bad keys, or no email recorded (a state
+	 *                   held before 1.0.1). Null: Freemius could not be asked.
+	 */
+	private static function same_email( array $row ): ?bool {
+		$fs = self::$fs;
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The guard's check.
+		$key = static fn( string $name ): string => isset( $_REQUEST[ $name ] ) && is_string( $_REQUEST[ $name ] ) ? sanitize_text_field( wp_unslash( $_REQUEST[ $name ] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$id     = self::asked_id( 'user_id' );
+		$public = $key( 'user_public_key' );
+		$secret = $key( 'user_secret_key' );
+		if ( '' === $row['email'] || 0 === $id || '' === $public || '' === $secret || ! is_object( $fs ) || ! class_exists( '\FS_Api' ) ) {
+			return false;
+		}
+		self::forget_api_answers( $id, 0 );
+		$user = \FS_Api::instance( $fs->get_id(), 'user', $id, $public, ! $fs->is_live(), $secret, $fs->get_sdk_version() )->get( '/', true );
+		if ( ! is_object( $user ) || isset( $user->error ) ) {
+			self::forget_api_answers( $id, 0 );
+			$http = is_object( $user ) && isset( $user->error->http ) ? (int) $user->error->http : 0;
+			return $http >= 400 && $http < 500 ? false : null; // Keys refused: not this user. Else: the API failed.
+		}
+		$same = (int) ( $user->id ?? 0 ) === $id && is_string( $user->email ?? null ) && 0 === strcasecmp( trim( $user->email ), $row['email'] );
+		if ( ! $same ) {
+			self::forget_api_answers( $id, 0 ); // Another user's answer, secret key included.
+		}
+		return $same;
 	}
 
 	/**
@@ -351,11 +452,13 @@ final class Optin {
 		// pending_activation and no keys it only records that Freemius emailed the admin a confirmation link.
 		$keyed   = isset( $_REQUEST['user_secret_key'] );
 		$pending = ! $keyed && isset( $_REQUEST['pending_activation'] );
+		$email   = isset( $_REQUEST['user_email'] ) && is_string( $_REQUEST['user_email'] ) ? sanitize_email( wp_unslash( $_REQUEST['user_email'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$nonce_ok = '' !== $nonce && false !== wp_verify_nonce( $nonce, $action );
 		if ( $pending ) {
-			// The confirmation email brings the same link back later, with the keys: keep its state for that.
-			return $nonce_ok && self::hold_state( $state );
+			// The confirmation email brings the same link back later, with the keys: keep its state for that,
+			// with the email Freemius sent it to.
+			return $nonce_ok && self::hold_state( $state, $email );
 		}
 		$row = self::take_state( $state ); // Used up either way.
 		if ( null === $row ) {
@@ -363,10 +466,19 @@ final class Optin {
 		}
 		if ( $row['pending'] ) {
 			// The return from the confirmation email, up to 7 days later. The SDK's nonce was checked on the
-			// pending return; by now it may have expired (12–24 h), so the state alone decides, and only while
-			// this site's opt-in is still waiting for that confirmation.
-			$fs               = self::$fs;
-			self::$installing = is_object( $fs ) && $fs->is_pending_activation() && ! $fs->is_registered() && ! $fs->is_anonymous();
+			// pending return; by now it may have expired (12–24 h), so the state decides, only while this
+			// site's opt-in is still waiting for that confirmation, and only for the Freemius user with the
+			// email the confirmation went to (1.0.1, L4).
+			$fs = self::$fs;
+			if ( ! is_object( $fs ) || ! $fs->is_pending_activation() || $fs->is_registered() || $fs->is_anonymous() ) {
+				return false;
+			}
+			$same = self::same_email( $row );
+			if ( null === $same ) {
+				self::put_back_state( $row ); // Not refused, just not checked: the email link works again later.
+				self::back_to_optin( 'flareo-optin-failed' );
+			}
+			self::$installing = true === $same;
 			return self::$installing;
 		}
 		self::$installing = $nonce_ok;
