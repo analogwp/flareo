@@ -7,7 +7,7 @@ import { choose, valuesOf } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=mcp&tab=providers${ query }` );
-	await expect( p.getByRole( 'heading', { name: 'API Providers', level: 3 } ) ).toBeVisible();
+	await expect( p.getByRole( 'heading', { name: 'API Providers', level: 2 } ) ).toBeVisible();
 };
 const section = ( p: Page, id: string ) => p.locator( `[data-provider="${ id }"]` );
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );

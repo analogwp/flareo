@@ -65,9 +65,9 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 						<section className="card card--flush" aria-labelledby="flareo-providers-title">
 							<div className="card__header">
 								<header className="page-header">
-									<h3 className="page-header__title" id="flareo-providers-title">
+									<h2 className="page-header__title" id="flareo-providers-title">
 										{ __( 'API Providers', 'flareo' ) }
-									</h3>
+									</h2>
 									<p className="page-header__lead">{ __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) }</p>
 								</header>
 							</div>
@@ -527,9 +527,9 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 	return (
 		<section className="card card--flush" aria-labelledby="flareo-plugin-title">
 			<div className="card__header">
-				<h2 className="card__title" id="flareo-plugin-title">
+				<h3 className="card__title" id="flareo-plugin-title">
 					{ __( 'Monthly budget', 'flareo' ) }
-				</h2>
+				</h3>
 			</div>
 			<div className="card__body card__body--sections">
 				{ loadError ? (

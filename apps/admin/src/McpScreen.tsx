@@ -39,6 +39,10 @@ function currentTab(): McpTab {
 	return mcpOn() ? 'mcp' : 'providers';
 }
 
+/** D25 (SMM 18 §11): each tab's lead. */
+const LEAD_MCP = __( 'Approve the AI apps that can work on this site, choose Read, Edit or both, and revoke any time.', 'flareo' );
+const LEAD_CHANGES = __( 'Every change your AI apps made on this site, before and after, with Undo for most of them.', 'flareo' );
+
 export function McpScreen() {
 	const tab = currentTab();
 	const on = mcpOn();
@@ -70,10 +74,13 @@ export function McpScreen() {
 		<Shell nav={ nav }>
 			<div className="plugin__body">
 				<AppNotices />
-				<header className="page-header">
-					<h2 className="page-header__title">{ __( 'Connections', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'How AI reaches this site: your own AI apps through MCP Server, and the API keys your chatbot runs on.', 'flareo' ) }</p>
-				</header>
+				{ /* D25: the active tab owns the heading and lead; API Providers draws its own (in its card, as the loading frame). */ }
+				{ tab !== 'providers' && (
+					<header className="page-header">
+						<h2 className="page-header__title">{ tab === 'changes' ? __( 'Change log', 'flareo' ) : __( 'MCP Server', 'flareo' ) }</h2>
+						<p className="page-header__lead">{ tab === 'changes' ? LEAD_CHANGES : LEAD_MCP }</p>
+					</header>
+				) }
 				{ tab === 'providers' ? <ProvidersPanel setToast={ setToast } /> : on ? <McpTabs tab={ tab } setToast={ setToast } /> : <McpOff /> }
 			</div>
 			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
@@ -201,9 +208,11 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 		<Card
 			id="flareo-mcp-server"
 			title={ __( 'Server', 'flareo' ) }
-			description={ __( 'Let your AI app (Claude, ChatGPT, Cursor and others) work on this site. Apps connect straight here once you approve them, and nothing passes through AnalogWP.', 'flareo' ) }
-			action={ state.can.manage ? <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> : undefined }
+			description={ __( 'Let your AI app (Claude, ChatGPT, Cursor and others) work on this site. Apps connect straight here once you approve them.', 'flareo' ) }
 		>
+			{ /* D25 (owner): the switch is the first control in the body, so the description gets the full width. Off, this
+			   card isn't drawn: the tab shows the "MCP Server is turned off" card with Turn on (McpOff). */ }
+			{ state.can.manage && <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> }
 			{ ! state.https && (
 				<Notice kind="warning">
 					<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Cursor or WP-CLI, or turn on HTTPS.', 'flareo' ) }
@@ -947,51 +956,54 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 
 	return (
 		<section className="card card--flush">
-			<ul className="views" aria-label={ __( 'Filter by status', 'flareo' ) }>
-				{ VIEWS.map( ( [ value, label ] ) => {
-					const n = value ? data?.counts?.[ value ] : Object.values( data?.counts ?? {} ).reduce( ( a, b ) => a + b, 0 );
-					return (
-						<li key={ value } className="views__item">
-							<a
-								className={ `views__view${ value === f.status ? ' views__view--current' : '' }` }
-								href="#"
-								aria-current={ value === f.status ? 'true' : undefined }
-								onClick={ ( e ) => {
-									e.preventDefault();
-									set( { status: value } );
-								} }
-							>
-								{ label }
-								{ n !== undefined && <span className="views__count"> ({ n })</span> }
-							</a>
-						</li>
-					);
-				} ) }
-			</ul>
-			<form
-				className="list-table__toolbar filters"
-				role="search"
-				onSubmit={ ( e ) => {
-					e.preventDefault();
-					set( { search: typed.trim() } );
-				} }
-			>
-				<label className="screen-reader-text" htmlFor="flareo-log-client">
-					{ __( 'App', 'flareo' ) }
-				</label>
-				<Select id="flareo-log-client" label={ __( 'App', 'flareo' ) } value={ f.client } onChange={ ( v ) => set( { client: v } ) } options={ [ { value: '', label: __( 'All apps', 'flareo' ) }, ...clients.map( ( [ id, name ] ) => ( { value: id, label: name || id } ) ) ] } />
-				<label className="screen-reader-text" htmlFor="flareo-log-range">
-					{ __( 'Period', 'flareo' ) }
-				</label>
-				<Select id="flareo-log-range" label={ __( 'Period', 'flareo' ) } value={ f.range } onChange={ ( v ) => set( { range: v } ) } options={ RANGES.map( ( [ v, l ] ) => ( { value: v, label: l } ) ) } />
-				<label className="screen-reader-text" htmlFor="flareo-log-search">
-					{ __( 'Search changes', 'flareo' ) }
-				</label>
-				<input id="flareo-log-search" className="field__input" type="search" placeholder={ __( 'Search changes', 'flareo' ) } value={ typed } onChange={ ( e ) => setTyped( e.target.value ) } />
-				<button type="submit" className="button button--small">
-					{ __( 'Search', 'flareo' ) }
-				</button>
-			</form>
+			{ /* D25 (owner): one toolbar row, status pills left, filters right (wrapping under them, flush left). */ }
+			<div className="list-toolbar">
+				<ul className="views" aria-label={ __( 'Filter by status', 'flareo' ) }>
+					{ VIEWS.map( ( [ value, label ] ) => {
+						const n = value ? data?.counts?.[ value ] : Object.values( data?.counts ?? {} ).reduce( ( a, b ) => a + b, 0 );
+						return (
+							<li key={ value } className="views__item">
+								<a
+									className={ `views__view${ value === f.status ? ' views__view--current' : '' }` }
+									href="#"
+									aria-current={ value === f.status ? 'true' : undefined }
+									onClick={ ( e ) => {
+										e.preventDefault();
+										set( { status: value } );
+									} }
+								>
+									{ label }
+									{ n !== undefined && <span className="views__count"> ({ n })</span> }
+								</a>
+							</li>
+						);
+					} ) }
+				</ul>
+				<form
+					className="list-table__toolbar filters"
+					role="search"
+					onSubmit={ ( e ) => {
+						e.preventDefault();
+						set( { search: typed.trim() } );
+					} }
+				>
+					<label className="screen-reader-text" htmlFor="flareo-log-client">
+						{ __( 'App', 'flareo' ) }
+					</label>
+					<Select id="flareo-log-client" label={ __( 'App', 'flareo' ) } value={ f.client } onChange={ ( v ) => set( { client: v } ) } options={ [ { value: '', label: __( 'All apps', 'flareo' ) }, ...clients.map( ( [ id, name ] ) => ( { value: id, label: name || id } ) ) ] } />
+					<label className="screen-reader-text" htmlFor="flareo-log-range">
+						{ __( 'Period', 'flareo' ) }
+					</label>
+					<Select id="flareo-log-range" label={ __( 'Period', 'flareo' ) } value={ f.range } onChange={ ( v ) => set( { range: v } ) } options={ RANGES.map( ( [ v, l ] ) => ( { value: v, label: l } ) ) } />
+					<label className="screen-reader-text" htmlFor="flareo-log-search">
+						{ __( 'Search changes', 'flareo' ) }
+					</label>
+					<input id="flareo-log-search" className="field__input" type="search" placeholder={ __( 'Search changes', 'flareo' ) } value={ typed } onChange={ ( e ) => setTyped( e.target.value ) } />
+					<button type="submit" className="button button--small">
+						{ __( 'Search', 'flareo' ) }
+					</button>
+				</form>
+			</div>
 			{ error && (
 				<LoadError
 					message={ error }
@@ -1008,7 +1020,7 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 						<Icon name="book" size="lg" />
 					</div>
 					<h3 className="empty-state__title">{ __( 'No changes yet', 'flareo' ) }</h3>
-					<p className="empty-state__description">{ __( 'When a connected app or the admin assistant changes something, it shows up here with an Undo button.', 'flareo' ) }</p>
+					<p className="empty-state__description">{ __( 'When a connected AI app changes something on this site, it shows up here. Most changes can be undone.', 'flareo' ) }</p>
 				</div>
 			) : (
 				data && (

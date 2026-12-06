@@ -10,7 +10,7 @@ import { choose, optionsOf } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=context${ query }` );
-	await expect( p.getByRole( 'heading', { name: 'Context', level: 2 } ) ).toBeVisible();
+	await expect( p.locator( '.page-header__title' ) ).toBeVisible(); // D25: the tab's own heading
 };
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
 const posted = async ( p: Page, end: string ) => ( await calls( p ) ).filter( ( c ) => c.method !== 'GET' && c.path.split( '?' )[ 0 ].endsWith( end ) );
