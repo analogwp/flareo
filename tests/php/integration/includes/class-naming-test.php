@@ -55,7 +55,7 @@ final class Naming_Test extends Integration_Test_Case {
 	public function test_rest_namespace_admin_slugs_and_filters_are_prefixed(): void {
 		$routes = array_keys( rest_get_server()->get_routes() );
 		$this->assertContains( '/p21-flareo/v1/config', $routes );
-		$this->assertSame( array( 'flareo', 'flareo-chatbot', 'flareo-providers', 'flareo-setup', 'flareo-knowledge', 'flareo-conversations' ), Admin_Page::slugs() );
+		$this->assertSame( array( 'flareo', 'flareo-chatbot', 'flareo-providers', 'flareo-settings', 'flareo-setup', 'flareo-knowledge', 'flareo-conversations' ), Admin_Page::slugs() );
 
 		add_filter( 'p21_flareo_product_name', static fn(): string => 'New name' );
 		add_filter( 'acme_chat_product_name', static fn(): string => 'Other name' );
@@ -128,7 +128,7 @@ final class Naming_Test extends Integration_Test_Case {
 				$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?page=' . $page;
 				Admin_Page::menu();
 				$fs->_prepare_admin_menu(); // What Freemius runs on admin_menu.
-				$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ), "all three pages on {$page}" );
+				$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ), "all four pages on {$page}" );
 				$this->assertFalse( has_action( get_plugin_page_hookname( Admin_Page::SLUG, '' ), array( $fs, '_connect_page_render' ) ), "MCP Server is not replaced by the opt-in on {$page}" );
 			}
 		} finally {
@@ -290,6 +290,7 @@ final class Naming_Test extends Integration_Test_Case {
 				'flareo'               => true,
 				'flareo-chatbot'       => true,
 				'flareo-providers'     => true,
+				'flareo-settings'      => true,
 				'flareo-setup'         => true,
 				'flareo-knowledge'     => true,
 				'flareo-conversations' => true,

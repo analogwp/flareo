@@ -127,7 +127,7 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 		global $submenu;
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
 		ob_start();
 		Admin_Page::render_mcp();
 		$html = (string) ob_get_clean();

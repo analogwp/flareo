@@ -25,10 +25,18 @@ final class Plugin_Controller_Test extends Integration_Test_Case {
 		$get = $this->rest( 'GET', '/admin/plugin' );
 		$this->assertSame( 200, $get->get_status() );
 		$this->assertSame(
-			array( 'delete_on_uninstall', 'budget_month_usd', 'spent_month_usd', 'modules' ),
+			array( 'delete_on_uninstall', 'budget_month_usd', 'spent_month_usd', 'modules', 'usage_data' ),
 			array_keys( $get->get_data() )
 		);
 		$this->assertSame( array( 'chatbot' => true, 'mcp' => true ), $get->get_data()['modules'] );
+		// D15 Settings → Usage data: the SDK's state and where its own opt in/out is.
+		$usage = $get->get_data()['usage_data'];
+		$this->assertSame( array( 'status', 'action', 'url' ), array_keys( $usage ) );
+		$this->assertContains( $usage['status'], array( 'on', 'off', 'pending', 'unavailable' ) );
+		if ( 'off' === $usage['status'] ) {
+			$this->assertSame( 'opt_in', $usage['action'] );
+			$this->assertStringStartsWith( admin_url(), $usage['url'], 'the SDK\'s own screen, on this site' );
+		}
 
 		$saved = $this->rest(
 			'POST',

@@ -70,7 +70,39 @@ final class Plugin_Controller {
 					'chatbot' => (bool) $features['chatbot'],
 					'mcp'     => (bool) $features['mcp'],
 				),
+				'usage_data'          => self::usage_data(), // D15 Settings → Usage data.
 			)
+		);
+	}
+
+	/**
+	 * The Freemius opt-in state, read from the SDK (no request), and where the SDK's own opt in or opt out is:
+	 * its opt-in screen when the site never opted in or skipped, else the Plugins screen (its Opt Out / Opt In
+	 * link and dialog). No custom text (owner, 1.0.1).
+	 *
+	 * @return array{status: string, action: string, url: string}
+	 */
+	public static function usage_data(): array {
+		if ( ! function_exists( 'p21_flareo_fs' ) ) {
+			return array(
+				'status' => 'unavailable',
+				'action' => '',
+				'url'    => '',
+			);
+		}
+		$fs = p21_flareo_fs();
+		if ( $fs->is_pending_activation() ) {
+			$status = 'pending'; // Waiting for the confirmation email.
+		} elseif ( $fs->is_registered() && $fs->is_tracking_allowed() ) {
+			$status = 'on';
+		} else {
+			$status = 'off';
+		}
+		$registered = $fs->is_registered();
+		return array(
+			'status' => $status,
+			'action' => 'on' === $status ? 'opt_out' : ( 'pending' === $status ? '' : 'opt_in' ),
+			'url'    => 'pending' === $status ? '' : ( 'off' === $status && ! $registered ? (string) $fs->get_reconnect_url() : admin_url( 'plugins.php' ) ),
 		);
 	}
 

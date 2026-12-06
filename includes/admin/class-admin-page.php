@@ -31,6 +31,9 @@ final class Admin_Page {
 	/** AI API Provider (D8), the only page with keys. */
 	public const PROVIDERS = 'flareo-providers';
 
+	/** Settings (D15): plugin-wide settings (features, plugin data, usage data, setup). Core; always the last item. */
+	public const SETTINGS = 'flareo-settings';
+
 	/** Setup (D12): hidden; "Run setup again" and empty states link to it. */
 	public const SETUP = 'flareo-setup';
 
@@ -94,7 +97,7 @@ final class Admin_Page {
 	 * @return list<string>
 	 */
 	public static function slugs(): array {
-		return array( self::SLUG, self::CHATBOT, self::PROVIDERS, self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS );
+		return array( self::SLUG, self::CHATBOT, self::PROVIDERS, self::SETTINGS, self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS );
 	}
 
 	/**
@@ -116,6 +119,8 @@ final class Admin_Page {
 		add_submenu_page( self::SLUG, __( 'MCP Server', 'flareo' ), __( 'MCP Server', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
 		self::$screens['chatbot']   = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
 		self::$screens['providers'] = (string) add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
+		// D15: Settings is always the last item; a new page goes above it.
+		self::$screens['plugin-settings'] = (string) add_submenu_page( self::SLUG, __( 'Settings', 'flareo' ), __( 'Settings', 'flareo' ), 'manage_options', self::SETTINGS, array( self::class, 'render_settings' ) );
 		// Setup (D9): a page of its own, out of the menu.
 		self::$screens['setup'] = (string) add_submenu_page( '', __( 'Set up Flareo AI', 'flareo' ), '', 'manage_options', self::SETUP, array( self::class, 'render_setup' ) );
 		// Hidden pages (D10, D12): no menu item, the same capability. Each redirects before any output.
@@ -213,6 +218,23 @@ final class Admin_Page {
 		printf(
 			'<div class="wrap"><hr class="wp-header-end">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
 			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'providers' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
+			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		);
+		self::frame_script();
+	}
+
+	/**
+	 * Settings (D15): plugin-wide settings, Core, whatever the modules' state. WAD's SettingsScreen
+	 * (data-screen="plugin-settings").
+	 */
+	public static function render_settings(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
+		printf(
+			'<div class="wrap"><hr class="wp-header-end">%3$s<div id="flareo-admin" data-screen="plugin-settings">%1$s</div><noscript>%2$s</noscript></div>',
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'plugin-settings' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
 			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		);
@@ -330,7 +352,7 @@ final class Admin_Page {
 	 * The frame the app draws, with Alpha skeleton rows where the content goes: the Flareo AI header, the screen's
 	 * title and, on Settings, the tabs and the side panel. Escaped.
 	 *
-	 * @param string $screen settings|knowledge|conversations|providers|mcp.
+	 * @param string $screen settings|knowledge|conversations|providers|plugin-settings|setup|mcp.
 	 * @param string $tab    The MCP Server page's tab (mcp only).
 	 */
 	public static function skeleton( string $screen, string $tab = '' ): string {
@@ -377,6 +399,11 @@ final class Admin_Page {
 				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
 				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			return '<div class="flareo-admin">' . $header . $body . '</div>'; // Not the AI Chatbot page: no page tabs.
+		} elseif ( 'plugin-settings' === $screen ) {
+			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+				. $title( __( 'Settings', 'flareo' ), __( 'Settings for the whole plugin: which features are on, your data, usage data and setup.', 'flareo' ) )
+				. '<div class="card__body">' . $rows( 6, __( 'Loading settings', 'flareo' ) ) . '</div></section></div>';
+			return '<div class="flareo-admin">' . $header . $body . '</div>'; // No page tabs.
 		} elseif ( 'setup' === $screen ) {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
 				. $title( __( 'Set up Flareo AI', 'flareo' ), __( 'Choose what Flareo AI does on this site. You can change everything later.', 'flareo' ) )
@@ -465,6 +492,8 @@ final class Admin_Page {
 				return array( '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' );
 			case 'providers':
 				return array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' );
+			case 'plugin-settings':
+				return array( '/p21-flareo/v1/features', '/p21-flareo/v1/admin/plugin' );
 			case 'setup':
 				return Features::loaded( 'mcp' )
 					? array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' )
@@ -491,6 +520,8 @@ final class Admin_Page {
 		$tab = '';
 		if ( ( self::$screens['providers'] ?? '' ) === $hook ) {
 			$screen = 'providers'; // Core (D12): whatever the chatbot's state.
+		} elseif ( ( self::$screens['plugin-settings'] ?? '' ) === $hook ) {
+			$screen = 'plugin-settings'; // Core (D15).
 		} elseif ( ( self::$screens['setup'] ?? '' ) === $hook ) {
 			$screen = 'setup'; // Core (D9): whatever the modules' state.
 		} elseif ( ( self::$screens['mcp'] ?? '' ) === $hook && Features::loaded( 'mcp' ) ) {
