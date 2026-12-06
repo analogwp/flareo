@@ -340,7 +340,7 @@ export function MakerCard() {
 		<section className="card">
 			<div className="card__header card__header--stacked">
 				<div className="card__icon card__icon--ink" aria-hidden="true">
-					<Icon name="sparkles" size="lg" />
+					<Icon name="assistant" size="lg" /> { /* The Flareo mark, as in the header (owner). */ }
 				</div>
 				<div className="card__heading">
 					<h3 className="card__title">{ __( 'Made by AnalogWP', 'flareo' ) }</h3>
@@ -348,8 +348,9 @@ export function MakerCard() {
 				</div>
 			</div>
 			<div className="card__footer cluster">
-				<a className="button button--primary" href="https://analogwp.com/" target="_blank" rel="noopener noreferrer">
-					analogwp.com<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'flareo' ) }</span>
+				{ /* The owner's words. The name says where it goes, and starts with the visible text (WCAG 2.5.3). */ }
+				<a className="button button--primary" href="https://analogwp.com/" target="_blank" rel="noopener noreferrer" aria-label={ __( 'Take a look at analogwp.com (opens in a new tab)', 'flareo' ) }>
+					{ __( 'Take a look', 'flareo' ) }
 				</a>
 			</div>
 		</section>

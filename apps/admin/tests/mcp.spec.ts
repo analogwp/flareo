@@ -141,12 +141,12 @@ test( 'http:// and a subfolder install each say what works instead', async ( { p
 
 /* ------------------------------------------------------------------ D14: other plugins' changes in the log */
 
-test( 'Safety points to Context → Abilities, where the other plugins\' switch moved (D19)', async ( { page } ) => {
+test( 'Safety has no other-plugins switch, and no pointer to Context (D19; owner removed the pointer)', async ( { page } ) => {
 	await open( page );
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
 	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).toHaveCount( 0 );
-	await expect( safety ).toContainText( 'Other plugins’ abilities are now in Context → Abilities.' );
-	await expect( safety.getByRole( 'link', { name: 'Go to Abilities' } ) ).toHaveAttribute( 'href', /page=flareo-context&tab=abilities$/ );
+	await expect( safety ).not.toContainText( 'Other plugins’ abilities are now in Context' );
+	await expect( safety.getByRole( 'link', { name: 'Go to Abilities' } ) ).toHaveCount( 0 );
 } );
 
 test( 'Change log: another plugin\'s change has no Undo', async ( { page } ) => {
