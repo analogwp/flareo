@@ -104,7 +104,7 @@ final class Setup {
 	 * Setup (it can still open it).
 	 */
 	public static function configured_1_0(): bool {
-		foreach ( Providers::TYPES as $id ) {
+		foreach ( array_merge( Providers::ids(), array( Providers::LEGACY ) ) as $id ) {
 			if ( Providers::configured( $id ) ) {
 				return true;
 			}

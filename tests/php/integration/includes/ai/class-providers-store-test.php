@@ -86,8 +86,22 @@ final class Providers_Store_Test extends Integration_Test_Case {
 		$this->assertSame( 'unreadable', Settings::key_status( 'google' )['source'], 'A corrupt key stays unreadable, never set.' );
 		$this->assertSame( 'https://example-res.openai.azure.com', $store['items']['compatible']['base_url'] );
 		$this->assertSame( 'chat-deploy', $store['items']['compatible']['deployment'] );
+		// D30: the slot became Azure, with the same key bytes and connection; the chatbot follows it.
+		$this->assertSame( $old['compatible_key_enc'], $store['items']['azure']['key_enc'] );
+		$this->assertSame( 'chat-deploy', $store['items']['azure']['deployment'] );
+		$this->assertSame(
+			array(
+				'from' => 'compatible',
+				'to'   => 'azure',
+			),
+			$store['migrated']
+		);
+		$this->assertSame( self::KEYS['compatible'], Providers::key( 'azure' ) );
+		$chat_before[0]  = 'azure';
 		$chat_before[2] += array( 'test_model' => '' ); // 1.1 adds the provider's test model, empty.
 		$this->assertSame( $chat_before, array( Settings::get( 'provider' ), Settings::model( 'compatible' ), Settings::get( 'compatible' ), Settings::get( 'budget_month_usd' ) ) );
+		$raw = get_option( Settings::OPTION );
+		$this->assertSame( $old, array_intersect_key( $raw, $old ), 'every 1.0 field byte-identical' );
 
 		// Rollback to 1.0.1: it reads p21_flareo_settings, which still has every 1.0 field.
 		$raw = get_option( Settings::OPTION );
@@ -132,12 +146,16 @@ final class Providers_Store_Test extends Integration_Test_Case {
 		$this->assertSame( '9999', Providers::item( 'anthropic' )['key_last4'] );
 		$this->assertSame( $old['anthropic_key_enc'], get_option( Settings::OPTION )['anthropic_key_enc'], 'The 1.0 copy is not touched.' );
 
+		// D30: the 1.0 slot is frozen (a rollback reads it); its successor saves on AI API Provider.
+		$frozen = Providers::item( 'compatible' );
 		$this->assertNotWPError( Settings::update( array( 'compatible' => array( 'base_url' => 'https://other-host.example.com' ) ) ) );
-		$this->assertSame( '', Providers::item( 'compatible' )['key_enc'], 'D13: a new host never gets the stored key.' );
-		$this->assertSame( 'https://other-host.example.com', Providers::item( 'compatible' )['base_url'] );
+		$this->assertSame( $frozen, Providers::item( 'compatible' ) );
+		$this->assertNotWPError( Providers::save( 'azure', array( 'base_url' => 'https://other-host.example.com' ) ) );
+		$this->assertSame( '', Providers::item( 'azure' )['key_enc'], 'D13: a new host never gets the stored key.' );
+		$this->assertSame( 'https://other-host.example.com', Providers::item( 'azure' )['base_url'] );
+		$this->assertSame( $frozen, Providers::item( 'compatible' ) );
 		$this->assertSame( 'https://example-res.openai.azure.com', get_option( Settings::OPTION )['compatible']['base_url'], 'The 1.0 copy is not touched.' );
-		$this->assertSame( 'https://other-host.example.com', Settings::get( 'compatible' )['base_url'], 'Readers see the store.' );
-		$this->assertSame( 'text-embedding-3-small', Settings::get( 'compatible' )['embed_model'], 'The model stays the feature\'s.' );
+		$this->assertSame( 'text-embedding-3-small', Settings::get( 'compatible' )['embed_model'], 'The 1.0 view is unchanged.' );
 	}
 
 	/**
@@ -255,7 +273,8 @@ final class Providers_Store_Test extends Integration_Test_Case {
 		$list = array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' );
 		$this->assertArrayHasKey( 'used_by', $list['openai'] );
 		$this->assertFalse( $list['openai']['ready'] );
-		$this->assertFalse( $list['compatible']['ready'], 'No base URL: not ready, whatever the key.' );
+		$this->assertFalse( $list['azure']['ready'], 'No base URL: not ready, whatever the key.' );
+		$this->assertArrayNotHasKey( 'compatible', $list );
 
 		$array = $this->rest( 'POST', '/admin/providers/openai', array( 'key' => array( 'x' ) ) );
 		$this->assertSame( 400, $array->get_status(), 'An array is not a key.' );

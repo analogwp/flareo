@@ -321,7 +321,7 @@ final class Admin_Controller {
 			if ( '' === $picked || (string) Settings::get( $field ) === $picked || in_array( $picked, array( 'none', 'mock' ), true ) ) {
 				continue;
 			}
-			if ( in_array( $picked, \P21\Flareo\AI\Providers::TYPES, true ) && ! \P21\Flareo\AI\Providers::configured( $picked ) ) {
+			if ( \P21\Flareo\AI\Providers::exists( $picked ) && ! \P21\Flareo\AI\Providers::configured( $picked ) ) {
 				return new \WP_Error(
 					'provider_not_ready',
 					__( 'Set up this provider on AI API Provider first.', 'flareo' ),
@@ -332,7 +332,7 @@ final class Admin_Controller {
 				);
 			}
 		}
-		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'instructions', 'embed_provider', 'retrieval' ); // Instructions are in the counted prefix (§7.7).
+		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'provider_models', 'embed_models', 'instructions', 'embed_provider', 'retrieval' ); // Instructions are in the counted prefix (§7.7).
 		$before = array_intersect_key( Settings::all(), array_flip( $watch ) );
 		// Switching Turnstile on needs the saved keys to have passed "Test keys", unchanged (§10b).
 		$enabling = filter_var( $input['turnstile_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN ) && ! Settings::get( 'turnstile_enabled' );

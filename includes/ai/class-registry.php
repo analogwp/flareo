@@ -113,7 +113,7 @@ final class Registry {
 	/**
 	 * The OpenAI-compatible presets.
 	 *
-	 * @return array<int, array{id: string, label: string, base_url: string, needs_key: bool, stream_usage: bool}>
+	 * @return array<int, array{id: string, label: string, base_url: string, needs_key: bool, stream_usage: bool, embed: bool}>
 	 */
 	public static function presets(): array {
 		$out = array();
@@ -124,6 +124,7 @@ final class Registry {
 				'base_url'     => (string) $p['base_url'],
 				'needs_key'    => (bool) $p['needs_key'],
 				'stream_usage' => (bool) $p['stream_usage'],
+				'embed'        => (bool) ( $p['embed'] ?? true ), // D30: false where the service has no embeddings API.
 			);
 		}
 		return $out;
@@ -133,7 +134,7 @@ final class Registry {
 	 * One preset, or null.
 	 *
 	 * @param string $id Preset id.
-	 * @return array{id: string, label: string, base_url: string, needs_key: bool, stream_usage: bool}|null
+	 * @return array{id: string, label: string, base_url: string, needs_key: bool, stream_usage: bool, embed: bool}|null
 	 */
 	public static function preset( string $id ): ?array {
 		foreach ( self::presets() as $p ) {

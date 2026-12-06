@@ -14,7 +14,6 @@ use P21\Flareo\Admin\Admin_Page;
 use P21\Flareo\Admin\Notices;
 use P21\Flareo\Features;
 use P21\Flareo\Plugin;
-use P21\Flareo\Settings;
 
 /**
  * Chatbot off.
@@ -182,10 +181,9 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 	 * Core still works: providers, notices, privacy, the switch.
 	 */
 	public function test_core_still_works(): void {
-		Settings::update( array( 'compatible' => array( 'base_url' => '' ) ) );
-		$request = new \WP_REST_Request( 'POST', '/' . Plugin::REST_NS . '/admin/providers/compatible/test' );
+		$request = new \WP_REST_Request( 'POST', '/' . Plugin::REST_NS . '/admin/providers/azure/test' );
 		$test    = rest_get_server()->dispatch( $request );
-		$this->assertSame( 'no_base_url', $test->get_data()['code'] ); // 1.1 (D8): an empty base URL has its own code.
+		$this->assertSame( 'no_base_url', $test->get_data()['code'] ); // 1.1 (D8, D30): Azure has no fixed address.
 		$this->assertSame( 200, rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/' . Plugin::REST_NS . '/admin/providers' ) )->get_status() );
 
 		Notices::flush();

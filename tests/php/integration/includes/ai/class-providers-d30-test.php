@@ -1,0 +1,329 @@
+<?php
+/**
+ * D30: every OpenAI-compatible service is its own provider. The upgrade from a 1.0.1 site and from the
+ * D8 store, rollback safety, custom providers and the per-preset key constants.
+ *
+ * @package P21\Flareo\Tests
+ */
+
+declare( strict_types=1 );
+
+namespace P21\Flareo\Tests\Integration;
+
+use P21\Flareo\Admin\Notices;
+use P21\Flareo\AI\Providers;
+use P21\Flareo\AI\Registry;
+use P21\Flareo\Settings;
+use P21\Flareo\Tests\Support\Integration_Test_Case;
+
+/**
+ * Providers, D30.
+ */
+final class Providers_D30_Test extends Integration_Test_Case {
+
+	private const OR_KEY = 'sk-or-fixture-key-DDDD4444';
+
+	/**
+	 * A 1.0.1 site: no store, settings rev 1, the compatible slot in p21_flareo_settings.
+	 *
+	 * @param array<string, string> $profile The compatible profile.
+	 * @param array<string, mixed>  $extra   Other settings.
+	 * @return array<string, mixed> The stored settings.
+	 */
+	private function a_1_0_site( array $profile, array $extra = array() ): array {
+		$settings = $extra + array(
+			'provider'             => 'compatible',
+			'compatible_key_enc'   => Settings::encrypt( self::OR_KEY ),
+			'compatible_key_last4' => '4444',
+			'compatible'           => $profile + array(
+				'preset'      => '',
+				'base_url'    => '',
+				'model'       => '',
+				'embed_model' => '',
+				'api_version' => '',
+				'deployment'  => '',
+			),
+			'embed_provider'       => '',
+			'support_email'        => 'support@example.org',
+		);
+		update_option( Settings::OPTION, $settings );
+		update_option( Settings::REV_OPTION, 1 );
+		delete_option( Providers::OPTION );
+		delete_option( Providers::TESTS_OPTION );
+		delete_option( Registry::LIVE_OPTION );
+		delete_option( Settings::D30_EMBED_NOTICE );
+		Settings::flush();
+		Providers::flush_store();
+		return $settings;
+	}
+
+	/**
+	 * The ARCH D30 case: a 1.0.1 site that answers with OpenRouter.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function an_openrouter_site(): array {
+		return $this->a_1_0_site(
+			array(
+				'preset'      => 'openrouter',
+				'base_url'    => 'https://openrouter.ai/api/v1',
+				'model'       => 'openai/gpt-5-mini',
+				'embed_model' => 'openai/text-embedding-3-small',
+			)
+		);
+	}
+
+	public function test_a_1_0_1_site_with_openrouter_upgrades(): void {
+		$old  = $this->an_openrouter_site();
+		$live = array(
+			array(
+				'id'      => 'openai/gpt-5-mini',
+				'label'   => 'GPT-5 mini',
+				'context' => 400000,
+			),
+		);
+		Registry::store_live( 'compatible', $live );
+
+		Settings::maybe_migrate();
+		Settings::flush();
+
+		$this->assertSame( Settings::REV, (int) get_option( Settings::REV_OPTION ) );
+		$store = get_option( Providers::OPTION );
+		$this->assertSame( Providers::REV, $store['rev'] );
+		$this->assertSame(
+			array(
+				'from' => 'compatible',
+				'to'   => 'openrouter',
+			),
+			$store['migrated']
+		);
+		$this->assertSame( $old['compatible_key_enc'], $store['items']['openrouter']['key_enc'], 'the same key bytes' );
+		$this->assertSame( $old['compatible_key_enc'], $store['items']['compatible']['key_enc'], 'the 1.0 slot is kept' );
+		$this->assertSame( self::OR_KEY, Providers::key( 'openrouter' ) );
+		$this->assertSame( array(), $store['custom'] );
+
+		// The chatbot answers and searches with OpenRouter, with the same models.
+		$this->assertSame( 'openrouter', Settings::get( 'provider' ) );
+		$this->assertSame( 'openai/gpt-5-mini', Settings::model( 'openrouter' ) );
+		$this->assertSame(
+			array(
+				'provider' => 'openrouter',
+				'model'    => 'openai/gpt-5-mini',
+			),
+			Providers::for_feature( 'chatbot' )
+		);
+		$this->assertSame( 'openrouter', Providers::embed_provider() );
+		$this->assertSame( array( 'openrouter' => 'openai/text-embedding-3-small' ), Settings::get( 'embed_models' ) );
+		$this->assertSame( $live, Registry::live( 'openrouter' ), 'the fetched models came along' );
+		$this->assertFalse( get_option( Settings::D30_EMBED_NOTICE ), 'OpenRouter embeds: no notice' );
+
+		// Rollback to 1.0.1: every 1.0 field is byte-identical.
+		$raw = get_option( Settings::OPTION );
+		$this->assertSame( $old, array_intersect_key( $raw, $old ) );
+		$this->assertSame( 'compatible', $raw['provider'] );
+
+		// The REST list: no compatible; OpenRouter is set up and used.
+		$list = array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' );
+		$this->assertArrayNotHasKey( 'compatible', $list );
+		$this->assertTrue( $list['openrouter']['configured'] );
+		$this->assertSame( '4444', $list['openrouter']['key']['last4'] );
+		$this->assertNotEmpty( $list['openrouter']['used_by'] );
+
+		// A second run changes nothing.
+		$before = array( get_option( Providers::OPTION ), get_option( Settings::OPTION ), get_option( Providers::TESTS_OPTION ) );
+		update_option( Settings::REV_OPTION, 2 );
+		Settings::maybe_migrate();
+		$this->assertSame( 'openrouter', Providers::migrate_d30() );
+		$this->assertSame( $before, array( get_option( Providers::OPTION ), get_option( Settings::OPTION ), get_option( Providers::TESTS_OPTION ) ) );
+	}
+
+	public function test_the_d8_store_from_develop_upgrades_with_its_test(): void {
+		$this->an_openrouter_site();
+		update_option( Settings::REV_OPTION, 2 );
+		Providers::migrate( get_option( Settings::OPTION ) ); // The D8 store (rev 1) a develop build wrote.
+		Settings::flush();
+		$this->assertSame( 1, get_option( Providers::OPTION )['rev'] );
+		$at = time() - 3600;
+		Providers::record_test( 'compatible', true, 'ok', $at );
+
+		Settings::maybe_migrate();
+		Settings::flush();
+
+		$this->assertSame( 2, get_option( Providers::OPTION )['rev'] );
+		$test = Providers::last_test( 'openrouter' );
+		$this->assertNotNull( $test, 'the last test still holds: same key and address' );
+		$this->assertSame( gmdate( 'c', $at ), $test['at'], 'with its own time' );
+		$this->assertTrue( $test['ok'] );
+	}
+
+	public function test_a_custom_service_becomes_custom_1_named_by_its_host(): void {
+		$this->a_1_0_site(
+			array(
+				'preset'   => 'custom',
+				'base_url' => 'https://llm.example.net/v1',
+				'model'    => 'm-large',
+			)
+		);
+		Settings::maybe_migrate();
+		Settings::flush();
+		$store = get_option( Providers::OPTION );
+		$this->assertSame( array( 'custom-1' ), $store['custom'] );
+		$this->assertSame( 2, $store['next_custom'] );
+		$this->assertSame( 'llm.example.net', $store['items']['custom-1']['name'] );
+		$this->assertSame( 'custom-1', Settings::get( 'provider' ) );
+		$this->assertSame( 'm-large', Settings::model( 'custom-1' ) );
+		$this->assertSame( self::OR_KEY, Providers::key( 'custom-1' ) );
+	}
+
+	public function test_a_site_without_a_compatible_service_moves_nothing(): void {
+		$this->a_1_0_site(
+			array(),
+			array(
+				'provider'             => 'openai',
+				'compatible_key_enc'   => '',
+				'compatible_key_last4' => '',
+			)
+		);
+		Settings::maybe_migrate();
+		Settings::flush();
+		$store = get_option( Providers::OPTION );
+		$this->assertSame( '', $store['migrated']['to'] );
+		$this->assertSame( array(), $store['custom'] );
+		$this->assertSame( 1, $store['next_custom'] );
+		$this->assertSame( 'openai', Settings::get( 'provider' ) );
+	}
+
+	public function test_a_service_without_embeddings_loses_the_search_index_and_says_so(): void {
+		$this->a_1_0_site(
+			array(
+				'preset'   => 'xai',
+				'base_url' => 'https://api.x.ai/v1',
+				'model'    => 'grok-5-mini',
+			)
+		);
+		Settings::maybe_migrate();
+		Settings::flush();
+		Notices::flush();
+		$this->assertSame( 'xai', Settings::get( 'provider' ) );
+		$this->assertSame( '', Providers::embed_provider(), 'xAI has no embeddings API' );
+		$this->assertSame( '1', get_option( Settings::D30_EMBED_NOTICE ) );
+		$this->assertContains( 'search-provider', array_column( Notices::collect(), 'id' ) );
+		$this->assertSame( '', get_option( Settings::OPTION )['embed_provider'], 'the 1.0 field is untouched' );
+
+		// Choosing "none" (or a provider) ends the notice.
+		$this->settings( array( 'embed_provider' => 'none' ) );
+		Notices::flush();
+		$this->assertNotContains( 'search-provider', array_column( Notices::collect(), 'id' ) );
+	}
+
+	public function test_an_explicit_compatible_search_index_is_cleared_when_it_cannot_follow(): void {
+		$this->a_1_0_site(
+			array(
+				'preset'   => 'perplexity',
+				'base_url' => 'https://api.perplexity.ai',
+			),
+			array(
+				'provider'       => 'openai',
+				'embed_provider' => 'compatible',
+			)
+		);
+		Settings::maybe_migrate();
+		Settings::flush();
+		$this->assertSame( '', (string) get_option( Settings::OPTION )['chat_embed_provider'] );
+		$this->assertSame( '1', get_option( Settings::D30_EMBED_NOTICE ) );
+		$this->assertSame( 'compatible', get_option( Settings::OPTION )['embed_provider'], 'rollback keeps its own choice' );
+	}
+
+	public function test_choices_mirror_only_1_0_values_for_a_rollback(): void {
+		$this->an_openrouter_site();
+		Settings::maybe_migrate();
+		Settings::flush();
+		Providers::save( 'mistral', array( 'key' => 'mistral-key-0000' ) );
+
+		$this->settings(
+			array(
+				'provider'        => 'mistral',
+				'provider_models' => array( 'mistral' => 'mistral-small-latest' ),
+			)
+		);
+		$raw = get_option( Settings::OPTION );
+		$this->assertSame( 'mistral', $raw['chat_provider'] );
+		$this->assertSame( 'compatible', $raw['provider'], 'a 1.1 id never reaches the 1.0 field' );
+
+		$this->settings( array( 'provider' => 'mock' ) );
+		$this->assertSame( 'mock', get_option( Settings::OPTION )['provider'], 'a 1.0 value is mirrored' );
+		$this->assertSame( 'mock', Settings::get( 'provider' ) );
+
+		$this->assertNotWPError( Settings::update( array( 'compatible' => array( 'base_url' => 'https://evil.example.com/v1' ) ) ) );
+		$this->assertSame( 'https://openrouter.ai/api/v1', get_option( Settings::OPTION )['compatible']['base_url'], 'the 1.0 slot is frozen' );
+		$this->assertSame( 'https://openrouter.ai/api/v1', Providers::item( 'compatible' )['base_url'] );
+	}
+
+	public function test_custom_providers_crud_never_reuse_an_id(): void {
+		$add = fn( string $name, string $url = 'https://gw.example.com/v1' ) => $this->rest(
+			'POST',
+			'/admin/providers/custom',
+			array(
+				'name'     => $name,
+				'base_url' => $url,
+			)
+		);
+		$one = $add( 'Gateway' );
+		$this->assertSame( 201, $one->get_status() );
+		$this->assertSame( 'custom-1', $one->get_data()['id'] );
+		$this->assertSame( 'Gateway', $one->get_data()['connection']['name'] );
+		$this->assertSame( 'custom-2', $add( 'Second' )->get_data()['id'] );
+
+		$dup = $add( '  gateway ' );
+		$this->assertSame( 400, $dup->get_status() );
+		$this->assertSame( 'duplicate_name', $dup->get_data()['code'] );
+		$this->assertSame( 400, $add( str_repeat( 'n', 61 ) )->get_status(), '60 characters at most' );
+		$this->assertSame( 400, $add( '' )->get_status() );
+		$this->assertSame( 400, $add( 'No URL', '' )->get_status() );
+
+		$this->assertSame( 400, $this->rest( 'POST', '/admin/providers/custom-2', array( 'name' => 'GATEWAY' ) )->get_status(), 'a rename can\'t duplicate either' );
+		$this->assertSame( 200, $this->rest( 'POST', '/admin/providers/custom-2', array( 'name' => 'Renamed' ) )->get_status() );
+
+		$this->assertSame( 200, $this->rest( 'DELETE', '/admin/providers/custom-2' )->get_status() );
+		$this->assertNotContains( 'custom-2', Providers::ids() );
+		$this->assertSame( 'custom-3', $add( 'Third' )->get_data()['id'], 'a deleted id is never reused' );
+		$this->assertSame( 404, $this->rest( 'DELETE', '/admin/providers/custom-2' )->get_status() );
+		$this->assertSame( 404, $this->rest( 'DELETE', '/admin/providers/openrouter' )->get_status(), 'a preset is never deleted' );
+
+		// In use by the chatbot: blocked.
+		$this->settings(
+			array(
+				'provider'        => 'custom-1',
+				'provider_models' => array( 'custom-1' => 'm1' ),
+			)
+		);
+		$this->assertSame( 409, $this->rest( 'DELETE', '/admin/providers/custom-1' )->get_status() );
+		$this->assertContains( 'custom-1', Providers::ids() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, $add( 'Editor' )->get_status() );
+		$this->assertSame( 403, $this->rest( 'DELETE', '/admin/providers/custom-3' )->get_status() );
+	}
+
+	public function test_preset_key_constants_and_the_azure_host_pin(): void {
+		if ( ! defined( 'P21_FLAREO_PERPLEXITY_KEY' ) ) {
+			define( 'P21_FLAREO_PERPLEXITY_KEY', 'pplx-from-wp-config-5555' );
+		}
+		$this->assertSame( 'pplx-from-wp-config-5555', Providers::key( 'perplexity' ) );
+		$status = Providers::status( 'perplexity' );
+		$this->assertSame( 'constant', $status['source'] );
+		$this->assertSame( '5555', $status['last4'] );
+		$this->assertTrue( Providers::configured( 'perplexity' ) );
+		$this->assertSame( '', Providers::key( 'xai' ), 'one preset\'s constant is not another\'s' );
+
+		if ( ! defined( 'P21_FLAREO_AZURE_KEY' ) ) {
+			define( 'P21_FLAREO_AZURE_KEY', 'azure-from-wp-config-6666' );
+			define( 'P21_FLAREO_AZURE_HOST', 'pinned-res.openai.azure.com' );
+		}
+		Providers::save( 'azure', array( 'base_url' => 'https://other-res.openai.azure.com' ) );
+		$this->assertSame( '', Providers::key( 'azure' ), 'D13: the wp-config key goes only to the pinned host' );
+		Providers::save( 'azure', array( 'base_url' => 'https://pinned-res.openai.azure.com' ) );
+		$this->assertSame( 'azure-from-wp-config-6666', Providers::key( 'azure' ) );
+		$this->assertTrue( Providers::status( 'azure' )['host_pinned'] );
+	}
+}
