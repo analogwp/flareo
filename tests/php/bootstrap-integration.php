@@ -72,6 +72,10 @@ foreach ( glob( __DIR__ . '/support/class-integration-*.php' ) as $p21_flareo_su
 // WooCommerce's tables and roles, as activating it does.
 if ( getenv( 'FLAREO_TESTS_WOO' ) ) {
 	\WC_Install::install();
+	// It adds the shop manager's capabilities to the stored roles only: load them again (as WooCommerce's own
+	// test bootstrap does). On a fresh database the roles in memory still lack them.
+	$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reload the roles.
+	wp_roles();
 }
 
 // What activating the plugin runs: tables, capabilities, the purge job.
