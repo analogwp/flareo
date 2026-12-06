@@ -6,39 +6,125 @@
  * ignored). Below it, administrators get the Other plugins' abilities switch and list (moved from MCP Server → Safety).
  * Data: GET /admin/context/abilities (WPD); works with MCP Server off (the list is for reference).
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
+import { adminPage, contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
 import { McpOff } from './McpScreen';
 import type { ContextAbility, OthersState } from './types';
-import { AppNotices, Icon, PageNav, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
+import { AppNotices, PageNav, LoadError, Notice, Shell, SkeletonRows, Toast, Toggle } from './ui';
 
 /**
- * SMM 18 §9 group headings, in DSGN's order, each with the server's areas (WPD: the 4b/PR 5 groups) it holds. The
- * server lists only areas this site has (woo with WooCommerce, chatbot with AI Chatbot on). An area it adds later
- * shows under its own key, last.
+ * D24 (DSGN ia-d19-spec; SMM 18 §9 D24): the categories, in DSGN's order, keyed by the server's area. An area the
+ * server adds later shows under its own key, before Other plugins. Other plugins' abilities (area `other`) get one
+ * sub-category per plugin (`other-{plugin id}`).
  */
-const GROUPS: { id: string; label: string; areas: string[] }[] = [
-	{ id: 'posts', label: __( 'Posts and pages', 'flareo' ), areas: [ 'posts' ] },
-	{ id: 'seo', label: __( 'SEO', 'flareo' ), areas: [ 'seo' ] },
-	{ id: 'woo', label: __( 'WooCommerce products', 'flareo' ), areas: [ 'woo' ] },
-	{ id: 'media', label: __( 'Media', 'flareo' ), areas: [ 'media' ] },
-	{ id: 'terms', label: __( 'Categories, tags, menus and comments', 'flareo' ), areas: [ 'terms', 'menus', 'comments' ] },
-	{ id: 'plugins', label: __( 'Plugins and themes', 'flareo' ), areas: [ 'plugins' ] },
-	{ id: 'users', label: __( 'Users', 'flareo' ), areas: [ 'users' ] },
-	{ id: 'site', label: __( 'Site info and settings', 'flareo' ), areas: [ 'site' ] },
-	{ id: 'chatbot', label: __( 'Chatbot', 'flareo' ), areas: [ 'chatbot' ] },
+const CATS: [ string, string ][] = [
+	[ 'posts', __( 'Posts & pages', 'flareo' ) ],
+	[ 'media', __( 'Media', 'flareo' ) ],
+	[ 'terms', __( 'Categories & tags', 'flareo' ) ],
+	[ 'menus', __( 'Menus', 'flareo' ) ],
+	[ 'comments', __( 'Comments', 'flareo' ) ],
+	[ 'users', __( 'Users', 'flareo' ) ],
+	[ 'site', __( 'Site info & settings', 'flareo' ) ],
+	[ 'plugins', __( 'Plugins & themes', 'flareo' ) ],
+	[ 'seo', __( 'SEO', 'flareo' ) ],
+	[ 'woo', __( 'WooCommerce', 'flareo' ) ],
+	[ 'chatbot', __( 'AI Chatbot', 'flareo' ) ],
 ];
+const ALL = 'all';
+const OTHER = 'other';
 
 /** Lowercased, accents off: "Café" → "cafe". */
-const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase();
+const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[̀-ͯ]/g, '' ).toLowerCase();
 
-/** Context → Abilities: the list (or the MCP-off card) and, below, the other plugins' card. */
+type Cat = { key: string; label: string; rows: ContextAbility[]; sub?: boolean };
+
+/** The categories this site has (0-ability ones hidden), with their abilities, in nav order. */
+function categories( items: ContextAbility[] ): Cat[] {
+	const out: Cat[] = CATS.map( ( [ key, label ] ) => ( { key, label, rows: items.filter( ( a ) => a.area === key ) } ) );
+	for ( const area of new Set( items.map( ( a ) => a.area ) ) ) {
+		if ( area !== OTHER && ! CATS.some( ( [ k ] ) => k === area ) ) out.push( { key: area, label: area, rows: items.filter( ( a ) => a.area === area ) } );
+	}
+	const others = items.filter( ( a ) => a.area === OTHER );
+	out.push( { key: OTHER, label: __( 'Other plugins', 'flareo' ), rows: others } );
+	const plugins = new Map< string, string >();
+	for ( const a of others ) if ( a.plugin ) plugins.set( a.plugin.id, a.plugin.label );
+	for ( const [ id, label ] of [ ...plugins ].sort( ( x, y ) => x[ 1 ].localeCompare( y[ 1 ] ) ) ) out.push( { key: `${ OTHER }-${ id }`, label, rows: others.filter( ( a ) => a.plugin?.id === id ), sub: true } );
+	return out.filter( ( c ) => c.rows.length );
+}
+
+const catFromUrl = () => new URLSearchParams( window.location.search ).get( 'cat' ) || ALL;
+const catHref = ( key: string ) => adminPage( 'flareo-context', key === ALL ? { tab: 'abilities' } : { tab: 'abilities', cat: key } );
+/* translators: 1: category name, 2: number of abilities. */
+const catSr = ( label: string, n: number ) => sprintf( _n( '%1$s, %2$s ability', '%1$s, %2$s abilities', n, 'flareo' ), label, String( n ) );
+
+/** A description clamped to 2 lines; More / Less only when it really is clamped (checked again on resize). */
+function Desc( { text }: { text: string } ) {
+	const ref = useRef< HTMLDivElement >( null );
+	const [ clamped, setClamped ] = useState( false );
+	const [ open, setOpen ] = useState( false );
+	useLayoutEffect( () => {
+		const check = () => {
+			const el = ref.current;
+			if ( el && ! open ) setClamped( el.scrollHeight > el.clientHeight + 1 );
+		};
+		check();
+		window.addEventListener( 'resize', check );
+		return () => window.removeEventListener( 'resize', check );
+	}, [ text, open ] );
+	return (
+		<div className={ open ? 'is-open' : undefined }>
+			<div ref={ ref } className="ab-clamp">
+				{ text }
+			</div>
+			{ ( clamped || open ) && (
+				<button type="button" className="button button--link ab-more" aria-expanded={ open } onClick={ () => setOpen( ! open ) }>
+					{ open ? __( 'Less', 'flareo' ) : __( 'More', 'flareo' ) }
+				</button>
+			) }
+		</div>
+	);
+}
+
+function Row( { a }: { a: ContextAbility } ) {
+	return (
+		<tr data-ability={ a.name }>
+			<th scope="row">
+				<span className="abilities__name">
+					{ a.label }
+					{ a.readonly && (
+						<>
+							<span className="badge abilities__tag" aria-hidden="true">
+								{ __( 'Read', 'flareo' ) }
+							</span>
+							<span className="screen-reader-text">{ __( 'Read ability', 'flareo' ) }</span>
+						</>
+					) }
+				</span>
+				<code className="abilities__id">{ a.name }</code>
+			</th>
+			<td className="abilities__desc">
+				<Desc text={ a.description } />
+			</td>
+		</tr>
+	);
+}
+
+/**
+ * Context → Abilities (D24): the category nav (chips ≤ 960 px, a select ≤ 600 px), the table of the chosen category
+ * with a search inside it, and, for administrators, the other plugins' card (D23). The choice is `&cat=`.
+ */
 function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 	const [ items, setItems ] = useState< ContextAbility[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ query, setQuery ] = useState( '' );
+	const [ cat, setCat ] = useState( catFromUrl );
+	const [ others, setOthers ] = useState< OthersState | null >( null );
+	// A category emptied while open (its plugin unticked in the aside) stays until you leave it.
+	const [ kept, setKept ] = useState< Cat | null >( null );
+	const head = useRef< HTMLHeadingElement >( null );
+	const settled = useRef( false );
 	useEffect( () => {
 		if ( ! mcpOn() ) return; // The registry is MCP Server's code: with it off there is nothing to list (D11).
 		get< { items: ContextAbility[] } | ContextAbility[] >( '/admin/context/abilities' ).then(
@@ -46,105 +132,214 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 			( e ) => setError( errorText( e ) )
 		);
 	}, [ attempt ] );
-	const keys = useMemo( () => ( items ?? [] ).map( ( a ) => fold( `${ a.label } ${ a.name } ${ a.description }` ) ), [ items ] );
-	const q = fold( query.trim() );
-	const groups = useMemo( () => {
-		const hits = ( items ?? [] ).filter( ( a, i ) => ! q || keys[ i ].includes( q ) );
-		const known = GROUPS.map( ( g ) => ( { id: g.id, label: g.label, rows: hits.filter( ( a ) => g.areas.includes( a.area ) ) } ) );
-		const extra = Array.from( new Set( hits.map( ( a ) => a.area ).filter( ( id ) => ! GROUPS.some( ( g ) => g.areas.includes( id ) ) ) ) ).map( ( id ) => ( { id, label: id, rows: hits.filter( ( a ) => a.area === id ) } ) );
-		return [ ...known, ...extra ].filter( ( g ) => g.rows.length );
-	}, [ items, keys, q ] );
-	const count = groups.reduce( ( n, g ) => n + g.rows.length, 0 );
+	useEffect( () => {
+		const onPop = () => {
+			setCat( catFromUrl() );
+			setKept( null );
+		};
+		window.addEventListener( 'popstate', onPop );
+		return () => window.removeEventListener( 'popstate', onPop );
+	}, [] );
 
-	return (
-		<>
-				{ ! mcpOn() ? (
-					<McpOff body={ __( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />
-				) : (
-				<Columns side={ window.FlareoAdmin.canManage ? <OtherAbilities setToast={ setToast } /> : null }>
-				<section className="card" aria-labelledby="flareo-abilities-title">
-					<div className="card__header card__header--stacked">
-						<div className="abilities-head">
-							<h3 className="card__title" id="flareo-abilities-title">
-								{ __( 'Abilities', 'flareo' ) }
-							</h3>
-							<span className="abilities__count" aria-live="polite">
-								{ items && ( count ? /* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', count, 'flareo' ), count.toLocaleString() ) : __( 'No matches', 'flareo' ) ) }
+	const cats = useMemo( () => categories( items ?? [] ), [ items ] );
+	const all: Cat = { key: ALL, label: __( 'All', 'flareo' ), rows: items ?? [] };
+	const found = cat === ALL ? all : cats.find( ( c ) => c.key === cat ) ?? ( kept?.key === cat ? { ...kept, rows: [] } : null );
+	// An unknown or hidden category on load falls back to All (replaceState, so Back doesn't return to it).
+	useEffect( () => {
+		if ( ! items || found ) return;
+		const u = new URL( window.location.href );
+		u.searchParams.delete( 'cat' );
+		window.history.replaceState( null, '', u.toString() );
+		setCat( ALL );
+	}, [ items, found ] );
+	useEffect( () => {
+		if ( found && found.key !== ALL && found.rows.length ) setKept( found );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ found?.key, found?.rows.length ] );
+	const current = found ?? all;
+	const navCats = kept && kept.key === cat && ! cats.some( ( c ) => c.key === cat ) ? [ ...cats, { ...kept, rows: [] } ] : cats;
+
+	const choose = ( key: string, focus = true ) => {
+		const u = new URL( window.location.href );
+		if ( key === ALL ) u.searchParams.delete( 'cat' );
+		else u.searchParams.set( 'cat', key );
+		if ( key !== cat ) window.history.pushState( null, '', u.toString() );
+		setCat( key );
+		setKept( null );
+		settled.current = focus;
+	};
+	useEffect( () => {
+		if ( settled.current ) head.current?.focus();
+		settled.current = false;
+	}, [ cat ] );
+
+	const q = fold( query.trim() );
+	const hits = useMemo( () => ( q ? current.rows.filter( ( a ) => fold( `${ a.label } ${ a.name } ${ a.description }` ).includes( q ) ) : current.rows ), [ current, q ] );
+	// On All (and Other plugins), group rows name each category or plugin.
+	const groups = useMemo( () => {
+		if ( current.key !== ALL && current.key !== OTHER ) return [ { key: current.key, label: '', rows: hits } ];
+		const by = current.key === ALL ? cats.filter( ( c ) => c.key !== OTHER ) : cats.filter( ( c ) => c.sub );
+		return by
+			.map( ( c ) => ( { key: c.key, label: c.sub && current.key === ALL ? sprintf( /* translators: %s: plugin name. */ __( 'Other plugins · %s', 'flareo' ), c.label ) : c.label, rows: hits.filter( ( a ) => c.rows.includes( a ) ) } ) )
+			.filter( ( g ) => g.rows.length );
+	}, [ current, cats, hits ] );
+
+	if ( ! mcpOn() ) return <McpOff body={ __( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />;
+
+	const named = current.key === ALL ? '' : current.label;
+	const nav = (
+		<nav className="ab-nav" aria-label={ __( 'Ability categories', 'flareo' ) }>
+			<ul className="ab-nav__list">
+				{ [ all, ...navCats ].flatMap( ( c, i ) => [
+					// Dividers after All and before Other plugins.
+					...( i === 1 || ( c.key === OTHER && i > 1 ) ? [ <li key={ `sep-${ c.key }` } className="ab-nav__sep" aria-hidden="true" /> ] : [] ),
+					<li key={ c.key } className={ c.sub ? 'ab-nav__sub' : undefined }>
+						<a
+							className="ab-nav__item"
+							href={ catHref( c.key ) }
+							aria-current={ c.key === current.key ? 'page' : undefined }
+							onClick={ ( e ) => {
+								if ( e.metaKey || e.ctrlKey || e.shiftKey || e.button ) return;
+								e.preventDefault();
+								choose( c.key );
+							} }
+						>
+							<span className="ab-nav__name" aria-hidden="true">
+								{ c.label }
 							</span>
-							<input className="field__input field__input--search" type="search" value={ query } onChange={ ( e ) => setQuery( e.target.value ) } placeholder={ __( 'Search abilities…', 'flareo' ) } aria-label={ __( 'Search abilities', 'flareo' ) } />
-						</div>
-						<p className="card__description">{ __( 'Every ability Flareo AI offers, grouped by area. An app can use each one if the WordPress user who connected it is allowed to. This list is for reference.', 'flareo' ) }</p>
+							<span className="ab-nav__count" aria-hidden="true">
+								{ c.rows.length }
+							</span>
+							<span className="screen-reader-text">{ catSr( c.label, c.rows.length ) }</span>
+						</a>
+					</li>,
+				] ) }
+			</ul>
+		</nav>
+	);
+	const select = (
+		<div className="ab-select">
+			<label className="field__label" htmlFor="flareo-ab-cat">
+				{ __( 'Category', 'flareo' ) }
+			</label>
+			<select id="flareo-ab-cat" className="field__select" value={ current.key } onChange={ ( e ) => choose( e.target.value ) }>
+				{ [ all, ...navCats ].map( ( c ) => (
+					<option key={ c.key } value={ c.key }>
+						{ `${ c.sub ? '   ' : '' }${ c.label } (${ c.rows.length })` }
+					</option>
+				) ) }
+			</select>
+		</div>
+	);
+	const emptied = !! items && current.key !== ALL && ! current.rows.length;
+	const otherName = current.key.startsWith( `${ OTHER }-` ) ? current.label : '';
+	const main = (
+		<section className="card ab-main" aria-labelledby="flareo-ab-title">
+			<div className="card__header card__header--stacked">
+				<div className="ab-head">
+					<h3 className="ab-head__title" id="flareo-ab-title" ref={ head } tabIndex={ -1 }>
+						{ named || __( 'All abilities', 'flareo' ) }
+						{ items && <span className="ab-head__count">{ /* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', current.rows.length, 'flareo' ), current.rows.length.toLocaleString() ) }</span> }
+					</h3>
+					<input
+						className="field__input field__input--search"
+						type="search"
+						value={ query }
+						onChange={ ( e ) => setQuery( e.target.value ) }
+						/* translators: %s: category name. */
+						placeholder={ named ? sprintf( __( 'Search %s…', 'flareo' ), named ) : __( 'Search abilities…', 'flareo' ) }
+						/* translators: %s: category name. */
+						aria-label={ named ? sprintf( __( 'Search %s', 'flareo' ), named ) : __( 'Search abilities', 'flareo' ) }
+					/>
+				</div>
+				<p className="ab-results" role="status">
+					{ q && items ? ( hits.length ? /* translators: %s: number of results. */ sprintf( _n( '%s result', '%s results', hits.length, 'flareo' ), hits.length.toLocaleString() ) : __( 'No matches', 'flareo' ) ) : '' }
+				</p>
+			</div>
+			<div className="card__body">
+				{ error ? (
+					<LoadError
+						message={ error }
+						onRetry={ () => {
+							setError( '' );
+							setAttempt( ( n ) => n + 1 );
+						} }
+					/>
+				) : ! items ? (
+					<SkeletonRows label={ __( 'Loading abilities', 'flareo' ) } />
+				) : emptied ? (
+					<div className="ab-empty">
+						{ /* translators: %s: category name. */ }
+						<p className="ab-empty__title">{ sprintf( __( 'No abilities in %s right now.', 'flareo' ), current.label ) }</p>
+						{ ( otherName || current.key === OTHER ) && (
+							<p>
+								{ others && ! others.enabled
+									? __( 'Other plugins’ abilities are turned off.', 'flareo' )
+									: /* translators: %s: plugin name. */ sprintf( __( '%s isn’t allowed in Other plugins’ abilities any more.', 'flareo' ), current.label ) }
+							</p>
+						) }
+						<button type="button" className="button button--link" onClick={ () => choose( ALL ) }>
+							{ __( 'Show all abilities', 'flareo' ) }
+						</button>
 					</div>
-					<div className="card__body">
-						{ error ? (
-							<LoadError
-								message={ error }
-								onRetry={ () => {
-									setError( '' );
-									setAttempt( ( n ) => n + 1 );
-								} }
-							/>
-						) : ! items ? (
-							<SkeletonRows label={ __( 'Loading abilities', 'flareo' ) } />
-						) : ! count ? (
-							<p className="abilities-empty">{ __( 'No matches', 'flareo' ) }</p>
+				) : ! hits.length ? (
+					<div className="ab-empty">
+						{ named ? (
+							<>
+								{ /* translators: %s: category name. */ }
+								<p className="ab-empty__title">{ sprintf( __( 'No matches in %s.', 'flareo' ), named ) }</p>
+								<button type="button" className="button button--link" onClick={ () => choose( ALL ) }>
+									{ __( 'Search all abilities', 'flareo' ) }
+								</button>
+							</>
 						) : (
-							<table className="abilities">
-								<thead>
-									<tr>
-										<th scope="col">{ __( 'Ability', 'flareo' ) }</th>
-										<th scope="col">{ __( 'What it does', 'flareo' ) }</th>
-									</tr>
-								</thead>
-								{ groups.map( ( g ) => (
-									<tbody key={ g.id } data-area={ g.id }>
-										<tr className="abilities__group">
-											<th scope="rowgroup" colSpan={ 2 }>
-												{ g.label }
-											</th>
-										</tr>
-										{ g.rows.map( ( a ) => {
-											return (
-												<tr key={ a.name } data-ability={ a.name }>
-													<th scope="row">
-														<span className="abilities__name">
-															{ a.label }
-															{ a.readonly && (
-																<>
-																	<span className="badge abilities__tag" aria-hidden="true">
-																		{ __( 'Read', 'flareo' ) }
-																	</span>
-																	<span className="screen-reader-text">{ __( 'Read ability', 'flareo' ) }</span>
-																</>
-															) }
-														</span>
-														<code className="abilities__id">{ a.name }</code>
-													</th>
-													<td className="abilities__desc">{ a.description }</td>
-												</tr>
-											);
-										} ) }
-									</tbody>
-								) ) }
-							</table>
+							<p className="ab-empty__title">{ __( 'No matches', 'flareo' ) }</p>
 						) }
 					</div>
-				</section>
-				</Columns>
+				) : (
+					<table className="abilities abilities--compact">
+						<thead>
+							<tr>
+								<th scope="col">{ __( 'Ability', 'flareo' ) }</th>
+								<th scope="col">{ __( 'What it does', 'flareo' ) }</th>
+							</tr>
+						</thead>
+						{ groups.map( ( g ) => (
+							<tbody key={ g.key } data-area={ g.key }>
+								{ g.label && (
+									<tr className="abilities__group">
+										<th scope="rowgroup" colSpan={ 2 }>
+											{ g.label }
+										</th>
+									</tr>
+								) }
+								{ g.rows.map( ( a ) => (
+									<Row key={ a.name } a={ a } />
+								) ) }
+							</tbody>
+						) ) }
+					</table>
 				) }
-		</>
+			</div>
+		</section>
 	);
-}
-
-/** D23: the list in the main column and, for administrators, the other plugins' card in the aside (below it ≤ 960 px). */
-function Columns( { side, children }: { side: ReactNode; children: ReactNode } ) {
-	if ( ! side ) return <>{ children }</>;
+	const side = window.FlareoAdmin.canManage;
 	return (
-		<div className="columns context-columns">
-			<div className="columns__main">{ children }</div>
-			<aside className="columns__aside" aria-labelledby="flareo-others-title">
-				{ side }
-			</aside>
+		<div className={ `ab-layout${ side ? '' : ' ab-layout--solo' }` }>
+			{ nav }
+			{ select }
+			{ main }
+			{ side && (
+				<aside className="ab-aside" aria-labelledby="flareo-others-title">
+					<OtherAbilities
+						setToast={ setToast }
+						onChange={ ( d, saved ) => {
+							setOthers( d );
+							if ( saved ) setAttempt( ( n ) => n + 1 ); // after a change, the list follows what's allowed
+						} }
+					/>
+				</aside>
+			) }
 		</div>
 	);
 }
@@ -212,12 +407,18 @@ export function ContextScreen() {
  * plugin that shares abilities. Both act at once, with a toast. Unticked plugins' abilities never reach an app (D21: the
  * switch decides what's listed, not what's allowed).
  */
-function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
+function OtherAbilities( { setToast, onChange }: { setToast: ( t: string ) => void; onChange?: ( d: OthersState, saved: boolean ) => void } ) {
 	const [ data, setData ] = useState< OthersState | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ busy, setBusy ] = useState( '' );
 	useEffect( () => {
-		get< OthersState >( '/admin/mcp/others' ).then( setData, ( e ) => setError( errorText( e ) ) );
+		get< OthersState >( '/admin/mcp/others' ).then(
+			( d ) => {
+				setData( d );
+				onChange?.( d, false );
+			},
+			( e ) => setError( errorText( e ) )
+		);
 	}, [] );
 	const save = async ( change: { enabled?: boolean; sources?: Record< string, boolean > }, key: string, text: string ) => {
 		setBusy( key );
@@ -226,7 +427,9 @@ function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
 		const before = data;
 		setData( ( d ) => d && { enabled: change.enabled ?? d.enabled, sources: d.sources.map( ( x ) => ( change.sources && x.id in change.sources ? { ...x, on: change.sources[ x.id ] } : x ) ) } );
 		try {
-			setData( await post< OthersState >( '/admin/mcp/others', change ) );
+			const saved = await post< OthersState >( '/admin/mcp/others', change );
+			setData( saved );
+			onChange?.( saved, true );
 			setToast( text );
 		} catch ( e ) {
 			setData( before );

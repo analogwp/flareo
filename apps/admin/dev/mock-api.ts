@@ -303,6 +303,14 @@ const contextAbilities = [
 	ab( 'flareo/knowledge-reindex', 'chatbot', 'permanent', 'Rebuild the chatbot’s knowledge', 'Rebuilds the chatbot’s search index with your provider key.' ),
 	ab( 'flareo/knowledge-list', 'chatbot', 'view', 'List knowledge entries', 'Lists the chatbot’s knowledge entries, active and draft.' ),
 ];
+// Example data: two plugins' abilities (the mock others list has Acme Forms and Woo Tools on, SEO Kit off).
+const oab = ( name: string, id: string, label: string, readonly: boolean, l: string, description: string ) => ( { name, area: 'other', readonly, label: l, description, plugin: { id, label } } );
+const otherAbilities = [
+	oab( 'acme-forms/entries-list', 'acme-forms', 'Acme Forms', true, 'Find form entries', 'Search form entries by form, date or field value.' ),
+	oab( 'acme-forms/entry-delete', 'acme-forms', 'Acme Forms', false, 'Delete an entry', 'Delete a form entry for good.' ),
+	oab( 'woo-tools/report-get', 'woo-tools', 'Woo Tools', true, 'Get a sales report', 'Read sales totals for a period, by product or category, with refunds and taxes shown separately so you can compare them with last year’s figures for the same weeks.' ),
+	oab( 'seo-kit/redirect-create', 'seo-kit', 'SEO Kit', false, 'Create a redirect', 'Send one address to another.' ),
+];
 
 /* 1.1 PR 6: the setup wizard's GET/POST /admin/setup (WPD). ?modules=mcp|chatbot|none: what's on. */
 const setupState = {
@@ -324,7 +332,12 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		Object.assign( setupState, body );
 		return JSON.parse( JSON.stringify( setupState ) );
 	}
-	if ( p === '/admin/context/abilities' && method === 'GET' ) return q.get( 'mcp' ) === 'off' ? { items: [], mcp: false, assistant: false } : { items: contextAbilities.map( ( x ) => ( { ...x } ) ), mcp: true, assistant: false };
+	if ( p === '/admin/context/abilities' && method === 'GET' ) {
+		if ( q.get( 'mcp' ) === 'off' ) return { items: [], mcp: false, assistant: false };
+		// D24: allowed other plugins' abilities follow, with area 'other' and their plugin (as WPD's #99 sends them).
+		const allowed = othersState.enabled ? otherAbilities.filter( ( x ) => othersState.sources.some( ( src ) => src.on && src.id === x.plugin.id ) ) : [];
+		return { items: [ ...contextAbilities, ...allowed ].map( ( x ) => ( { ...x } ) ), mcp: true, assistant: false };
+	}
 	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( mcpState ) );
 	if ( p === '/admin/mcp/settings' && method === 'POST' ) {
 		Object.assign( mcpState.settings, body );
