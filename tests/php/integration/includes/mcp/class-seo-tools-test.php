@@ -14,6 +14,7 @@ use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Tools;
 use P21\Flareo\Mcp\Tools\Seo_Tools;
+use P21\Flareo\Seo_Meta;
 use P21\Flareo\Tests\Support\Integration_Test_Case;
 
 /**
@@ -90,9 +91,9 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 		$this->go_to( get_permalink( $post ) );
 		$this->assertSame( 'Hello · Shop', wp_get_document_title() );
 		ob_start();
-		Seo_Tools::head();
+		Seo_Meta::head();
 		$this->assertStringContainsString( '<meta name="description" content="A short description of the hello post for search results." />', (string) ob_get_clean() );
-		$this->assertTrue( Seo_Tools::robots( array() )['noindex'] ?? false );
+		$this->assertTrue( Seo_Meta::robots( array() )['noindex'] ?? false );
 		$this->assertSame( 'https://example.org/hello/', wp_get_canonical_url( $post ) );
 
 		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
@@ -111,7 +112,7 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 			Seo_Tools::fields( $post ),
 			'undo empties them again'
 		);
-		$this->assertArrayNotHasKey( 'noindex', Seo_Tools::robots( array() ) );
+		$this->assertArrayNotHasKey( 'noindex', Seo_Meta::robots( array() ) );
 	}
 
 	public function test_yoast_and_rank_math_storage(): void {
@@ -166,7 +167,7 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 
 		$this->go_to( get_permalink( $post ) );
 		ob_start();
-		Seo_Tools::head();
+		Seo_Meta::head();
 		$this->assertSame( '', (string) ob_get_clean(), 'with an SEO plugin, Flareo prints nothing' );
 	}
 
@@ -295,7 +296,7 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 			$this->assertSame( 'unsupported', self::ability( 'flareo/seo-audit' )->get_error_code() );
 			$this->go_to( get_permalink( $post ) );
 			ob_start();
-			Seo_Tools::head();
+			Seo_Meta::head();
 			$this->assertSame( '', (string) ob_get_clean(), 'no duplicate tags' );
 		}
 	}
