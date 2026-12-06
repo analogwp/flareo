@@ -114,6 +114,126 @@ final class Providers_Test extends Integration_Test_Case {
 		$this->assertCount( $before, $this->http, 'no key: no request' );
 	}
 
+	/**
+	 * A Chat Completions answer.
+	 *
+	 * @param string $model Model.
+	 */
+	private static function chat_ok( string $model ): array {
+		return self::json(
+			200,
+			array(
+				'model'   => $model,
+				'choices' => array(
+					array(
+						'message'       => array(
+							'role'    => 'assistant',
+							'content' => 'OK',
+						),
+						'finish_reason' => 'stop',
+					),
+				),
+				'usage'   => array(
+					'prompt_tokens'     => 20,
+					'completion_tokens' => 1,
+				),
+			)
+		);
+	}
+
+	public function test_an_unused_compatible_provider_tests_with_the_model_picked_for_the_test(): void {
+		// D8 "add a key, test it": OpenRouter saved, no feature uses it, so no feature picked a model.
+		$this->assertSame( 200, $this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'https://openrouter.ai/api/v1' ) )->get_status() );
+		$this->assertSame( 200, $this->rest( 'POST', '/admin/providers/compatible', array( 'key' => 'sk-or-test-0000' ) )->get_status() );
+		Settings::flush();
+		$item = array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' )['compatible'];
+		$this->assertSame( array(), $item['used_by'], 'not used by any feature' );
+		$this->assertSame( '', $item['connection']['test_model'] );
+
+		$this->answer_http( fn( string $url, array $args ) => self::chat_ok( (string) json_decode( (string) $args['body'], true )['model'] ) );
+		$none = $this->rest( 'POST', '/admin/providers/compatible/test' )->get_data();
+		$this->assertFalse( $none['ok'] );
+		$this->assertSame( 'needs_model', $none['code'] );
+		$this->assertSame( 'Load models, then pick one to test with.', $none['message'] );
+		$this->assertCount( 0, $this->http, 'no model: no request' );
+
+		$ok = $this->rest( 'POST', '/admin/providers/compatible/test', array( 'model' => 'openai/gpt-5-mini' ) )->get_data();
+		$this->assertTrue( $ok['ok'], (string) $ok['message'] );
+		$this->assertCount( 1, $this->http );
+		$this->assertSame( 'https://openrouter.ai/api/v1/chat/completions', $this->http[0]['url'] );
+		$body = json_decode( (string) $this->http[0]['args']['body'], true );
+		$this->assertSame( 'openai/gpt-5-mini', $body['model'] );
+		$this->assertLessThanOrEqual( 16, $body['max_tokens'] ?? $body['max_completion_tokens'], '≤ 16 output tokens' );
+
+		Settings::flush();
+		$item = array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' )['compatible'];
+		$this->assertSame( 'openai/gpt-5-mini', $item['connection']['test_model'], 'kept as the test model' );
+		$this->assertSame( '', (string) Settings::get( 'compatible' )['model'], 'not a feature\'s choice' );
+		$this->assertSame( array(), $item['used_by'] );
+
+		$again = $this->rest( 'POST', '/admin/providers/compatible/test' )->get_data();
+		$this->assertTrue( $again['ok'], 'the saved test model is used' );
+		$this->assertSame( 'openai/gpt-5-mini', json_decode( (string) $this->http[1]['args']['body'], true )['model'] );
+
+		$bad = $this->rest( 'POST', '/admin/providers/compatible/test', array( 'model' => 'not a model!' ) )->get_data();
+		$this->assertSame( 'bad_model', $bad['code'] );
+		$this->assertCount( 2, $this->http );
+	}
+
+	public function test_a_compatible_provider_without_a_base_url_or_key_says_so(): void {
+		$this->answer_http( fn() => self::chat_ok( 'x' ) );
+		$empty = $this->rest( 'POST', '/admin/providers/compatible/test', array( 'model' => 'llama3.3' ) )->get_data();
+		$this->assertSame( 'no_base_url', $empty['code'] );
+		$this->assertSame( 'Fill in the base URL first.', $empty['message'] );
+
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'https://openrouter.ai/api/v1' ) );
+		Settings::flush();
+		$this->assertSame( 'no_key', $this->rest( 'POST', '/admin/providers/compatible/test', array( 'model' => 'llama3.3' ) )->get_data()['code'], 'a hosted one needs its key' );
+
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'preset' => 'ollama' ) );
+		Settings::flush();
+		$this->assertTrue( $this->rest( 'POST', '/admin/providers/compatible/test', array( 'model' => 'llama3.3' ) )->get_data()['ok'], 'Ollama needs none' );
+		$this->assertCount( 1, $this->http );
+	}
+
+	public function test_the_built_in_providers_test_while_no_feature_uses_them(): void {
+		$this->settings(
+			array(
+				'anthropic_key' => 'sk-ant-test-0000',
+				'openai_key'    => 'sk-test-0000',
+			)
+		);
+		$this->answer_http(
+			static function ( string $url, array $args ): array {
+				$model = (string) json_decode( (string) $args['body'], true )['model'];
+				return str_contains( $url, 'anthropic' )
+					? self::json(
+						200,
+						array(
+							'model'       => $model,
+							'content'     => array(
+								array(
+									'type' => 'text',
+									'text' => 'OK',
+								),
+							),
+							'stop_reason' => 'end_turn',
+							'usage'       => array(
+								'input_tokens'  => 20,
+								'output_tokens' => 1,
+							),
+						)
+					)
+					: self::chat_ok( $model );
+			}
+		);
+		foreach ( array( 'anthropic', 'openai' ) as $i => $id ) {
+			$data = $this->rest( 'POST', '/admin/providers/' . $id . '/test' )->get_data();
+			$this->assertTrue( $data['ok'], $id . ': ' . $data['message'] );
+			$this->assertSame( Settings::model( $id ), json_decode( (string) $this->http[ $i ]['args']['body'], true )['model'], $id . ': its default model' );
+		}
+	}
+
 	public function test_refresh_keeps_the_live_list_and_settings_accept_its_models(): void {
 		$this->settings( array( 'google_key' => 'AIza-test-key-0000' ) );
 		$this->answer_http(
