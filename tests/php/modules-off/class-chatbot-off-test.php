@@ -200,4 +200,19 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'forced_off', Features::set( 'chatbot', true )->get_error_code() );
 		$this->assertFalse( get_option( Features::OPTION ) );
 	}
+
+	/**
+	 * PR 5: the MCP Server runs, but the chatbot's abilities don't exist (they need both modules); the rest do.
+	 */
+	public function test_the_mcp_server_has_no_chatbot_abilities(): void {
+		$this->assertTrue( Features::loaded( 'mcp' ) );
+		$this->assertFalse( \P21\Flareo\Mcp\Tools\Chatbot_Tools::available() );
+		\P21\Flareo\Mcp\Tools::reset();
+		$names = array_keys( \P21\Flareo\Mcp\Tools::defs() );
+		$this->assertContains( 'flareo/post-create', $names );
+		foreach ( array( 'flareo/knowledge-list', 'flareo/knowledge-reindex', 'flareo/bot-settings-update', 'flareo/conversations-list' ) as $name ) {
+			$this->assertNotContains( $name, $names );
+		}
+		$this->assertEmpty( preg_grep( '#^flareo/(knowledge|bot-settings|conversation)#', $names ) );
+	}
 }
