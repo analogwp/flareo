@@ -62,7 +62,7 @@ Big jobs are split up so they don't time out on shared hosting: bulk WooCommerce
 A visitor asks a question in the chat. Flareo AI looks through the content you chose, writes a short answer, and links the pages it used, so the visitor can check it. When the bot can't help, the visitor can email your team from the chat.
 
 * **Choose what it reads:** pages, posts, products or any other public post type, plus knowledge entries for answers that aren't on a page. Edit a page and the chatbot's knowledge updates.
-* **No training step:** for each question it finds the matching parts of your content and gives them to the model (retrieval-augmented generation, or RAG). Keyword search works with every provider; with OpenAI or Google, meaning-based search is added.
+* **No training step:** for each question it finds the matching parts of your content and gives them to the model (retrieval-augmented generation, or RAG). Keyword search works with every provider. Meaning-based search (embeddings) is added with OpenAI, Google, OpenRouter, Mistral, Ollama, LM Studio or a Custom service, and any chat provider can use one of them for search.
 * **Answers with sources:** each answer links the pages it came from, and a note under the chat says that AI answers can be wrong.
 * **Hands hard questions to your team:** the visitor can send their question by email from the chat. Read every conversation in your dashboard.
 * **Fits your site:** popup, inline or fullscreen, with the Flareo Chat block or the `[p21_flareo_chat]` shortcode. Light, dark or automatic, in your brand colour, with your team's names and pictures. Voice input in browsers that support it.
