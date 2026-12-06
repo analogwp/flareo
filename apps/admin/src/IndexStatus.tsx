@@ -9,6 +9,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { chatbotUrl, errorText, get, post } from './api';
 import type { IndexStatus, Settings } from './types';
 import { Notice, Row } from './ui';
+import { Select } from './Select';
 import type { Draft } from './SettingsScreen';
 
 const POLL_MS = 3000;
@@ -186,13 +187,18 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 		<>
 			<Row label={ __( 'Search', 'flareo' ) } htmlFor="flareo-retrieval" hint={ __( 'Automatic sends the whole site when it fits in one prompt, else the best-matching sections.', 'flareo' ) }>
 				<div className="stack stack--tight">
-					<select id="flareo-retrieval" className="field__select" value={ s.retrieval ?? 'auto' } aria-describedby={ blocked ? 'flareo-whole-why' : undefined } onChange={ ( e ) => set( 'retrieval', e.target.value as Settings[ 'retrieval' ] ) }>
-						<option value="auto">{ __( 'Automatic (recommended)', 'flareo' ) }</option>
-						<option value="keyword">{ __( 'Keyword search only', 'flareo' ) }</option>
-						<option value="whole" disabled={ blocked }>
-							{ blocked ? __( 'Always the whole site (too large)', 'flareo' ) : __( 'Always the whole site', 'flareo' ) }
-						</option>
-					</select>
+					<Select
+						id="flareo-retrieval"
+						label={ __( 'Search', 'flareo' ) }
+						value={ s.retrieval ?? 'auto' }
+						describedBy={ blocked ? 'flareo-whole-why' : undefined }
+						onChange={ ( v ) => set( 'retrieval', v as Settings[ 'retrieval' ] ) }
+						options={ [
+							{ value: 'auto', label: __( 'Automatic (recommended)', 'flareo' ) },
+							{ value: 'keyword', label: __( 'Keyword search only', 'flareo' ) },
+							{ value: 'whole', label: blocked ? __( 'Always the whole site (too large)', 'flareo' ) : __( 'Always the whole site', 'flareo' ), disabled: blocked },
+						] }
+					/>
 					{ blocked && ix && (
 						<p className="setting__note" id="flareo-whole-why">
 							{ wholeTooLarge( ix ) }
@@ -201,13 +207,19 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 				</div>
 			</Row>
 			<Row label={ __( 'Embeddings', 'flareo' ) } htmlFor="flareo-embed" hint={ __( 'Matches questions by meaning, not just words. Your content is sent to this provider to build the index. "None" sends nothing for search.', 'flareo' ) }>
-				<select id="flareo-embed" className="field__select" value={ s.embed_provider ?? '' } onChange={ ( e ) => set( 'embed_provider', e.target.value as Settings[ 'embed_provider' ] ) }>
-					<option value="">{ __( 'Same as the chat provider, when it can', 'flareo' ) }</option>
-					<option value="openai">OpenAI</option>
-					<option value="google">Google</option>
-					<option value="compatible">{ __( 'OpenAI-compatible', 'flareo' ) }</option>
-					<option value="none">{ __( 'None (keyword search)', 'flareo' ) }</option>
-				</select>
+				<Select
+					id="flareo-embed"
+					label={ __( 'Embeddings', 'flareo' ) }
+					value={ s.embed_provider ?? '' }
+					onChange={ ( v ) => set( 'embed_provider', v as Settings[ 'embed_provider' ] ) }
+					options={ [
+						{ value: '', label: __( 'Same as the chat provider, when it can', 'flareo' ) },
+						{ value: 'openai', label: 'OpenAI' },
+						{ value: 'google', label: 'Google' },
+						{ value: 'compatible', label: __( 'OpenAI-compatible', 'flareo' ) },
+						{ value: 'none', label: __( 'None (keyword search)', 'flareo' ) },
+					] }
+				/>
 			</Row>
 		</>
 	);

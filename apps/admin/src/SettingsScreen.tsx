@@ -10,6 +10,7 @@ import { ProviderPicker } from './Providers';
 import { IndexPanel, SearchRows } from './IndexStatus';
 import { UsageRows } from './Usage';
 import { PlacementGroup } from './Placement';
+import { Select } from './Select';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -224,27 +225,27 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 					htmlFor="flareo-scheme"
 					hint={ __( 'Whether the chat box is light or dark. “Follow” matches your page\'s background, else the visitor\'s system setting.', 'flareo' ) }
 				>
-					<select id="flareo-scheme" className="field__select" value={ s.scheme } onChange={ ( e ) => set( 'scheme', e.target.value as Settings[ 'scheme' ] ) }>
-						<option value="auto">{ __( 'Follow the page', 'flareo' ) }</option>
-						<option value="light">{ __( 'Light', 'flareo' ) }</option>
-						<option value="dark">{ __( 'Dark', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-scheme" label={ __( 'Colour scheme', 'flareo' ) } value={ s.scheme } onChange={ ( v ) => set( 'scheme', v as Settings[ 'scheme' ] ) } options={ [
+						{ value: 'auto', label: __( 'Follow the page', 'flareo' ) },
+						{ value: 'light', label: __( 'Light', 'flareo' ) },
+						{ value: 'dark', label: __( 'Dark', 'flareo' ) },
+					] } />
 				</Row>
 				<Row label={ __( 'Font', 'flareo' ) } htmlFor="flareo-font">
-					<select id="flareo-font" className="field__select" value={ s.font } onChange={ ( e ) => set( 'font', e.target.value as Settings[ 'font' ] ) }>
-						<option value="inherit">{ __( 'The site\'s font', 'flareo' ) }</option>
-						<option value="system">{ __( 'System font', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-font" label={ __( 'Font', 'flareo' ) } value={ s.font } onChange={ ( v ) => set( 'font', v as Settings[ 'font' ] ) } options={ [
+						{ value: 'inherit', label: __( 'The site\'s font', 'flareo' ) },
+						{ value: 'system', label: __( 'System font', 'flareo' ) },
+					] } />
 				</Row>
 			</Group>
 
 			<Group title={ __( 'Launcher', 'flareo' ) }>
 				<Row label={ __( 'Position', 'flareo' ) } htmlFor="flareo-position" hint={ __( 'At 0 (the default), the chat tab sits right against the edge of the screen.', 'flareo' ) }>
 					<div className="setting__inline">
-						<select id="flareo-position" className="field__select" value={ s.position } onChange={ ( e ) => set( 'position', e.target.value as Settings[ 'position' ] ) }>
-							<option value="right">{ __( 'Bottom right', 'flareo' ) }</option>
-							<option value="left">{ __( 'Bottom left', 'flareo' ) }</option>
-						</select>
+						<Select id="flareo-position" label={ __( 'Position', 'flareo' ) } value={ s.position } onChange={ ( v ) => set( 'position', v as Settings[ 'position' ] ) } options={ [
+						{ value: 'right', label: __( 'Bottom right', 'flareo' ) },
+						{ value: 'left', label: __( 'Bottom left', 'flareo' ) },
+					] } />
 						<input className="field__input field__input--narrow" type="number" min={ 0 } max={ 200 } aria-label={ __( 'Offset from the side, px', 'flareo' ) } value={ s.offset_x } onChange={ ( e ) => set( 'offset_x', Number( e.target.value ) ) } />
 						<input className="field__input field__input--narrow" type="number" min={ 0 } max={ 200 } aria-label={ __( 'Offset from the bottom, px', 'flareo' ) } value={ s.offset_y } onChange={ ( e ) => set( 'offset_y', Number( e.target.value ) ) } />
 						<span className="setting__note">{ __( 'px from the side and bottom', 'flareo' ) }</span>
@@ -297,11 +298,11 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 						</>
 					}
 				>
-					<select id="flareo-ip" className="field__select" value={ s.ip_source } onChange={ ( e ) => set( 'ip_source', e.target.value as Settings[ 'ip_source' ] ) }>
-						<option value="auto">{ __( 'Automatic (recommended)', 'flareo' ) }</option>
-						<option value="remote_addr">{ __( 'The connection (REMOTE_ADDR)', 'flareo' ) }</option>
-						<option value="cloudflare">{ __( 'Cloudflare (CF-Connecting-IP)', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-ip" label={ __( 'Visitor IP from', 'flareo' ) } value={ s.ip_source } onChange={ ( v ) => set( 'ip_source', v as Settings[ 'ip_source' ] ) } options={ [
+						{ value: 'auto', label: __( 'Automatic (recommended)', 'flareo' ) },
+						{ value: 'remote_addr', label: __( 'The connection (REMOTE_ADDR)', 'flareo' ) },
+						{ value: 'cloudflare', label: __( 'Cloudflare (CF-Connecting-IP)', 'flareo' ) },
+					] } />
 					{ s.ip_source === 'remote_addr' && data.cloudflare.behind && (
 						<Notice kind="warning">{ __( 'Requests reach this site through Cloudflare, so with this setting every visitor shares a few Cloudflare addresses and the rate limits hit everyone at once. Choose Automatic.', 'flareo' ) }</Notice>
 					) }
@@ -777,11 +778,11 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 				{ test && ( test.ok ? <Notice kind="success">{ __( 'Secret accepted.', 'flareo' ) }</Notice> : <Notice kind="danger">{ /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'flareo' ), test.codes.join( ', ' ) || __( 'no reason given', 'flareo' ) ) }</Notice> ) }
 			</Row>
 			<Row label={ __( 'Appearance', 'flareo' ) } htmlFor="flareo-ts-look">
-				<select id="flareo-ts-look" className="field__select" value={ s.turnstile_appearance } onChange={ ( e ) => set( 'turnstile_appearance', e.target.value as Settings[ 'turnstile_appearance' ] ) }>
-					<option value="auto">{ __( 'Auto (follow the chat box)', 'flareo' ) }</option>
-					<option value="light">{ __( 'Light', 'flareo' ) }</option>
-					<option value="dark">{ __( 'Dark', 'flareo' ) }</option>
-				</select>
+				<Select id="flareo-ts-look" label={ __( 'Appearance', 'flareo' ) } value={ s.turnstile_appearance } onChange={ ( v ) => set( 'turnstile_appearance', v as Settings[ 'turnstile_appearance' ] ) } options={ [
+						{ value: 'auto', label: __( 'Auto (follow the chat box)', 'flareo' ) },
+						{ value: 'light', label: __( 'Light', 'flareo' ) },
+						{ value: 'dark', label: __( 'Dark', 'flareo' ) },
+					] } />
 			</Row>
 		</Group>
 	);
@@ -1022,10 +1023,10 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 	return (
 		<Group title={ __( 'Sending email', 'flareo' ) }>
 			<Row label={ __( 'Send with', 'flareo' ) } htmlFor="flareo-transport" hint={ __( 'SMTP applies to this plugin\'s emails only; other emails on the site are not affected.', 'flareo' ) }>
-				<select id="flareo-transport" className="field__select" value={ s.mail_transport } onChange={ ( e ) => set( 'mail_transport', e.target.value as Settings[ 'mail_transport' ] ) }>
-					<option value="php">{ __( 'WordPress mail (as the site is set up)', 'flareo' ) }</option>
-					<option value="smtp">{ __( 'SMTP (built in)', 'flareo' ) }</option>
-				</select>
+				<Select id="flareo-transport" label={ __( 'Send with', 'flareo' ) } value={ s.mail_transport } onChange={ ( v ) => set( 'mail_transport', v as Settings[ 'mail_transport' ] ) } options={ [
+						{ value: 'php', label: __( 'WordPress mail (as the site is set up)', 'flareo' ) },
+						{ value: 'smtp', label: __( 'SMTP (built in)', 'flareo' ) },
+					] } />
 			</Row>
 			{ smtp && (
 				<>
@@ -1035,11 +1036,11 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 					<Row label={ __( 'Port and encryption', 'flareo' ) } htmlFor="flareo-smtp-port">
 						<div className="setting__inline">
 							<input id="flareo-smtp-port" className="field__input field__input--narrow" type="number" min={ 1 } max={ 65535 } value={ s.smtp_port } onChange={ ( e ) => set( 'smtp_port', Number( e.target.value ) ) } />
-							<select className="field__select" aria-label={ __( 'Encryption', 'flareo' ) } value={ s.smtp_encryption } onChange={ ( e ) => set( 'smtp_encryption', e.target.value as Settings[ 'smtp_encryption' ] ) }>
-								<option value="starttls">{ __( 'STARTTLS (usually 587)', 'flareo' ) }</option>
-								<option value="ssl">{ __( 'SSL/TLS (usually 465)', 'flareo' ) }</option>
-								<option value="none">{ __( 'None', 'flareo' ) }</option>
-							</select>
+							<Select id="flareo-smtp-encryption" label={ __( 'Encryption', 'flareo' ) } ariaLabel={ __( 'Encryption', 'flareo' ) } value={ s.smtp_encryption } onChange={ ( v ) => set( 'smtp_encryption', v as Settings[ 'smtp_encryption' ] ) } options={ [
+						{ value: 'starttls', label: __( 'STARTTLS (usually 587)', 'flareo' ) },
+						{ value: 'ssl', label: __( 'SSL/TLS (usually 465)', 'flareo' ) },
+						{ value: 'none', label: __( 'None', 'flareo' ) },
+					] } />
 						</div>
 					</Row>
 					<Row label={ __( 'Authentication', 'flareo' ) }>

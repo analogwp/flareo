@@ -8,6 +8,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { adminPage, errorText, get, providersUrl } from './api';
 import type { ProviderId, ProviderInfo, ProviderModel, Settings, SettingsResponse } from './types';
 import { Notice, Row } from './ui';
+import { Select, modelOptions } from './Select';
 import type { SetFn } from './SettingsScreen';
 
 export const PROVIDER_LABELS: Record< ProviderId, string > = {
@@ -71,19 +72,20 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 				</Row>
 			) : (
 				<Row label={ __( 'Provider', 'flareo' ) } htmlFor="flareo-provider" hint={ __( 'Only providers with a key (or a working connection) in Connections → API Providers are listed.', 'flareo' ) }>
-					<select id="flareo-provider" className="field__select field__input--wide" value={ provider } onChange={ ( e ) => set( 'provider', e.target.value as Settings[ 'provider' ] ) }>
-						{ provider === '' && <option value="">{ __( 'Choose a provider…', 'flareo' ) }</option> }
-						{ offered.map( ( p ) => (
-							<option key={ p.id } value={ p.id }>
-								{ PROVIDER_LABELS[ p.id ] }
-							</option>
-						) ) }
-						{ missing && (
-							<option value={ provider }>{ /* translators: %s: provider name. */ sprintf( __( '%s (not set up)', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) }</option>
-						) }
-						{ ! list && provider !== '' && provider !== 'mock' && <option value={ provider }>{ PROVIDER_LABELS[ provider as ProviderId ] ?? provider }</option> }
-						{ mock && <option value="mock">{ __( 'Test provider (no AI, local sites only)', 'flareo' ) }</option> }
-					</select>
+					<Select
+						id="flareo-provider"
+						width="wide"
+						label={ __( 'Provider', 'flareo' ) }
+						value={ provider }
+						placeholder={ __( 'Choose a provider…', 'flareo' ) }
+						onChange={ ( v ) => set( 'provider', v as Settings[ 'provider' ] ) }
+						options={ [
+							...offered.map( ( p ) => ( { value: p.id, label: PROVIDER_LABELS[ p.id ] } ) ),
+							...( missing ? [ { value: provider, label: /* translators: %s: provider name. */ sprintf( __( '%s (not set up)', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) } ] : [] ),
+							...( ! list && provider !== '' && provider !== 'mock' ? [ { value: provider, label: PROVIDER_LABELS[ provider as ProviderId ] ?? provider } ] : [] ),
+							...( mock ? [ { value: 'mock', label: __( 'Test provider (no AI, local sites only)', 'flareo' ) } ] : [] ),
+						] }
+					/>
 					{ missing && (
 						<Notice kind="warning">
 							{ /* translators: %s: provider name. */ sprintf( __( '%s has no key any more, so the chatbot can\'t answer. Add its key in Connections → API Providers, or pick another provider.', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) }
@@ -108,22 +110,23 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 function ModelSelect( { provider, info, s, set }: { provider: Exclude< ProviderId, 'compatible' >; info?: ProviderInfo; s: Settings; set: SetFn } ) {
 	const field = `${ provider }_model` as 'anthropic_model' | 'openai_model' | 'google_model';
 	const fromSettings = s.models?.[ provider ] ?? [];
-	const models: { id: string; label: string; note: string }[] = info?.models?.length
-		? info.models.map( ( m ) => ( { id: m.id, label: m.label, note: priceNote( m ) } ) )
+	const models: { id: string; label: string; note: string; context?: number }[] = info?.models?.length
+		? info.models.map( ( m ) => ( { id: m.id, label: m.label, note: priceNote( m ), context: m.context } ) )
 		: fromSettings.map( ( m ) => ( { id: m.id, label: m.label, note: '' } ) );
 	const fallback = fromSettings.find( ( m ) => m.default )?.id ?? models[ 0 ]?.id ?? '';
 	const value = ( s[ field ] as string | undefined ) || fallback;
 	const listed = models.some( ( m ) => m.id === value );
 	return (
 		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-model" hint={ __( 'Faster models answer sooner and cost less; the most capable ones are slower and cost more. Prices are per million tokens, in and out.', 'flareo' ) }>
-			<select id="flareo-model" className="field__select field__input--wide" value={ value } onChange={ ( e ) => set( field, e.target.value ) }>
-				{ models.map( ( m ) => (
-					<option key={ m.id } value={ m.id }>
-						{ m.note ? /* translators: 1: model name, 2: model id, 3: price. */ sprintf( __( '%1$s (%2$s) · %3$s', 'flareo' ), m.label, m.id, m.note ) : /* translators: 1: model name, 2: model id. */ sprintf( __( '%1$s (%2$s)', 'flareo' ), m.label, m.id ) }
-					</option>
-				) ) }
-				{ ! listed && value ? <option value={ value }>{ /* translators: %s: model id. */ sprintf( __( '%s (current, not in the list)', 'flareo' ), value ) }</option> : null }
-			</select>
+			<Select
+				id="flareo-model"
+				width="wide"
+				label={ __( 'Model', 'flareo' ) }
+				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
+				value={ value }
+				onChange={ ( v ) => set( field, v ) }
+				options={ [ ...modelOptions( models ), ...( ! listed && value ? [ { value, label: /* translators: %s: model id. */ sprintf( __( '%s (current, not in the list)', 'flareo' ), value ), id: value } ] : [] ) ] }
+			/>
 		</Row>
 	);
 }
@@ -142,15 +145,18 @@ function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; 
 	}
 	const models = info?.models ?? [];
 	return (
-		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Type the model name, or start typing to pick from the service\'s list.', 'flareo' ) : __( 'Type the model name. "Load models" in Connections → API Providers fills a list to pick from.', 'flareo' ) }>
-			<input id="flareo-compatible-model" className="field__input field__input--wide" type="text" spellCheck={ false } list="flareo-compatible-models" value={ c.model } onChange={ ( e ) => set( 'compatible', { model: e.target.value.trim() } as Settings[ 'compatible' ] ) } />
-			<datalist id="flareo-compatible-models">
-				{ models.map( ( m ) => (
-					<option key={ m.id } value={ m.id }>
-						{ priceNote( m ) }
-					</option>
-				) ) }
-			</datalist>
+		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Pick from the service\'s list, or type a model ID it accepts.', 'flareo' ) : __( 'Type the model ID. "Load models" in Connections → API Providers fills a list to pick from.', 'flareo' ) }>
+			<Select
+				id="flareo-compatible-model"
+				width="wide"
+				allowCustom
+				label={ __( 'Model', 'flareo' ) }
+				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
+				placeholder={ __( 'Choose a model…', 'flareo' ) }
+				value={ c.model }
+				onChange={ ( v ) => set( 'compatible', { model: v.trim() } as Settings[ 'compatible' ] ) }
+				options={ modelOptions( models.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) }
+			/>
 		</Row>
 	);
 }

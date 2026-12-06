@@ -3,6 +3,7 @@ import { errorText, post } from './api';
 import type { Draft, SetFn } from './SettingsScreen';
 import type { Settings, SettingsResponse } from './types';
 import { Check, Icon, Notice, Toggle } from './ui';
+import { Select } from './Select';
 import { __, sprintf } from '@wordpress/i18n';
 
 const STEPS = [ __( 'AI provider', 'flareo' ), __( 'Knowledge', 'flareo' ), __( 'Handoffs', 'flareo' ), __( 'Go live', 'flareo' ) ];
@@ -68,11 +69,17 @@ export function SetupScreen( { data, s, draft, set, save, busy, error }: { data:
 								<label className="field__label" htmlFor="flareo-setup-provider">
 									{ __( 'Provider', 'flareo' ) }
 								</label>
-								<select id="flareo-setup-provider" className="field__select" value={ provider } onChange={ ( e ) => set( 'provider', e.target.value as Settings[ 'provider' ] ) }>
-									<option value="anthropic">{ __( 'Anthropic (Claude)', 'flareo' ) }</option>
-									<option value="openai">{ __( 'OpenAI', 'flareo' ) }</option>
-									{ data.settings.mock_allowed && <option value="mock">{ __( 'Test provider (no AI, local sites only)', 'flareo' ) }</option> }
-								</select>
+								<Select
+									id="flareo-setup-provider"
+									label={ __( 'Provider', 'flareo' ) }
+									value={ provider }
+									onChange={ ( v ) => set( 'provider', v as Settings[ 'provider' ] ) }
+									options={ [
+										{ value: 'anthropic', label: __( 'Anthropic (Claude)', 'flareo' ) },
+										{ value: 'openai', label: __( 'OpenAI', 'flareo' ) },
+										...( data.settings.mock_allowed ? [ { value: 'mock', label: __( 'Test provider (no AI, local sites only)', 'flareo' ) } ] : [] ),
+									] }
+								/>
 							</div>
 							{ provider !== 'mock' &&
 								( keyStatus.source === 'constant' ? (

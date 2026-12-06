@@ -14,6 +14,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { connectionsUrl, contextUrl, errorText, get, mcpOn, post, type ApiError, type ConnectionsTab } from './api';
 import { ADAPTER_DONE_KEY, AdapterCard, AdapterNewerNote, adapterBlocks } from './AdapterCard';
 import { ProvidersPanel } from './ProvidersScreen';
+import { Select } from './Select';
 import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
 import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
 
@@ -760,11 +761,17 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 				<p className="setting__note">{ __( 'If you deactivate or delete Flareo AI, MCP Adapter\'s default server turns back on for logged-in users. Deactivate MCP Adapter too if nothing else uses it.', 'flareo' ) }</p>
 				<div className="settings">
 					<Row label={ __( 'Keep the change log for', 'flareo' ) } htmlFor="flareo-mcp-retention" hint={ __( 'Or the last 10,000 changes, whichever is fewer.', 'flareo' ) }>
-						<select id="flareo-mcp-retention" className="field__select" value={ v.retention_days } onChange={ ( e ) => setDraft( ( d ) => ( { ...d, retention_days: Number( e.target.value ) } ) ) }>
-							<option value={ 30 }>{ __( '30 days', 'flareo' ) }</option>
-							<option value={ 90 }>{ __( '90 days', 'flareo' ) }</option>
-							<option value={ 365 }>{ __( '1 year', 'flareo' ) }</option>
-						</select>
+						<Select
+							id="flareo-mcp-retention"
+							label={ __( 'Keep the change log for', 'flareo' ) }
+							value={ String( v.retention_days ) }
+							onChange={ ( d ) => setDraft( ( x ) => ( { ...x, retention_days: Number( d ) } ) ) }
+							options={ [
+								{ value: '30', label: __( '30 days', 'flareo' ) },
+								{ value: '90', label: __( '90 days', 'flareo' ) },
+								{ value: '365', label: __( '1 year', 'flareo' ) },
+							] }
+						/>
 					</Row>
 					<Row label={ __( 'Requests per minute, per app', 'flareo' ) } htmlFor="flareo-mcp-rate">
 						<input id="flareo-mcp-rate" className="field__input field__input--narrow" type="number" min={ 1 } max={ 600 } value={ v.rate_per_minute } onChange={ ( e ) => setDraft( ( d ) => ( { ...d, rate_per_minute: Math.max( 1, Math.min( 600, Number( e.target.value ) || 1 ) ) } ) ) } />
@@ -972,24 +979,11 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 				<label className="screen-reader-text" htmlFor="flareo-log-client">
 					{ __( 'App', 'flareo' ) }
 				</label>
-				<select id="flareo-log-client" className="field__select" value={ f.client } onChange={ ( e ) => set( { client: e.target.value } ) }>
-					<option value="">{ __( 'All apps', 'flareo' ) }</option>
-					{ clients.map( ( [ id, name ] ) => (
-						<option key={ id } value={ id }>
-							{ name || id }
-						</option>
-					) ) }
-				</select>
+				<Select id="flareo-log-client" label={ __( 'App', 'flareo' ) } value={ f.client } onChange={ ( v ) => set( { client: v } ) } options={ [ { value: '', label: __( 'All apps', 'flareo' ) }, ...clients.map( ( [ id, name ] ) => ( { value: id, label: name || id } ) ) ] } />
 				<label className="screen-reader-text" htmlFor="flareo-log-range">
 					{ __( 'Period', 'flareo' ) }
 				</label>
-				<select id="flareo-log-range" className="field__select" value={ f.range } onChange={ ( e ) => set( { range: e.target.value } ) }>
-					{ RANGES.map( ( [ v, l ] ) => (
-						<option key={ v } value={ v }>
-							{ l }
-						</option>
-					) ) }
-				</select>
+				<Select id="flareo-log-range" label={ __( 'Period', 'flareo' ) } value={ f.range } onChange={ ( v ) => set( { range: v } ) } options={ RANGES.map( ( [ v, l ] ) => ( { value: v, label: l } ) ) } />
 				<label className="screen-reader-text" htmlFor="flareo-log-search">
 					{ __( 'Search changes', 'flareo' ) }
 				</label>
