@@ -93,8 +93,8 @@ test( 'D30: Embeddings offers the set-up providers that embed, by name', async (
 	await page.locator( '#flareo-embed' ).click();
 	await expect( page.getByRole( 'option', { name: 'Company server' } ) ).toBeVisible();
 	await page.keyboard.press( 'Escape' );
-	await page.goto( '/?screen=settings&keys=openrouter#agent' ); // OpenRouter: no embeddings (can.embed false)
-	expect( await valuesOf( page.locator( '#flareo-embed' ) ) ).toEqual( [ '', 'none' ] );
+	await page.goto( '/?screen=settings&keys=openrouter#agent' ); // OpenRouter embeds (models.json), so it is offered
+	expect( await valuesOf( page.locator( '#flareo-embed' ) ) ).toEqual( [ '', 'openrouter', 'none' ] );
 } );
 
 // D30 (ARCH): a non-native provider building the index needs an embedding model, saved as embed_models[id]. The

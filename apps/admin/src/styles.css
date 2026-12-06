@@ -57,6 +57,7 @@
 
 /* The plugin's own notices (0.2.5), first in the page body: text on the left, the action and × on the right. */
 .flareo-admin.flareo-admin .app-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.flareo-admin.flareo-admin .app-notice__detail { display: block; margin-block-start: 4px; color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .app-notice__actions { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .flareo-admin.flareo-admin .app-notice__dismiss { display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--flareo-a-ink-muted); cursor: pointer; }
 .flareo-admin.flareo-admin .app-notice__dismiss:hover { color: var(--flareo-a-ink); background: var(--flareo-a-soft); }

@@ -1,6 +1,7 @@
 // The plugin's own notices (0.2.5, owner): rendered inside the app, first in the page body under the page header,
 // aligned with the cards (left edges equal ±1px), in light and dark, on every Flareo AI screen; none in or above the
 // header. Dismiss hides at once and tells the server. The harness sends one of each type (?notices=all).
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const IDS = [ 'build-stale', 'turnstile-outage', 'handoffs-failed', 'mail-failing' ];
@@ -75,4 +76,18 @@ test( '1.1 upgrade notice: title, two same-tab links (server records the choice)
 	await expect( n ).toHaveCount( 0 );
 	const calls = await page.evaluate( () => ( window as any ).__kbCalls.filter( ( c: any ) => /\/admin\/notices\//.test( c.path ) ).map( ( c: any ) => `${ c.method } ${ c.path }` ) );
 	expect( calls ).toEqual( [ 'POST /p21-flareo/v1/admin/notices/mcp-intro/dismiss' ] );
+} );
+
+// D33 (WPD #124): when the upgrade cleared 1.0 default colours, the notice data carries `details`: one muted line each.
+test( '1.1 upgrade notice: a details line under the text when the colours changed; none otherwise @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=knowledge&notices=mcp-intro&colours=1' );
+	const n = page.locator( '[data-notice="mcp-intro"]' );
+	const d = n.locator( '.app-notice__detail' );
+	await expect( d ).toHaveText( 'Chatbot colours updated to the new defaults.' );
+	const [ text, line ] = await Promise.all( [ n.locator( '.app-notice__text strong' ).boundingBox(), d.boundingBox() ] );
+	expect( line!.y ).toBeGreaterThan( text!.y ); // its own line, under the text
+	const r = await new AxeBuilder( { page } ).include( '[data-notice="mcp-intro"]' ).withTags( [ 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa' ] ).analyze();
+	expect( r.violations ).toEqual( [] );
+	await page.goto( '/?screen=knowledge&notices=mcp-intro' );
+	await expect( page.locator( '[data-notice="mcp-intro"] .app-notice__detail' ) ).toHaveCount( 0 );
 } );
