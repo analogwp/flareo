@@ -154,7 +154,7 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Approvals<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ) );
 		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'nope' ) );
 		$this->assertSame( 'connect', \P21\Flareo\Admin\Admin_Page::mcp_tab() );
-		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'connect' ) );
+		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps', '/p21-flareo/v1/admin/mcp/others' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'connect' ) );
 		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'changes' ) );
 
 		global $submenu;

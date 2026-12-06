@@ -816,6 +816,9 @@ final class Tools {
 	 * @return mixed The tool's result.
 	 */
 	public static function run_approved( int $row_id, string $ability, array $args ) {
+		if ( Mask::carries_placeholder( $args ) || isset( $args['_too_large'] ) ) {
+			return new \WP_Error( 'cannot_run', __( 'The stored request is incomplete (a hidden or cut value), so it can\'t run.', 'flareo' ) );
+		}
 		$def = self::defs()[ $ability ] ?? null;
 		if ( null === $def && Others::is_other( $ability ) ) {
 			$run = static fn( array $a ) => Others::run( $ability, $a );

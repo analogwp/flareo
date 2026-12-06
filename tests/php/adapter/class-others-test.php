@@ -39,6 +39,15 @@ final class Others_Test extends \WP_UnitTestCase {
 		'beta/status'      => array( array( 'readonly' => true ), true ),
 		'beta/locked'      => array( array( 'readonly' => true ), true ),
 		'mcp-adapter/fake' => array( null, true ), // The adapter's own gateway (only there with its default server on).
+		'acme/both'        => array(
+			array(
+				'readonly'    => true,
+				'destructive' => true,
+			),
+			true,
+		),
+		'acme/by-input'    => array( array( 'readonly' => true ), true ), // Its permission looks at input id.
+		'flareo/foreign-x' => array( array( 'readonly' => true ), true ), // Another plugin in Flareo's namespace.
 	);
 
 	/**
@@ -72,7 +81,11 @@ final class Others_Test extends \WP_UnitTestCase {
 					'category'            => Tools::CATEGORY,
 					'input_schema'        => array(
 						'type'       => 'object',
-						'properties' => array( 'n' => array( 'type' => 'integer' ) ),
+						'properties' => array(
+							'n'        => array( 'type' => 'integer' ),
+							'id'       => array( 'type' => 'integer' ),
+							'meta_key' => array( 'type' => 'string' ),
+						),
 					),
 					'execute_callback'    => static function ( $input ) use ( $name ) {
 						self::$calls[ $name ] = ( self::$calls[ $name ] ?? 0 ) + 1;
@@ -82,7 +95,11 @@ final class Others_Test extends \WP_UnitTestCase {
 							'api_key' => 'sk-live-123',
 						);
 					},
-					'permission_callback' => 'beta/locked' === $name ? '__return_false' : static fn(): bool => current_user_can( 'edit_posts' ),
+					'permission_callback' => match ( $name ) {
+						'beta/locked'   => '__return_false',
+						'acme/by-input' => static fn( $input = null ): bool => current_user_can( 'edit_post', (int) ( ( (array) $input )['id'] ?? 0 ) ),
+						default         => static fn(): bool => current_user_can( 'edit_posts' ),
+					},
 					'meta'                => $meta,
 				)
 			);
@@ -190,6 +207,7 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertNotSame( $held['approval_id'], $again['approval_id'], 'held again: no remembered approval' );
 		$row = Changes::get( $held['approval_id'] );
 		$this->assertSame( Changes::PENDING, $row['status'] );
+		$this->assertSame( 'acme', $row['before_data']['plugin_label'], 'the approvals screen names the plugin' );
 		$this->assertSame( array( 'n' => 7 ), $row['args'] );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -221,6 +239,43 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing held' );
 	}
 
+	public function test_input_storage_would_change_is_never_held_and_a_damaged_row_never_runs(): void {
+		$refused = self::call( 'acme/write-thing', array( 'meta_key' => '_price' ) );
+		$this->assertSame( 'cannot_hold', $refused->get_error_code(), 'meta_key would be stored masked and run as the placeholder' );
+		$this->assertSame( 0, Changes::query( array( 'per_page' => 5 ) )['total'], 'nothing held' );
+
+		$id = Changes::add(
+			array(
+				'ability' => 'acme/write-thing',
+				'summary' => 'damaged',
+				'status'  => Changes::PENDING,
+				'args'    => array( 'api_key' => 'x' ), // Stored masked.
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		OAuth::set_grant( null );
+		$this->assertSame( Changes::FAILED, Approvals::approve( $id )['status'] );
+		$this->assertSame( 0, self::$calls['acme/write-thing'] ?? 0 );
+	}
+
+	public function test_readonly_and_destructive_is_held_and_foreign_flareo_names_stay_out(): void {
+		$this->assertSame( 'permanent', Gateway::catalog()['acme/both'], 'destructive wins' );
+		$this->assertSame( 'waiting_for_approval', self::call( 'acme/both' )['status'] );
+		$this->assertSame( 0, self::$calls['acme/both'] ?? 0 );
+		$this->assertArrayNotHasKey( 'flareo/foreign-x', Gateway::catalog(), 'Flareo\'s namespace is Flareo\'s own abilities only' );
+		$this->assertSame( 'unknown_ability', self::call( 'flareo/foreign-x' )->get_error_code() );
+	}
+
+	public function test_a_permission_that_depends_on_the_input_is_checked_with_it(): void {
+		$mine  = self::factory()->post->create( array( 'post_author' => $this->editor ) );
+		$names = array_column( Gateway::discover( array( 'per_page' => 50 ) )['abilities'], 'name' );
+		$this->assertNotContains( 'acme/by-input', $names, 'without input it can\'t say yes' );
+		$this->assertSame( 'acme/by-input', self::call( 'acme/by-input', array( 'id' => $mine ) )['ran'], 'with the post ID it can' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->app( OAuth::SCOPES );
+		$this->assertSame( 'not_allowed', self::call( 'acme/by-input', array( 'id' => $mine ) )->get_error_code(), 'someone else\'s post' );
+	}
+
 	public function test_get_started_says_so(): void {
 		$this->assertContains( 'Abilities from other plugins (not flareo/…) that change anything always wait for an administrator\'s approval, and can\'t be undone from Flareo.', Gateway::get_started()['how_it_works'] );
 	}
@@ -238,9 +293,9 @@ final class Others_Test extends \WP_UnitTestCase {
 		$this->assertTrue( $acme['on'] );
 		$this->assertSame(
 			array(
-				'read'        => 1,
+				'read'        => 2, // read-thing, by-input.
 				'write'       => 1,
-				'destructive' => 1,
+				'destructive' => 2, // nuke, both.
 			),
 			$acme['counts']
 		);
@@ -261,6 +316,12 @@ final class Others_Test extends \WP_UnitTestCase {
 		$saved = rest_do_request( $post )->get_data();
 		$this->assertFalse( array_values( array_filter( $saved['sources'], static fn( $s ) => 'beta' === $s['id'] ) )[0]['on'] );
 		$this->assertArrayNotHasKey( 'beta/status', Gateway::catalog() );
+
+		$str = new \WP_REST_Request( 'POST', '/p21-flareo/v1/admin/mcp/others' );
+		$str->set_header( 'Content-Type', 'application/json' );
+		$str->set_body( (string) wp_json_encode( array( 'enabled' => 'false' ) ) );
+		$this->assertFalse( rest_do_request( $str )->get_data()['enabled'], '"false" is false' );
+		Others::update( array( 'enabled' => true ) );
 
 		$bad = new \WP_REST_Request( 'POST', '/p21-flareo/v1/admin/mcp/others' );
 		$bad->set_header( 'Content-Type', 'application/json' );

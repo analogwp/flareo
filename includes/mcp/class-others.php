@@ -107,8 +107,9 @@ final class Others {
 			if ( false === ( ( (array) ( $meta['mcp'] ?? array() ) )['public'] ?? null ) ) {
 				continue;
 			}
-			$notes        = (array) ( $meta['annotations'] ?? array() );
-			$out[ $name ] = true === ( $notes['readonly'] ?? null ) ? 'view' : ( true === ( $notes['destructive'] ?? null ) ? 'permanent' : 'edit' );
+			$notes = (array) ( $meta['annotations'] ?? array() );
+			// Destructive wins over readonly: an ability that says both is held, never run at once.
+			$out[ $name ] = true === ( $notes['destructive'] ?? null ) ? 'permanent' : ( true === ( $notes['readonly'] ?? null ) ? 'view' : 'edit' );
 		}
 		ksort( $out );
 		self::$all = $out;
@@ -182,8 +183,9 @@ final class Others {
 				'summary'     => sprintf( __( 'Run “%1$s” (%2$s)', 'flareo' ), (string) $ability->get_label(), $name ),
 				'args'        => $args,
 				'before'      => array(
-					'plugin' => self::source( $name ),
-					'kind'   => 'permanent' === self::all()[ $name ] ? 'destructive' : 'write',
+					'plugin'       => self::source( $name ),
+					'plugin_label' => self::names()[ self::source( $name ) ] ?? self::source( $name ),
+					'kind'         => 'permanent' === self::all()[ $name ] ? 'destructive' : 'write',
 				),
 			)
 		);
@@ -200,6 +202,9 @@ final class Others {
 	public static function run( string $name, array $args ) {
 		if ( ! self::is_other( $name ) || 'view' === self::all()[ $name ] ) {
 			return new \WP_Error( 'unknown_ability', __( 'This request can no longer run.', 'flareo' ) );
+		}
+		if ( Mask::carries_placeholder( $args ) || isset( $args['_too_large'] ) ) {
+			return new \WP_Error( 'cannot_run', __( 'The stored request is incomplete (a hidden or cut value), so it can\'t run.', 'flareo' ) );
 		}
 		$ability = wp_get_ability( $name );
 		$result  = $ability->execute( self::input( $name, $args ) );
