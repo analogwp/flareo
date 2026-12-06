@@ -27,8 +27,11 @@ final class Bot_Icon {
 	/** The built-in icons. */
 	public const BUILTINS = array( 'assistant', 'face', 'chat', 'sparkles', 'help' );
 
-	/** Mark colours on the brand disc: the widget's own (R4: midnight ink or white, whichever contrasts more). */
-	private const ON_BRAND = array( '#141b3c', '#ffffff' );
+	/**
+	 * Mark colours on the brand disc: warm ink or white, whichever contrasts more (D29 palette v3). The widget's
+	 * launcher still uses its 1.0 ink (apps/widget color.ts) until 1.2; both are near-black on the brand colour.
+	 */
+	private const ON_BRAND = array( '#1e1c18', '#ffffff' );
 
 	/** The widget's default brand colour (R4 "Solar flare" yellow), used while the owner has set none. */
 	public const DEFAULT_BRAND = '#ffc531';

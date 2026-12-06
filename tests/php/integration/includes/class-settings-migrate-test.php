@@ -174,11 +174,11 @@ final class Settings_Migrate_Test extends Integration_Test_Case {
 	public function test_the_admin_header_icon_uses_the_new_default_brand(): void {
 		$this->settings( array( 'color_light' => '' ) );
 		$this->assertSame( '#ffc531', Bot_Icon::brand(), 'no owner colour: the widget default yellow' );
-		$this->assertSame( '#141b3c', Bot_Icon::on_brand( '#ffc531' ), 'midnight ink on yellow' );
+		$this->assertSame( '#1e1c18', Bot_Icon::on_brand( '#ffc531' ), 'warm ink on yellow (D29)' );
 		$svg = (string) base64_decode( substr( Bot_Icon::header_icon()['url'], 26 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		$this->assertStringContainsString( 'fill="#ffc531"', $svg );
-		$this->assertStringContainsString( 'fill="#141b3c"', $svg );
-		$this->assertGreaterThanOrEqual( 3.0, Bot_Icon::ratio( '#ffc531', '#141b3c' ) );
+		$this->assertStringContainsString( 'fill="#1e1c18"', $svg );
+		$this->assertGreaterThanOrEqual( 3.0, Bot_Icon::ratio( '#ffc531', '#1e1c18' ) );
 	}
 
 	public function test_the_solar_flare_mark_parses_as_a_fill_mark_with_its_placement(): void {
@@ -212,7 +212,10 @@ final class Settings_Migrate_Test extends Integration_Test_Case {
 			}
 			$this->assertStringContainsString( $flare, $read( $file ), $file );
 		}
-		$this->assertStringContainsString( 'fill="#141B3C"', $read( 'assets/bot-avatar.svg' ), 'the midnight tile: an <img> cannot take CSS colours' );
+		$this->assertStringContainsString( 'fill="#1E1C18"', $read( 'assets/bot-avatar.svg' ), 'the warm ink tile (D29): an <img> cannot take CSS colours' );
+		foreach ( array( 'assets/bot-avatar.svg', 'assets/plugin-icon.svg' ) as $file ) {
+			$this->assertDoesNotMatchRegularExpression( '/#(141b3c|0d1230|182046|1f2a5c|3949ab)/i', $read( $file ), $file . ': no navy (D29)' );
+		}
 		$this->assertStringNotContainsString( 'var(', $read( 'assets/plugin-icon.svg' ), 'Freemius shows it as an <img>' );
 	}
 }
