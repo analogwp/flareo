@@ -147,3 +147,19 @@ test( 'D26 WP-CLI: an unusual login is quoted in the command', async ( { page } 
 	await group( page ).getByRole( 'radio', { name: 'WP-CLI' } ).check();
 	await expect( page.locator( '.code-block__pre' ) ).toHaveText( 'wp mcp-adapter serve --server=flareo --user=rio' );
 } );
+
+// Owner (via SMM): "Pick your app" sat right on the tiles on the MCP tab, and was indented. A legend isn't a flex
+// item, so .field's gap skipped it: now 12 px to the tiles and no inset, on both screens.
+for ( const [ name, url ] of [ [ 'MCP Server', '/?screen=mcp' ], [ 'setup wizard', '/?screen=setup&step=mcp' ] ] ) {
+	test( `${ name }: "Pick your app" sits 12 px above the tiles, flush with the heading @mobile`, async ( { page } ) => {
+		await page.goto( url );
+		const g = page.getByRole( 'group', { name: 'Pick your app' } ).first();
+		await expect( g ).toBeVisible();
+		const m = await g.evaluate( ( el ) => {
+			const l = el.querySelector( 'legend' )!.getBoundingClientRect();
+			const t = el.querySelector( '.platform' )!.getBoundingClientRect();
+			return { gap: Math.round( t.top - l.bottom ), indent: Math.round( l.left - el.getBoundingClientRect().left ) };
+		} );
+		expect( m ).toEqual( { gap: 12, indent: 0 } );
+	} );
+}
