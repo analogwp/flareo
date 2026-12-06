@@ -87,7 +87,7 @@ final class Mcp_Adapter {
 	/**
 	 * The adapter's state for the admin (reads plugin headers: admin screens only).
 	 *
-	 * @return array{status: string, version: string, tested: string, can_install: bool, can_activate: bool, update_url: string}
+	 * @return array{status: string, version: string, tested: string, can_install: bool, can_activate: bool, file_mods: bool, update_url: string}
 	 *   status: absent (not installed) · inactive · old (endpoint off, update it) · ok · newer (works, soft note).
 	 */
 	public static function state(): array {
@@ -110,6 +110,8 @@ final class Mcp_Adapter {
 			'tested'       => self::TESTED,
 			'can_install'  => current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ),
 			'can_activate' => current_user_can( 'activate_plugins' ),
+			// DISALLOW_FILE_MODS also takes install_plugins away: this tells "installs are off here" from "no permission".
+			'file_mods'    => wp_is_file_mod_allowed( 'flareo_mcp_adapter' ),
 			'update_url'   => self_admin_url( 'update-core.php' ),
 		);
 	}

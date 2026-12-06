@@ -141,6 +141,53 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 		$this->assertSame( 200, $this->rest( 'POST', '/admin/mcp/changes/' . $id . '/undo' )->get_status() );
 	}
 
+	public function test_the_mcp_screen_mounts_the_app_with_its_tab(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_GET['tab'] = 'approvals';
+		ob_start();
+		\P21\Flareo\Admin\Admin_Page::render_mcp();
+		$html = (string) ob_get_clean();
+		unset( $_GET['tab'] );
+		$this->assertStringContainsString( 'data-screen="mcp" data-tab="approvals"', $html );
+		$this->assertStringContainsString( '<div class="wrap"><hr class="wp-header-end">', $html );
+		$this->assertStringContainsString( 'flareo-legacy-hash', $html, 'the 1.0 hashes still forward' );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Approvals<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ) );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'nope' ) );
+		$this->assertSame( 'connect', \P21\Flareo\Admin\Admin_Page::mcp_tab() );
+		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'connect' ) );
+		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'changes' ) );
+
+		global $submenu;
+		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
+		\P21\Flareo\Admin\Admin_Page::menu();
+		\P21\Flareo\Admin\Admin_Page::enqueue( 'toplevel_page_' . \P21\Flareo\Admin\Admin_Page::SLUG );
+		$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ) );
+		wp_dequeue_script( 'flareo-admin' );
+	}
+
+	public function test_change_rows_carry_user_title_and_edit_link(): void {
+		$editor = self::factory()->user->create(
+			array(
+				'role'         => 'editor',
+				'display_name' => 'Ed Itor',
+			)
+		);
+		wp_set_current_user( $editor );
+		Tools::post_create( array( 'title' => 'Hello & bye', 'content' => 'x' ) );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$this->assertSame( 'Ed Itor', $row['user'] );
+		$this->assertSame( 'Hello & bye', $row['object_title'] );
+		$this->assertStringContainsString( 'post.php?post=' . $row['object_id'], $row['object_url'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( '', Changes::get( $row['id'] )['object_url'], 'no edit link for who can\'t edit it' );
+		wp_delete_post( $row['object_id'], true );
+		$this->assertSame( 'Hello & bye', Changes::get( $row['id'] )['object_title'], 'a deleted post keeps its title' );
+		wp_delete_user( $editor );
+		$this->assertSame( '', Changes::get( $row['id'] )['user'] );
+		$this->assertTrue( Mcp_Adapter::state()['file_mods'] );
+	}
+
 	public function test_uninstall_removes_the_mcp_data(): void {
 		$uninstall = (string) file_get_contents( P21_FLAREO_DIR . '/uninstall.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertStringContainsString( "'" . Mcp_Options::OPTION . "'", $uninstall );

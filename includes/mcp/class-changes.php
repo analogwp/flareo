@@ -108,6 +108,14 @@ final class Changes {
 		foreach ( array( 'id', 'user_id', 'object_id', 'decided_by' ) as $field ) {
 			$row[ $field ] = (int) $row[ $field ];
 		}
+		// For the admin screen: who, and what (a deleted post keeps the title it had).
+		$user                = $row['user_id'] ? get_userdata( $row['user_id'] ) : false;
+		$row['user']         = $user ? (string) $user->display_name : '';
+		$post                = 'post' === $row['object_type'] && $row['object_id'] ? get_post( $row['object_id'] ) : null;
+		$before              = is_array( $row['before_data'] ) ? $row['before_data'] : array();
+		$after               = is_array( $row['after_data'] ) ? $row['after_data'] : array();
+		$row['object_title'] = $post ? html_entity_decode( get_the_title( $post ), ENT_QUOTES ) : (string) ( $after['title'] ?? $before['title'] ?? '' );
+		$row['object_url']   = $post && current_user_can( 'edit_post', $post->ID ) ? (string) get_edit_post_link( $post->ID, 'raw' ) : '';
 		return $row;
 	}
 
@@ -199,8 +207,11 @@ final class Changes {
 		$sql   = implode( ' AND ', $where );
 		$total = (int) $wpdb->get_var( $args ? $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$sql}", $args ) : "SELECT COUNT(*) FROM {$table} WHERE {$sql}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Built from fixed parts and placeholders.
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$sql} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( $args, array( $per, ( $page - 1 ) * $per ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Built from fixed parts and placeholders.
+		$rows  = (array) $rows;
+		_prime_post_caches( array_filter( array_map( 'intval', array_column( $rows, 'object_id' ) ) ), false, false );
+		cache_users( array_filter( array_map( 'intval', array_column( $rows, 'user_id' ) ) ) );
 		return array(
-			'items'  => array_map( array( self::class, 'decode' ), (array) $rows ),
+			'items'  => array_map( array( self::class, 'decode' ), $rows ),
 			'total'  => $total,
 			'counts' => self::counts( isset( $filter['user'] ) ? (int) $filter['user'] : 0 ),
 		);
