@@ -49,11 +49,13 @@ export function initProfileApps( doc: Document = document ) {
 		w.wp.apiFetch( { path: `${ NS }/admin/mcp/apps/${ link.dataset.user }/${ link.dataset.flareoRevoke }`, method: 'DELETE' } ).then(
 			() => {
 				const body = row?.parentElement;
+				// The empty row spans the table's own columns (PHP prints 5).
+				const cols = row?.closest( 'table' )?.querySelectorAll( 'thead th' ).length || 5;
 				row?.remove();
 				if ( body && ! body.querySelector( 'tr[data-app]' ) ) {
 					const empty = doc.createElement( 'tr' );
 					const cell = doc.createElement( 'td' );
-					cell.colSpan = 6;
+					cell.colSpan = cols;
 					cell.textContent = __( 'No apps connected.', 'flareo' );
 					empty.appendChild( cell );
 					body.appendChild( empty );

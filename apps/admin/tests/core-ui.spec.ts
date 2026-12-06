@@ -54,6 +54,7 @@ test( 'profile: Revoke asks, revokes over REST, removes the row and says so; Can
 	page.once( 'dialog', ( d ) => void d.accept() );
 	await page.getByRole( 'link', { name: 'Revoke' } ).click();
 	await expect( page.getByText( 'No apps connected.' ) ).toBeVisible();
+	await expect( page.getByText( 'No apps connected.' ) ).toHaveAttribute( 'colspan', '5' );
 } );
 
 test( 'profile: a failed revoke keeps the row and gives the reason', async ( { page } ) => {
