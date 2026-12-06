@@ -142,7 +142,7 @@ export function AdapterNewerNote( { adapter }: { adapter: AdapterState } ) {
 			{ /* translators: %s: MCP Adapter version. */ sprintf( __( 'MCP Adapter %s is newer than the version Flareo AI was tested with. MCP Server keeps working. If something breaks, tell us on the WordPress.org support forum.', 'flareo' ), adapter.version ) }{ ' ' }
 			<button
 				type="button"
-				className="button--link"
+				className="button button--link"
 				onClick={ () => {
 					setHidden( true );
 					try {

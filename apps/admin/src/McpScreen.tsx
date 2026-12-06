@@ -109,7 +109,7 @@ function ConnectTab( { state, setState, setToast }: { state: McpState; setState:
 			<div className="columns__main">
 				<ServerCard state={ state } blocked={ blocked } />
 				{ ! blocked && <ConnectCard state={ state } /> }
-				<AppsCard setToast={ setToast } />
+				<AppsCard setToast={ setToast } blocked={ blocked } />
 			</div>
 			<aside className="columns__aside" aria-label={ __( 'Safety', 'flareo' ) }>
 				{ state.can.approve && state.settings && <SafetyCard settings={ state.settings } onSaved={ ( settings ) => setState( { ...state, settings } ) } setToast={ setToast } /> }
@@ -380,7 +380,7 @@ function ConnectCard( { state }: { state: McpState } ) {
 
 /** One numbered step: its text, where <path>…</path> marks a menu path ("Settings → Connectors", set in 600), then
  *  any code block. */
-function Step( { text, children }: { text: string; children?: ReactNode } ) {
+export function Step( { text, children }: { text: string; children?: ReactNode } ) {
 	return (
 		<li className="steps__item">
 			<div className="steps__body">
@@ -391,7 +391,7 @@ function Step( { text, children }: { text: string; children?: ReactNode } ) {
 	);
 }
 
-function CodeBlock( { code, label }: { code: string; label: string } ) {
+export function CodeBlock( { code, label }: { code: string; label: string } ) {
 	return (
 		<div className="code-block">
 			<pre className="code-block__pre" tabIndex={ 0 }>
@@ -405,7 +405,7 @@ function CodeBlock( { code, label }: { code: string; label: string } ) {
 }
 
 /** Letter tile + name + host (never a logo an app sends: anyone can claim any name). */
-function ClientId( { name, host }: { name: string; host?: string } ) {
+export function ClientId( { name, host }: { name: string; host?: string } ) {
 	const letter = ( name.trim().charAt( 0 ) || '?' ).toUpperCase();
 	return (
 		<span className="client">
@@ -442,7 +442,7 @@ function AccessBadges( { scope }: { scope: string[] } ) {
 	);
 }
 
-function AppsCard( { setToast }: { setToast: ( t: string ) => void } ) {
+function AppsCard( { setToast, blocked }: { setToast: ( t: string ) => void; blocked: boolean } ) {
 	const [ apps, setApps ] = useState< McpApp[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -486,7 +486,7 @@ function AppsCard( { setToast }: { setToast: ( t: string ) => void } ) {
 						<Icon name="sparkles" size="lg" />
 					</div>
 					<h4 className="empty-state__title">{ __( 'No apps connected yet', 'flareo' ) }</h4>
-					<p className="empty-state__description">{ __( 'Follow the steps above. Each app shows up here after you approve it.', 'flareo' ) }</p>
+					<p className="empty-state__description">{ blocked ? __( 'Once MCP Adapter is active, connect an app with the steps that appear above. Each app shows up here after you approve it.', 'flareo' ) : __( 'Follow the steps above. Each app shows up here after you approve it.', 'flareo' ) }</p>
 				</div>
 			) }
 			{ apps && apps.length > 0 && (
