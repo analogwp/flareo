@@ -60,6 +60,7 @@ final class Tools {
 		Tools\Menu_Tools::class,
 		Tools\Comment_Tools::class,
 		Tools\User_Tools::class,
+		Tools\Post_Meta_Tools::class,
 		Tools\Option_Tools::class,
 		Tools\Extension_Tools::class,
 		Tools\Woo_Tools::class,

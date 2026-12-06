@@ -30,6 +30,7 @@ final class Context_Controller {
 		'Menu_Tools'      => 'menus',
 		'Comment_Tools'   => 'comments',
 		'User_Tools'      => 'users',
+		'Post_Meta_Tools' => 'posts',
 		'Option_Tools'    => 'site',
 		'Extension_Tools' => 'plugins',
 		'Woo_Tools'       => 'woo',

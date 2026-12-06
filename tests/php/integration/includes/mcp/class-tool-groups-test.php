@@ -459,7 +459,7 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertSame( 'flareo/comment-delete', self::last()['ability'] );
 	}
 
-	public function test_users_are_read_only_and_without_secrets(): void {
+	public function test_user_reads_carry_no_secrets(): void {
 		self::factory()->user->create(
 			array(
 				'role'         => 'author',
@@ -474,11 +474,9 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		$this->assertStringNotContainsString( 'author@example.org', $json );
 		$this->assertStringNotContainsString( 'secretlogin', $json );
 		$this->assertStringNotContainsString( 'user_pass', $json );
-		foreach ( array_keys( Tools::defs() ) as $name ) {
-			if ( str_starts_with( $name, 'flareo/user' ) ) {
-				$this->assertSame( 'view', Tools::classes()[ $name ], $name . ': users are read only in 1.1' );
-			}
-		}
+		// D31: the reads stay Read; create, update and delete are in Users_Meta_Tools_Test.
+		$this->assertSame( 'view', Tools::classes()['flareo/users-list'] );
+		$this->assertSame( 'view', Tools::classes()['flareo/user-get'] );
 	}
 
 	public function test_options_allowlist_undo_and_validation(): void {

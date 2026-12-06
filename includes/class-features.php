@@ -88,6 +88,7 @@ final class Features {
 			'includes/mcp/tools/class-menu-tools.php',
 			'includes/mcp/tools/class-comment-tools.php',
 			'includes/mcp/tools/class-user-tools.php',
+			'includes/mcp/tools/class-post-meta-tools.php',
 			'includes/mcp/tools/class-option-tools.php',
 			'includes/mcp/tools/class-extension-tools.php',
 			'includes/mcp/tools/class-woo-tools.php',
