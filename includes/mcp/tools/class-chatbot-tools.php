@@ -163,7 +163,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/conversations-list'     => Tools::def(
 				'view',
 				__( 'List chatbot conversations', 'flareo' ),
-				'Visitors\' conversations with the chatbot, latest activity first, with the first question and message count. Filters: status (open, waiting, active, emailed, closed), search (email, name, page, or message text). Holds visitors\' personal data: use it only for the site\'s support.',
+				'Visitors\' conversations with the chatbot, latest activity first, with the message count; emails are masked and no message text is included (use flareo/conversation-get for one). Filters: status (open, waiting, active, emailed, closed), search (email, name, page, or message text). Holds visitors\' personal data: use it only for the site\'s support.',
 				array(
 					'status' => array(
 						'type' => 'string',
@@ -177,7 +177,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/conversation-get'       => Tools::def(
 				'view',
 				__( 'Get a chatbot conversation', 'flareo' ),
-				'One conversation (by its uuid from flareo/conversations-list) and its messages, oldest first, paged.',
+				'One conversation (by its uuid from flareo/conversations-list) and its messages, oldest first, paged. Each read is recorded in the site\'s change log (visitors\' personal data).',
 				array( 'uuid' => self::text( 'Conversation uuid.', 36 ) ) + self::paging(),
 				array( 'uuid' ),
 				array( self::class, 'conversation_get' )
@@ -632,7 +632,30 @@ final class Chatbot_Tools extends Group {
 				'search'   => trim( (string) ( $input['search'] ?? '' ) ),
 			)
 		);
-		return self::listing( array_map( array( self::class, 'conversation' ), $result['items'] ), $result['total'], $page, $per );
+		// ARCH: the list masks emails and carries no message text; one conversation (logged) shows them.
+		$items = array_map(
+			static function ( array $row ): array {
+				$row = self::conversation( $row );
+				unset( $row['first_question'] );
+				$row['visitor_email'] = self::mask_email( (string) ( $row['visitor_email'] ?? '' ) );
+				return $row;
+			},
+			$result['items']
+		);
+		return self::listing( $items, $result['total'], $page, $per );
+	}
+
+	/**
+	 * An email shown as j***@example.com.
+	 *
+	 * @param string $email Email.
+	 */
+	public static function mask_email( string $email ): string {
+		$at = strpos( $email, '@' );
+		if ( '' === $email || false === $at ) {
+			return '' === $email ? '' : '***';
+		}
+		return mb_substr( $email, 0, 1 ) . '***' . substr( $email, $at );
 	}
 
 	/**
@@ -666,6 +689,19 @@ final class Chatbot_Tools extends Group {
 		$messages = array_map( array( Admin_Controller::class, 'with_knowledge' ), $repo->messages_page( (int) $conversation['id'], $page, $per ) );
 		// One row past this page (OFFSET page × per) tells whether a next page exists.
 		$more = array() !== $repo->messages_page( (int) $conversation['id'], $page * $per + 1, 1 );
+		// ARCH: every read of a transcript (visitors' personal data) is an access row in the change log: which
+		// app, which user, when. Nothing to undo.
+		Tools::log(
+			array(
+				'ability'     => 'flareo/conversation-get',
+				'object_type' => 'conversation',
+				'object_id'   => (int) $conversation['id'],
+				/* translators: 1: a conversation's short id, 2: a page number. */
+				'summary'     => sprintf( __( 'Read conversation %1$s (page %2$d)', 'flareo' ), substr( (string) $conversation['uuid'], 0, 8 ), $page ),
+				'before'      => null,
+				'after'       => null,
+			)
+		);
 		return array(
 			'conversation' => self::conversation( $conversation ),
 			'messages'     => $messages,

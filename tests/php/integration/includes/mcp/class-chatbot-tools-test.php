@@ -194,10 +194,13 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		$b = $repo->create( hash( 'sha256', 'b' ), 'https://example.org/', 'en_US' );
 		$repo->add_message( (int) $b['id'], 'visitor', 'Hello' );
 
+		$repo->update( (int) $a['id'], array( 'visitor_email' => 'jane.doe@example.com' ) );
 		$list = self::ability( 'flareo/conversations-list', array( 'search' => 'much' ) );
 		$this->assertSame( 1, $list['total'] );
-		$this->assertSame( 'How much is it?', $list['items'][0]['first_question'] );
+		$this->assertSame( 'j***@example.com', $list['items'][0]['visitor_email'], 'the list masks emails' );
+		$this->assertArrayNotHasKey( 'first_question', $list['items'][0], 'and carries no message text' );
 		$this->assertArrayNotHasKey( 'token_hash', $list['items'][0] );
+		$this->assertSame( 0, Changes::query( array() )['total'], 'listing isn\'t logged' );
 
 		$one = self::ability(
 			'flareo/conversation-get',
@@ -218,8 +221,15 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		);
 		$this->assertSame( array( 'Thanks' ), array_column( $two['messages'], 'body' ) );
 		$this->assertNull( $two['next_page'] );
+		$this->assertSame( 'jane.doe@example.com', $one['conversation']['visitor_email'], 'one conversation shows it' );
 		$this->assertSame( 'not_found', self::ability( 'flareo/conversation-get', array( 'uuid' => wp_generate_uuid4() ) )->get_error_code() );
-		$this->assertSame( 0, Changes::query( array() )['total'], 'reads aren\'t logged' );
+		$rows = Changes::query( array() );
+		$this->assertSame( 2, $rows['total'], 'each read of a transcript is an access row' );
+		$this->assertSame( 'flareo/conversation-get', $rows['items'][0]['ability'] );
+		$this->assertSame( (int) $a['id'], (int) $rows['items'][0]['object_id'] );
+		$this->assertSame( 'not_undoable', Tools::undo( (int) $rows['items'][0]['id'] )->get_error_code() );
+		$this->assertSame( '***', Chatbot_Tools::mask_email( 'nobody' ) );
+		$this->assertSame( '', Chatbot_Tools::mask_email( '' ) );
 	}
 
 	public function test_the_admin_right_is_checked_again_on_approval_and_undo(): void {
@@ -274,7 +284,7 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 
 		$same = self::ability( 'flareo/bot-settings-update', array( 'bot_name' => (string) Settings::get( 'bot_name' ) ) );
 		$this->assertFalse( $same['changed'] );
-		$this->assertSame( 0, Changes::query( array() )['total'], 'nothing changed: nothing logged' );
+		$this->assertSame( array( 'flareo/conversation-get' ), array_column( Changes::query( array() )['items'], 'ability' ), 'the save changed nothing: only the transcript read is logged' );
 		$schema = Tools::defs()['flareo/bot-settings-update']['properties'];
 		$this->assertSame( 60, $schema['greeting']['maxLength'] );
 		$this->assertSame( Settings::INSTRUCTIONS_MAX, $schema['instructions']['maxLength'] );
