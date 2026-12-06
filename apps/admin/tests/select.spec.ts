@@ -45,7 +45,7 @@ test( 'keyboard: arrows open and move, Enter picks, Escape keeps the value, lett
 
 test( 'search: label or id, any case, accents ignored, the match marked, the count spoken', async ( { page } ) => {
 	await big( page );
-	const t = page.locator( '#flareo-compatible-model' );
+	const t = page.locator( '#flareo-service-model' );
 	await t.click();
 	const s = page.locator( '.select__search' );
 	await expect( s ).toBeFocused();
@@ -67,7 +67,7 @@ test( 'search: label or id, any case, accents ignored, the match marked, the cou
 
 test( 'a typed model id is offered only on OpenAI-compatible @mobile', async ( { page } ) => {
 	await big( page );
-	const t = page.locator( '#flareo-compatible-model' );
+	const t = page.locator( '#flareo-service-model' );
 	await t.click();
 	await page.locator( '.select__search' ).fill( 'my-own/model-x' );
 	const custom = list( page ).locator( '.select__custom' );
@@ -92,7 +92,7 @@ test( 'a typed model id is offered only on OpenAI-compatible @mobile', async ( {
 
 test( '500 rows: windowed, grouped by vendor, and each keystroke filters in under 16 ms', async ( { page, browserName } ) => {
 	await big( page );
-	await page.locator( '#flareo-compatible-model' ).click();
+	await page.locator( '#flareo-service-model' ).click();
 	const rendered = await opts( page ).count();
 	expect( rendered ).toBeGreaterThan( 5 );
 	expect( rendered ).toBeLessThan( 60 ); // of 501
@@ -137,7 +137,7 @@ test( '500 rows: windowed, grouped by vendor, and each keystroke filters in unde
 test( 'phones: a bottom sheet with the field name and Close; the page behind does not scroll @mobile', async ( { page } ) => {
 	await page.setViewportSize( { width: 375, height: 740 } );
 	await big( page );
-	const t = page.locator( '#flareo-compatible-model' );
+	const t = page.locator( '#flareo-service-model' );
 	await t.click();
 	const sheet = page.locator( '.select__popover--sheet' );
 	await expect( sheet ).toBeVisible();
@@ -156,9 +156,9 @@ test( 'phones: a bottom sheet with the field name and Close; the page behind doe
 test( 'no axe violations, closed and open (with a search)', async ( { page } ) => {
 	await big( page );
 	const axe = () => new AxeBuilder( { page } ).include( '.select' ).withTags( [ 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa' ] ).analyze();
-	await expect( page.locator( '#flareo-compatible-model' ) ).toBeVisible();
+	await expect( page.locator( '#flareo-service-model' ) ).toBeVisible();
 	expect( ( await axe() ).violations ).toEqual( [] );
-	await page.locator( '#flareo-compatible-model' ).click();
+	await page.locator( '#flareo-service-model' ).click();
 	await page.locator( '.select__search' ).fill( 'model-00' );
 	await expect( opts( page ) ).not.toHaveCount( 0 );
 	expect( ( await axe() ).violations ).toEqual( [] );
@@ -168,7 +168,7 @@ test( 'forced colours: the active row and the match use system colours', async (
 	test.skip( browserName !== 'chromium', 'forced-colors emulation is Chromium only' );
 	await page.emulateMedia( { forcedColors: 'active' } );
 	await big( page );
-	await page.locator( '#flareo-compatible-model' ).click();
+	await page.locator( '#flareo-service-model' ).click();
 	await page.locator( '.select__search' ).fill( 'model' );
 	const row = list( page ).locator( '.select__option.is-active' );
 	await expect( row ).toHaveCSS( 'outline-style', 'solid' );

@@ -26,9 +26,10 @@ for ( const [ screen, current ] of [
 	} );
 }
 
-test( 'the setup view has no AI Chatbot tabs (it draws no top bar)', async ( { page } ) => {
+test( '1.0\'s #setup view forwards to the setup wizard', async ( { page } ) => {
+	await page.route( /page=flareo-setup/, ( r ) => r.fulfill( { contentType: 'text/html', body: '<title>wizard</title>' } ) );
 	await page.goto( '/?screen=settings#setup' );
-	await expect( nav( page ) ).toHaveCount( 0 );
+	await expect( page ).toHaveURL( /admin\.php\?page=flareo-setup$/ );
 } );
 
 test( 'links into the chatbot screens use the tab URL: Knowledge edit links and the Settings index hint', async ( { page } ) => {

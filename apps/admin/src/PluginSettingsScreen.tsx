@@ -10,7 +10,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { errorText, get, post } from './api';
-import { PROVIDER_LABELS } from './Providers';
+import { labelOf, modelOf } from './Providers';
 import type { McpApp, PluginData, ProviderId, ProviderInfo, SettingsResponse } from './types';
 import { AppNotices, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, showToast } from './ui';
 import { setupUrl } from './WizardScreen';
@@ -226,8 +226,8 @@ function useStatus( features: Features ): Record< Module, string > {
 				( [ s, p ] ) => {
 					const id = String( s.settings.provider || '' ) as ProviderId;
 					const info = p?.providers?.find( ( x ) => x.id === id );
-					const modelId = id === 'compatible' ? ( s.settings.compatible as { model?: string } | undefined )?.model ?? '' : String( s.settings[ `${ id }_model` as 'anthropic_model' ] ?? '' );
-					setChat( id && info ? { everyone: s.settings.admins_only === false, provider: PROVIDER_LABELS[ id ] ?? id, model: info.models?.find( ( m ) => m.id === modelId )?.label?.split( ':' )[ 0 ] ?? modelId } : { everyone: false, provider: '', model: '' } );
+					const modelId = modelOf( s.settings, id );
+					setChat( id && info ? { everyone: s.settings.admins_only === false, provider: info ? labelOf( info ) : id, model: info.models?.find( ( m ) => m.id === modelId )?.label?.split( ':' )[ 0 ] ?? modelId } : { everyone: false, provider: '', model: '' } );
 				},
 				() => setChat( false )
 			);

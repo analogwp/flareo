@@ -48,7 +48,7 @@ test( 'every visible Settings string goes through __() (pseudo-translation)', as
 	// texts shown as placeholders, colours, file names and the like. Inline markup splits a translated sentence
 	// into pieces, so only text nodes with no bracket anywhere in their element's sentence count.
 	const DATA = /^(#[0-9a-f]{3,8}|analogwp\.com|Posts|Pages|Docs|Integrations|Raj|Maya|admin|Editor|Author|Administrator|Up to date: .*|support@example\.com|https:\/\/.*)$/;
-	for ( const tab of [ 'chat-box', 'agent', 'human', 'setup' ] ) {
+	for ( const tab of [ 'chat-box', 'agent', 'human' ] ) { // #setup is the wizard now (1.1)
 		await go( page, `screen=settings&lang=pseudo#${ tab }` );
 		const left = await page.evaluate( ( dataSource ) => {
 			const data = new RegExp( dataSource );
