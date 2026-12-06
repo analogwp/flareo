@@ -39,7 +39,7 @@ final class Naming_Test extends Integration_Test_Case {
 		);
 		$this->assertSame(
 			array(
-				'name'    => 'Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents',
+				'name'    => 'Flareo AI – MCP Server & AI Chatbot with Claude, ChatGPT & other AI Agents',
 				'version' => P21_FLAREO_VERSION,
 				'domain'  => 'flareo',
 				'wp'      => '6.9',
