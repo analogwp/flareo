@@ -67,6 +67,7 @@ final class Plugin {
 	public static function register_routes(): void {
 		( new Rest\Providers_Controller() )->register_routes();
 		Rest\Plugin_Controller::routes();
+		Rest\Setup_Controller::routes();
 	}
 
 	/**

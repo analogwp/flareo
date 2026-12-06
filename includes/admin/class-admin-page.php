@@ -111,11 +111,15 @@ final class Admin_Page {
 			Bot_Icon::menu_icon(), // The Flareo AI mark, tinted by wp-admin.
 			81
 		);
+		// D9: after a new activation, the first visit here (the opt-in answered) goes to Setup once.
+		add_action( 'load-' . self::$screens['mcp'], array( Setup::class, 'maybe_redirect' ) );
 		add_submenu_page( self::SLUG, __( 'MCP Server', 'flareo' ), __( 'MCP Server', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
 		self::$screens['chatbot']   = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
 		self::$screens['providers'] = (string) add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
+		// Setup (D9): a page of its own, out of the menu.
+		self::$screens['setup'] = (string) add_submenu_page( '', __( 'Set up Flareo AI', 'flareo' ), '', 'manage_options', self::SETUP, array( self::class, 'render_setup' ) );
 		// Hidden pages (D10, D12): no menu item, the same capability. Each redirects before any output.
-		foreach ( array( self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
+		foreach ( array( self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
 			$hook = add_submenu_page( '', __( 'Flareo AI', 'flareo' ), '', 'manage_options', $hidden, '__return_null' );
 			if ( is_string( $hook ) ) {
 				add_action( 'load-' . $hook, array( self::class, 'redirect_hidden' ) );
@@ -125,7 +129,7 @@ final class Admin_Page {
 
 	/**
 	 * Where a hidden page goes: Knowledge and Conversations to their AI Chatbot tab (other query args kept;
-	 * a conversation's #/<uuid> stays in the browser), Setup to the chatbot's setup until the wizard (D9).
+	 * a conversation's #/<uuid> stays in the browser).
 	 */
 	public static function redirect_hidden(): void {
 		wp_safe_redirect( self::hidden_target() );
@@ -148,7 +152,7 @@ final class Admin_Page {
 		return match ( $page ) {
 			self::KNOWLEDGE     => self::url( self::CHATBOT, 'knowledge', $args ),
 			self::CONVERSATIONS => self::url( self::CHATBOT, 'conversations', $args ),
-			default             => self::url( self::CHATBOT, '', $args ) . '#setup',
+			default             => self::url( self::CHATBOT, '', $args ),
 		};
 	}
 
@@ -208,6 +212,29 @@ final class Admin_Page {
 		printf(
 			'<div class="wrap">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
 			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'providers' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
+			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		);
+		self::frame_script();
+	}
+
+	/** The Setup wizard's steps (?step=); none is the first. */
+	public static function setup_step(): string {
+		$step = isset( $_GET['step'] ) && is_string( $_GET['step'] ) ? sanitize_key( wp_unslash( $_GET['step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which step to show; no action.
+		return in_array( $step, Setup::STEPS, true ) ? $step : Setup::STEPS[0];
+	}
+
+	/**
+	 * Setup (D9, onboarding-spec §2): the wizard, Core, whatever the modules' state.
+	 */
+	public static function render_setup(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
+		printf(
+			'<div class="wrap"><hr class="wp-header-end">%4$s<div id="flareo-admin" data-screen="setup" data-step="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
+			esc_attr( self::setup_step() ),
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'setup' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
 			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		);
@@ -348,6 +375,11 @@ final class Admin_Page {
 				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
 				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			return '<div class="flareo-admin">' . $header . $body . '</div>'; // Not the AI Chatbot page: no page tabs.
+		} elseif ( 'setup' === $screen ) {
+			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+				. $title( __( 'Set up Flareo AI', 'flareo' ), __( 'Choose what Flareo AI does on this site. You can change everything later.', 'flareo' ) )
+				. '<div class="card__body">' . $rows( 6, __( 'Loading setup', 'flareo' ) ) . '</div></section></div>';
+			return '<div class="flareo-admin">' . $header . $body . '</div>'; // No page tabs.
 		} elseif ( 'mcp' === $screen ) {
 			$tabs = array(
 				'connect'   => __( 'Connect', 'flareo' ),
@@ -431,6 +463,10 @@ final class Admin_Page {
 				return array( '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' );
 			case 'providers':
 				return array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' );
+			case 'setup':
+				return Features::loaded( 'mcp' )
+					? array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' )
+					: array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers' );
 			case 'mcp':
 				return array(
 					'/p21-flareo/v1/admin/mcp',
@@ -453,6 +489,8 @@ final class Admin_Page {
 		$tab = '';
 		if ( ( self::$screens['providers'] ?? '' ) === $hook ) {
 			$screen = 'providers'; // Core (D12): whatever the chatbot's state.
+		} elseif ( ( self::$screens['setup'] ?? '' ) === $hook ) {
+			$screen = 'setup'; // Core (D9): whatever the modules' state.
 		} elseif ( ( self::$screens['mcp'] ?? '' ) === $hook && Features::loaded( 'mcp' ) ) {
 			$screen = 'mcp'; // The MCP module's screen; its off-state page needs no assets.
 			$tab    = self::mcp_tab();
@@ -494,6 +532,7 @@ final class Admin_Page {
 			'window.FlareoAdmin=' . wp_json_encode(
 				array(
 					'canManage'  => current_user_can( 'manage_options' ),
+					'userLogin'  => wp_get_current_user()->user_login, // MCP Server's WP-CLI step: wp mcp-adapter serve --user=<login>.
 					'adminUrl'   => admin_url( 'admin.php' ),
 					'homeUrl'    => home_url( '/' ),
 					'restRoot'   => esc_url_raw( rest_url( 'p21-flareo/v1/' ) ),
