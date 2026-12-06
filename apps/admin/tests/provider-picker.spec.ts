@@ -24,8 +24,7 @@ test( 'picking a model saves only the chatbot\'s choice, never a key', async ( {
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
-	const sent = await lastSave( page );
-	expect( sent ).toEqual( { anthropic_model: 'claude-sonnet-5-5' } );
+	await expect.poll( () => lastSave( page ) ).toEqual( { anthropic_model: 'claude-sonnet-5-5' } );
 } );
 
 test( 'with no provider set up: the empty state links to AI API Provider and Setup @mobile', async ( { page } ) => {
@@ -60,7 +59,7 @@ test( 'OpenAI-compatible: the model is typed or picked from the loaded list; onl
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
-	expect( ( await lastSave( page ) ).compatible.model ).toBe( 'mistral-large-latest' );
+	await expect.poll( async () => ( await lastSave( page ) )?.compatible ).toEqual( { model: 'mistral-large-latest' } ); // never the connection (400 moved_to_providers)
 	await expect( page.locator( '#flareo-preset' ) ).toHaveCount( 0 ); // the connection is on AI API Provider
 } );
 

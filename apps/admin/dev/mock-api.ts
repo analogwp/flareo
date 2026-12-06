@@ -254,12 +254,15 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			if ( t.length > 4000 ) throw fail( 400, 'invalid_setting', 'The instructions can be at most 4,000 characters.', 'instructions' );
 			settingsState.settings.instructions = t.trim() === '' || t.trim() === INSTRUCTIONS_DEFAULT.trim() ? '' : t;
 		}
-		// 1.1: keys and the compatible connection save only through /admin/providers/{id}; here only the
-		// chatbot's own choices (its model, its embedding model) are kept.
-		if ( body.compatible && typeof body.compatible === 'object' ) {
-			const c = body.compatible as Record< string, string >;
-			body.compatible = { ...st.compatible, ...( 'model' in c ? { model: c.model } : {} ), ...( 'embed_model' in c ? { embed_model: c.embed_model } : {} ) };
-		}
+		// 1.1 (WPD, PR 3): keys and the compatible connection save only through /admin/providers/{id}: a 400
+		// moved_to_providers names the first one sent. The chatbot's own model and embedding model still save here.
+		const moved = [ 'anthropic_key', 'openai_key', 'google_key', 'compatible_key' ].find( ( k ) => k in body ) ?? ( body.compatible && typeof body.compatible === 'object' ? [ 'preset', 'base_url', 'api_version', 'deployment' ].map( ( f ) => `compatible.${ f }` ).find( ( f ) => f.slice( 11 ) in ( body.compatible as object ) ) : undefined );
+		if ( moved ) throw fail( 400, 'moved_to_providers', 'Keys and connections are saved on AI API Provider.', moved );
+		// A provider that isn't set up can't be chosen; saving the current value again is never refused.
+		const notReady = ( id: unknown ) => typeof id === 'string' && [ 'anthropic', 'openai', 'google', 'compatible' ].includes( id ) && ! ( id === 'compatible' ? compatibleConfigured() : st[ id + '_key' ].set );
+		if ( 'provider' in body && body.provider !== st.provider && notReady( body.provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'provider' );
+		if ( 'embed_provider' in body && body.embed_provider !== st.embed_provider && notReady( body.embed_provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'embed_provider' );
+		if ( body.compatible && typeof body.compatible === 'object' ) body.compatible = { ...st.compatible, ...( body.compatible as object ) };
 		if ( typeof body.budget_month_usd === 'number' ) pluginState.budget_month_usd = body.budget_month_usd;
 		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = body.delete_on_uninstall;
 		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;

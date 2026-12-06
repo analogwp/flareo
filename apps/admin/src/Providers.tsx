@@ -128,7 +128,8 @@ function ModelSelect( { provider, info, s, set }: { provider: Exclude< ProviderI
 	);
 }
 
-/** The OpenAI-compatible model: typed, or picked from the list loaded in AI API Provider. Azure: the deployment. */
+/** The OpenAI-compatible model: typed, or picked from the list loaded in AI API Provider. Azure: the deployment.
+ *  Only `compatible.model` is sent: /admin/settings refuses the connection fields (400 moved_to_providers, 1.1). */
 function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; set: SetFn } ) {
 	const c = { preset: '', base_url: '', model: '', ...s.compatible };
 	const azure = ( info?.connection?.preset ?? c.preset ) === 'azure';
@@ -142,7 +143,7 @@ function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; 
 	const models = info?.models ?? [];
 	return (
 		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Type the model name, or start typing to pick from the service\'s list.', 'flareo' ) : __( 'Type the model name. "Load models" in AI API Provider fills a list to pick from.', 'flareo' ) }>
-			<input id="flareo-compatible-model" className="field__input field__input--wide" type="text" spellCheck={ false } list="flareo-compatible-models" value={ c.model } onChange={ ( e ) => set( 'compatible', { ...c, model: e.target.value.trim() } ) } />
+			<input id="flareo-compatible-model" className="field__input field__input--wide" type="text" spellCheck={ false } list="flareo-compatible-models" value={ c.model } onChange={ ( e ) => set( 'compatible', { model: e.target.value.trim() } as Settings[ 'compatible' ] ) } />
 			<datalist id="flareo-compatible-models">
 				{ models.map( ( m ) => (
 					<option key={ m.id } value={ m.id }>
