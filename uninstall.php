@@ -30,6 +30,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		}
 		delete_transient( 'p21_flareo_avatar_heal' );
 		delete_option( 'p21_flareo_avatar_lock' );
+		delete_option( 'p21_flareo_schema_lock' ); // Left only by a request that died while installing (1.0.1).
 		delete_option( 'p21_flareo_turnstile_tested' );
 		delete_metadata( 'user', 0, 'p21_flareo_dismissed_notices', '', true );
 		delete_metadata( 'user', 0, 'p21_flareo_review_ask', '', true );
