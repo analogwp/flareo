@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents
+ * Plugin Name:       Flareo AI – MCP Server & AI Chatbot with Claude, ChatGPT & other AI Agents
  * Plugin URI:        https://analogwp.com/flareo/
  * Description:       A chat box for your site: AI answers drawn only from your own content and knowledge base, with links, and a "talk to a person" path that emails your support address.
  * Version:           1.0.1

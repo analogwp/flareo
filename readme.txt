@@ -1,4 +1,4 @@
-=== Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents ===
+=== Flareo AI – MCP Server & AI Chatbot with Claude, ChatGPT & other AI Agents ===
 Contributors: analogwp, lushkant
 Tags: mcp, mcp-server, chatbot, ai-chatbot, knowledge-base
 Requires at least: 6.9
