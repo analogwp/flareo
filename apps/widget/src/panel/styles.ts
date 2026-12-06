@@ -164,8 +164,10 @@ a.flareo-src:hover{background:var(--flareo-surface-hover)}
 :focus{outline:none}
 [tabindex="-1"]:focus-visible{outline:none}
 
-.flareo-form{display:flex;flex-direction:column;gap:12px;margin:0 14px;padding:16px;border-radius:var(--flareo-radius-card);background:var(--flareo-surface);box-shadow:var(--flareo-shadow-card)}
-.flareo-body--home>.flareo-btn--block{width:auto;margin-inline:14px}
+.flareo-form{display:flex;flex-direction:column;gap:12px;margin:0 var(--flareo-gutter);padding:16px;border-radius:var(--flareo-radius-card);background:var(--flareo-surface);box-shadow:var(--flareo-shadow-card)}
+.flareo-body--home>.flareo-btn--block{width:auto;margin-inline:var(--flareo-gutter)}
+.flareo-footer>.flareo-btn--block{width:auto;margin:0 calc(2*var(--flareo-gutter)) 8px}
+:host([data-mode=fullscreen]) .flareo-footer>.flareo-btn--block{margin-inline:var(--flareo-gutter)}
 .flareo-field{display:flex;flex-direction:column;gap:5px}
 .flareo-label{font-size:var(--flareo-text-sm);font-weight:600}
 .flareo-input{display:block;width:100%;min-height:42px;padding:10px 12px;font:400 var(--flareo-text-md)/1.4 var(--flareo-font);color:var(--flareo-ink);background:var(--flareo-surface);border:1px solid var(--flareo-border-control);border-radius:var(--flareo-radius-input)}
