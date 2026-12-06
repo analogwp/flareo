@@ -212,9 +212,18 @@ final class Settings {
 			}
 		}
 		if ( (int) $all['choice_rev'] >= 1 ) {
-			// D30: the 1.1 choices, under the names every reader uses.
-			$all['provider']       = (string) $all['chat_provider'];
-			$all['embed_provider'] = (string) $all['chat_embed_provider'];
+			// D30: the 1.1 choices, under the names every reader uses. After a rollback, a choice 1.0.1 saved
+			// (its field no longer holds what 1.1 last left there) wins; its `compatible` is the migrated provider.
+			$to = (string) ( AI\Providers::store()['migrated']['to'] ?? '' );
+			foreach ( array(
+				'provider'       => 'chat_provider',
+				'embed_provider' => 'chat_embed_provider',
+			) as $v10 => $v11 ) {
+				$seen        = $all[ 'v10_' . $v10 ] ?? null;
+				$changed     = null !== $seen && (string) $all[ $v10 ] !== (string) $seen;
+				$value       = $changed ? (string) $all[ $v10 ] : (string) $all[ $v11 ];
+				$all[ $v10 ] = $changed && self::LEGACY === $value ? $to : $value;
+			}
 		}
 		return $all;
 	}
@@ -259,7 +268,7 @@ final class Settings {
 		$stored['chat_embed_provider'] = $embed;
 		$stored['provider_models']     = $models;
 		$stored['embed_models']        = $embeds;
-		update_option( self::OPTION, $stored, true );
+		update_option( self::OPTION, self::seen_v10( $stored ), true );
 		if ( $lost ) {
 			// The Notices class then asks the admin to choose a provider for the search index.
 			update_option( self::D30_EMBED_NOTICE, '1', false );
@@ -269,6 +278,43 @@ final class Settings {
 
 	/** D30: set when the migration had to clear the search index's provider (it has no embeddings API). */
 	public const D30_EMBED_NOTICE = 'p21_flareo_d30_embed_notice';
+
+	/**
+	 * Drop a deleted provider's model choices (its id is never reused, so this is tidiness).
+	 *
+	 * @param string $id Provider id.
+	 */
+	public static function forget_models( string $id ): void {
+		$stored = get_option( self::OPTION, false );
+		if ( ! is_array( $stored ) ) {
+			return;
+		}
+		$was = $stored;
+		foreach ( array( 'provider_models', 'embed_models' ) as $map ) {
+			if ( is_array( $stored[ $map ] ?? null ) ) {
+				unset( $stored[ $map ][ $id ] );
+			}
+		}
+		if ( $stored !== $was ) {
+			update_option( self::OPTION, $stored, true );
+			self::flush();
+		}
+	}
+
+	/** The 1.0 slot's id, as 1.0.1 stores it in `provider` / `embed_provider`. */
+	private const LEGACY = 'compatible';
+
+	/**
+	 * Remember what the 1.0 choice fields hold now, so a later change by 1.0.1 (after a rollback) shows.
+	 *
+	 * @param array<string, mixed> $stored Stored settings.
+	 * @return array<string, mixed>
+	 */
+	private static function seen_v10( array $stored ): array {
+		$stored['v10_provider']       = (string) ( $stored['provider'] ?? self::defaults()['provider'] );
+		$stored['v10_embed_provider'] = (string) ( $stored['embed_provider'] ?? '' );
+		return $stored;
+	}
 
 	/**
 	 * Clear a feature's provider choice straight in its stored settings (Settings::sanitize() refuses an
@@ -291,7 +337,7 @@ final class Settings {
 		if ( in_array( (string) ( $stored[ $field ] ?? '' ), self::V10_CHOICES, true ) ) {
 			$stored[ $field ] = $value;
 		}
-		update_option( self::OPTION, $stored, true );
+		update_option( self::OPTION, self::seen_v10( $stored ), true );
 		self::flush();
 	}
 
@@ -321,6 +367,12 @@ final class Settings {
 	public static function maybe_migrate(): void {
 		$rev = (int) get_option( self::REV_OPTION, 0 );
 		if ( $rev >= self::REV ) {
+			$stored = get_option( self::OPTION, false );
+			if ( is_array( $stored ) && ! isset( $stored['choice_rev'] ) && (int) ( AI\Providers::store()['rev'] ?? 0 ) >= 2 ) {
+				// Settings without the 1.1 choices on a migrated site (an older copy put back): point them again.
+				$to = (string) ( AI\Providers::store()['migrated']['to'] ?? '' );
+				self::migrate_d30_choices( $to, '' !== $to && AI\Providers::can( $to )['embed'] );
+			}
 			return;
 		}
 		$stored = get_option( self::OPTION, false );
@@ -827,7 +879,7 @@ Instructions:
 		if ( $changed ) {
 			AI\Providers::write( $changed );
 		}
-		update_option( self::OPTION, $clean, true );
+		update_option( self::OPTION, self::seen_v10( $clean ), true );
 		self::flush();
 		return self::all();
 	}
@@ -1205,6 +1257,9 @@ Instructions:
 			if ( ! class_exists( AI\Providers::class, false ) || ! AI\Providers::is_compat( $id ) ) {
 				return self::error( $name, __( 'Unknown AI provider.', 'flareo' ) );
 			}
+			if ( 'embed_models' === $name && '' !== $model && ! AI\Providers::can( $id )['embed'] ) {
+				return self::error( $name, __( 'This provider has no embeddings API.', 'flareo' ) );
+			}
 			if ( '' === $model ) {
 				unset( $out[ $id ] );
 				continue;
@@ -1218,14 +1273,39 @@ Instructions:
 	}
 
 	/**
+	 * A host that is (or resolves to) a link-local address: the cloud metadata service (169.254.169.254 and
+	 * the like) a base URL must never reach. Private LAN addresses stay allowed (a self-hosted model on
+	 * another machine is a normal set-up); the admin who sets the URL is trusted with those.
+	 *
+	 * @param string $host Host.
+	 */
+	public static function metadata_host( string $host ): bool {
+		$host = strtolower( trim( $host, '[]' ) );
+		if ( in_array( $host, array( 'metadata.google.internal', 'metadata', 'instance-data' ), true ) ) {
+			return true;
+		}
+		$ips = filter_var( $host, FILTER_VALIDATE_IP ) ? array( $host ) : (array) gethostbynamel( $host );
+		foreach ( $ips as $ip ) {
+			$ip = (string) $ip;
+			if ( str_starts_with( $ip, '169.254.' ) || 0 === stripos( $ip, 'fe80:' ) || 0 === stripos( $ip, 'fd00:ec2::' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The OpenAI-compatible profile (W4). The base URL is https, or http only to this server (Ollama,
 	 * LM Studio). Azure also needs a deployment and an api-version. Fields not sent stay as stored.
 	 *
 	 * @param mixed                $input   Value from the request.
 	 * @param array<string, mixed> $current Stored profile.
+	 * @param bool                 $fields  Name each error by its own field (base_url, test_model, …) rather than
+	 *                                      `compatible` (D30: the provider screens highlight the field).
 	 * @return array<string, string>|\WP_Error
 	 */
-	public static function clean_compatible( $input, array $current ) {
+	public static function clean_compatible( $input, array $current, bool $fields = false ) {
+		$at = static fn( string $field ): string => $fields ? $field : 'compatible';
 		if ( ! is_array( $input ) ) {
 			return self::error( 'compatible', __( 'The OpenAI-compatible settings are not valid.', 'flareo' ) );
 		}
@@ -1249,7 +1329,10 @@ Instructions:
 				$scheme = is_array( $parts ) ? strtolower( (string) ( $parts['scheme'] ?? '' ) ) : '';
 				$host   = is_array( $parts ) ? strtolower( (string) ( $parts['host'] ?? '' ) ) : '';
 				if ( '' === $host || ! ( 'https' === $scheme || ( 'http' === $scheme && self::is_loopback( $host ) ) ) || isset( $parts['query'] ) || isset( $parts['user'] ) ) {
-					return self::error( 'compatible', __( 'The base URL must be https (http only for this server, such as Ollama).', 'flareo' ) );
+					return self::error( $at( 'base_url' ), __( 'The base URL must be https (http only for this server, such as Ollama).', 'flareo' ) );
+				}
+				if ( self::metadata_host( $host ) ) {
+					return self::error( $at( 'base_url' ), __( 'That address is the server\'s own cloud metadata service, not an AI provider.', 'flareo' ) );
 				}
 			}
 			$out['base_url'] = '' === $url ? '' : esc_url_raw( $url, array( 'http', 'https' ) );
@@ -1258,7 +1341,7 @@ Instructions:
 			if ( array_key_exists( $field, $input ) ) {
 				$value = trim( (string) $input[ $field ] );
 				if ( '' !== $value && ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,150}$/', $value ) ) {
-					return self::error( 'compatible', __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
+					return self::error( $at( $field ), __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
 				}
 				$out[ $field ] = $value;
 			}
@@ -1266,7 +1349,7 @@ Instructions:
 		if ( array_key_exists( 'api_version', $input ) ) {
 			$version = trim( (string) $input['api_version'] );
 			if ( '' !== $version && ! preg_match( '/^\d{4}-\d{2}-\d{2}(-preview)?$/', $version ) ) {
-				return self::error( 'compatible', __( 'The Azure api-version looks like 2024-10-21.', 'flareo' ) );
+				return self::error( $at( 'api_version' ), __( 'The Azure api-version looks like 2024-10-21.', 'flareo' ) );
 			}
 			$out['api_version'] = $version;
 		}

@@ -49,7 +49,7 @@
 		{ "id": "perplexity", "label": "Perplexity", "base_url": "https://api.perplexity.ai", "needs_key": true, "stream_usage": false,
 			"embed": false },
 		{ "id": "azure", "label": "Azure OpenAI", "base_url": "", "needs_key": true, "stream_usage": true,
-			"embed": true },
+			"embed": false },
 		{ "id": "ollama", "label": "Ollama (this server)", "base_url": "http://localhost:11434/v1", "needs_key": false, "stream_usage": false,
 			"embed": true },
 		{ "id": "lmstudio", "label": "LM Studio (this server)", "base_url": "http://localhost:1234/v1", "needs_key": false, "stream_usage": false,

@@ -398,4 +398,71 @@ final class Providers_D30_Test extends Integration_Test_Case {
 		$this->settings( array( 'embed_models' => array( 'mistral' => '' ) ) );
 		$this->assertNull( \P21\Flareo\AI\Embeddings::current() );
 	}
+
+	public function test_a_choice_saved_by_1_0_1_after_a_rollback_wins(): void {
+		$this->an_openrouter_site();
+		Settings::maybe_migrate();
+		Settings::flush();
+		$this->assertSame( 'openrouter', Settings::get( 'provider' ) );
+
+		// 1.0.1 keeps unknown keys (sanitize() merges the stored array) and saves its own field.
+		$raw             = get_option( Settings::OPTION );
+		$raw['provider'] = 'openai';
+		update_option( Settings::OPTION, $raw );
+		Settings::flush();
+		$this->assertSame( 'openai', Settings::get( 'provider' ), 'the owner\'s choice made on 1.0.1' );
+
+		// Back to compatible on 1.0.1: the migrated provider.
+		$raw['provider']     = 'compatible';
+		$raw['v10_provider'] = 'mock';
+		update_option( Settings::OPTION, $raw );
+		Settings::flush();
+		$this->assertSame( 'openrouter', Settings::get( 'provider' ) );
+
+		// A 1.1 save records what the 1.0 field holds again.
+		$this->settings( array( 'provider' => 'mock' ) );
+		$this->assertSame( 'mock', Settings::get( 'provider' ) );
+		$this->assertSame( 'mock', get_option( Settings::OPTION )['v10_provider'] );
+	}
+
+	public function test_settings_without_the_1_1_choices_are_pointed_again(): void {
+		$this->an_openrouter_site();
+		Settings::maybe_migrate();
+		$raw = get_option( Settings::OPTION );
+		unset( $raw['choice_rev'], $raw['chat_provider'], $raw['chat_embed_provider'], $raw['provider_models'], $raw['embed_models'], $raw['v10_provider'], $raw['v10_embed_provider'] );
+		update_option( Settings::OPTION, $raw );
+		Settings::flush();
+		$this->assertSame( Settings::REV, (int) get_option( Settings::REV_OPTION ) );
+
+		Settings::maybe_migrate();
+		Settings::flush();
+		$this->assertSame( 'openrouter', Settings::get( 'provider' ) );
+		$this->assertSame( 'openai/gpt-5-mini', Settings::model( 'openrouter' ) );
+	}
+
+	public function test_review_guards_embeddings_names_and_addresses(): void {
+		$this->assertFalse( Providers::can( 'azure' )['embed'], 'Azure embeddings need another request shape: off in 1.1' );
+		$this->assertWPError( Settings::update( array( 'embed_models' => array( 'xai' => 'grok-embed' ) ) ), 'xAI has no embeddings API' );
+		$this->assertIsArray( Settings::update( array( 'embed_models' => array( 'xai' => '' ) ) ), 'clearing is always fine' );
+
+		foreach ( array( 'OpenAI', 'openrouter', 'Mistral' ) as $name ) {
+			$this->assertSame( 'duplicate_name', Providers::add_custom( $name, 'https://gw.example.com/v1' )->get_error_code(), $name );
+		}
+		$meta = Providers::add_custom( 'Meta', 'https://169.254.169.254/v1' );
+		$this->assertSame( 'base_url', $meta->get_error_data()['field'], 'the field the screen highlights' );
+		$plain = Providers::add_custom( 'Plain', 'http://example.com/v1' );
+		$this->assertSame( 'base_url', $plain->get_error_data()['field'] );
+		$this->assertSame( 'custom-1', Providers::add_custom( 'LAN box', 'https://192.168.1.50/v1' ), 'a self-hosted model on the LAN is fine' );
+
+		$this->settings(
+			array(
+				'provider_models' => array( 'custom-1' => 'm1' ),
+				'embed_models'    => array( 'custom-1' => 'e1' ),
+			)
+		);
+		$this->assertTrue( Providers::delete_custom( 'custom-1', true )['removed'] );
+		Settings::flush();
+		$this->assertArrayNotHasKey( 'custom-1', (array) Settings::get( 'provider_models' ) );
+		$this->assertArrayNotHasKey( 'custom-1', (array) Settings::get( 'embed_models' ) );
+	}
 }

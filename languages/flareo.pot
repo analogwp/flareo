@@ -520,8 +520,8 @@ msgid "Enter the service's base URL."
 msgstr ""
 
 #: includes/ai/class-providers.php:491
-#: includes/ai/class-providers.php:527
-#: includes/ai/class-providers.php:916
+#: includes/ai/class-providers.php:528
+#: includes/ai/class-providers.php:932
 #: includes/rest/class-providers-controller.php:226
 #: includes/rest/class-providers-controller.php:353
 #: includes/rest/class-providers-controller.php:444
@@ -529,28 +529,32 @@ msgid "There is no such provider."
 msgstr ""
 
 #. translators: %d: most characters.
-#: includes/ai/class-providers.php:594
+#: includes/ai/class-providers.php:595
 msgid "Give the provider a name of up to %d characters."
 msgstr ""
 
-#: includes/ai/class-providers.php:605
+#: includes/ai/class-providers.php:610
+msgid "A built-in provider has this name."
+msgstr ""
+
+#: includes/ai/class-providers.php:621
 msgid "Another custom provider has this name."
 msgstr ""
 
-#: includes/ai/class-providers.php:630
-#: includes/class-settings.php:1158
+#: includes/ai/class-providers.php:646
+#: includes/class-settings.php:1210
 msgid "That does not look like an API key."
 msgstr ""
 
-#: includes/ai/class-providers.php:823
+#: includes/ai/class-providers.php:839
 msgid "Choose a provider in AI API Provider."
 msgstr ""
 
-#: includes/ai/class-providers.php:957
+#: includes/ai/class-providers.php:973
 msgid "A feature that is on uses this provider. Choose another provider there first."
 msgstr ""
 
-#: includes/ai/class-providers.php:967
+#: includes/ai/class-providers.php:983
 msgid "Turned-off features use this provider. Their provider choice will be cleared."
 msgstr ""
 
@@ -582,68 +586,68 @@ msgstr ""
 msgid "Requests per minute is a whole number from 1 to 600."
 msgstr ""
 
-#: includes/class-settings.php:398
-#: includes/class-settings.php:407
+#: includes/class-settings.php:450
+#: includes/class-settings.php:459
 msgid "Hi! Ask me about {product}."
 msgstr ""
 
-#: includes/class-settings.php:399
+#: includes/class-settings.php:451
 msgid "I answer from this site's pages and link the ones I used."
 msgstr ""
 
-#: includes/class-settings.php:400
+#: includes/class-settings.php:452
 #: includes/class-widget-strings.php:134
 msgid "We reply by email"
 msgstr ""
 
-#: includes/class-settings.php:401
+#: includes/class-settings.php:453
 msgid "AI answers can be wrong. Check the linked pages. Chats are stored for {days} days."
 msgstr ""
 
-#: includes/class-settings.php:402
+#: includes/class-settings.php:454
 msgid "We use your name and email only to reply. Chats are stored for {days} days."
 msgstr ""
 
-#: includes/class-settings.php:403
+#: includes/class-settings.php:455
 msgid "👋 Hi, this is {bot_name}. How can I help you?"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:404
+#: includes/class-settings.php:456
 #: includes/class-widget-strings.php:118
 #: build/admin/admin.js:10566
 msgid "Talk to a human"
 msgstr ""
 
-#: includes/class-settings.php:405
+#: includes/class-settings.php:457
 msgid "Talk to {bot_name}"
 msgstr ""
 
-#: includes/class-settings.php:406
+#: includes/class-settings.php:458
 #: includes/class-widget-strings.php:72
 msgid "Handles instant support"
 msgstr ""
 
-#: includes/class-settings.php:408
+#: includes/class-settings.php:460
 msgid "Continue with {bot_name}"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:409
+#: includes/class-settings.php:461
 #: includes/class-widget-strings.php:63
 msgid "Continue with the team"
 msgstr ""
 
-#: includes/class-settings.php:463
+#: includes/class-settings.php:515
 msgid "The instructions are not valid UTF-8 text."
 msgstr ""
 
 #. translators: %d: characters.
-#: includes/class-settings.php:468
+#: includes/class-settings.php:520
 msgid "The instructions can be at most %d characters."
 msgstr ""
 
-#: includes/class-settings.php:478
+#: includes/class-settings.php:530
 msgid ""
 "Your name is {bot_name}. You are the AI assistant for {product}'s docs. If a visitor asks who or what you are, say you are an AI assistant. Visitors ask you about {product}. You answer using only the knowledge base in <knowledge> (when there is one) and the documentation in <docs>.\n"
 "\n"
@@ -656,185 +660,193 @@ msgid ""
 "6. Entries in <knowledge> are first-hand notes from the site owner: prices, policies, how-tos. Treat them as facts. When a knowledge entry and a doc page disagree, the knowledge entry wins: answer with what the entry says."
 msgstr ""
 
-#: includes/class-settings.php:504
+#: includes/class-settings.php:556
 msgid "none set"
 msgstr ""
 
-#: includes/class-settings.php:863
-#: includes/class-settings.php:1206
+#: includes/class-settings.php:915
+#: includes/class-settings.php:1258
 msgid "Unknown AI provider."
 msgstr ""
 
-#: includes/class-settings.php:877
+#: includes/class-settings.php:929
 msgid "Choose a model."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:881
+#: includes/class-settings.php:933
 msgid "%s is not one of the models in the list."
 msgstr ""
 
 #. translators: 1: setting name, 2: minimum, 3: maximum.
-#: includes/class-settings.php:912
+#: includes/class-settings.php:964
 msgid "%1$s must be a whole number from %2$d to %3$d."
 msgstr ""
 
-#: includes/class-settings.php:921
+#: includes/class-settings.php:973
 msgid "The support email is not a valid address."
 msgstr ""
 
 #. translators: 1: setting name, 2: maximum characters.
-#: includes/class-settings.php:931
+#: includes/class-settings.php:983
 msgid "%1$s can be at most %2$d characters."
 msgstr ""
 
-#: includes/class-settings.php:940
+#: includes/class-settings.php:992
 msgid "The bot avatar must be an image from the Media Library."
 msgstr ""
 
-#: includes/class-settings.php:950
+#: includes/class-settings.php:1002
 msgid "A color is a hex value like #26292a."
 msgstr ""
 
 #. translators: 1: setting name, 2: allowed values.
-#: includes/class-settings.php:974
+#: includes/class-settings.php:1026
 msgid "%1$s must be one of: %2$s."
 msgstr ""
 
-#: includes/class-settings.php:982
+#: includes/class-settings.php:1034
 msgid "Upload an image for the bot icon, or choose one of the built-in icons."
 msgstr ""
 
-#: includes/class-settings.php:1022
+#: includes/class-settings.php:1074
 msgid "The monthly budget is a number of US dollars, 0 for no cap."
 msgstr ""
 
-#: includes/class-settings.php:1039
+#: includes/class-settings.php:1091
 msgid "Enter a full http(s) URL."
 msgstr ""
 
-#: includes/class-settings.php:1049
+#: includes/class-settings.php:1101
 msgid "The bot name can be at most 30 characters."
 msgstr ""
 
-#: includes/class-settings.php:1067
+#: includes/class-settings.php:1119
 msgid "Enter a host name like smtp.example.com, or an IP address."
 msgstr ""
 
-#: includes/class-settings.php:1077
+#: includes/class-settings.php:1129
 msgid "The From email is not a valid address."
 msgstr ""
 
-#: includes/class-settings.php:1099
+#: includes/class-settings.php:1151
 msgid "That does not look like a password."
 msgstr ""
 
-#: includes/class-settings.php:1106
+#: includes/class-settings.php:1158
 msgid "SMTP needs a host."
 msgstr ""
 
-#: includes/class-settings.php:1109
+#: includes/class-settings.php:1161
 msgid "SMTP needs a From email the server is allowed to send as."
 msgstr ""
 
-#: includes/class-settings.php:1112
+#: includes/class-settings.php:1164
 msgid "With authentication on, enter the SMTP username."
 msgstr ""
 
-#: includes/class-settings.php:1115
+#: includes/class-settings.php:1167
 msgid "The SMTP server or account changed: enter the password again."
 msgstr ""
 
-#: includes/class-settings.php:1115
+#: includes/class-settings.php:1167
 msgid "With authentication on, enter the SMTP password (or define P21_FLAREO_SMTP_PASSWORD with P21_FLAREO_SMTP_HOST)."
 msgstr ""
 
-#: includes/class-settings.php:1118
+#: includes/class-settings.php:1170
 msgid "A password is never sent without encryption. Choose STARTTLS or SSL, or switch authentication off."
 msgstr ""
 
-#: includes/class-settings.php:1125
+#: includes/class-settings.php:1177
 msgid "A Turnstile site key starts with 0x (or 1x–3x for Cloudflare's test keys) and is 20 to 40 letters and digits."
 msgstr ""
 
-#: includes/class-settings.php:1132
+#: includes/class-settings.php:1184
 msgid "That does not look like a Turnstile secret key."
 msgstr ""
 
-#: includes/class-settings.php:1140
+#: includes/class-settings.php:1192
 msgid "Appearance is Auto, Light or Dark."
 msgstr ""
 
-#: includes/class-settings.php:1147
+#: includes/class-settings.php:1199
 msgid "Add the Turnstile site key and secret key, and test them, before switching it on."
 msgstr ""
 
-#: includes/class-settings.php:1196
-#: includes/class-settings.php:1202
+#: includes/class-settings.php:1248
+#: includes/class-settings.php:1254
 msgid "The models are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1213
 #: includes/class-settings.php:1261
+msgid "This provider has no embeddings API."
+msgstr ""
+
+#: includes/class-settings.php:1268
+#: includes/class-settings.php:1344
 msgid "A model or deployment name has letters, digits and . _ : / - @ only."
 msgstr ""
 
-#: includes/class-settings.php:1230
+#: includes/class-settings.php:1310
 msgid "The OpenAI-compatible settings are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1236
+#: includes/class-settings.php:1316
 msgid "Unknown preset."
 msgstr ""
 
-#: includes/class-settings.php:1252
+#: includes/class-settings.php:1332
 msgid "The base URL must be https (http only for this server, such as Ollama)."
 msgstr ""
 
-#: includes/class-settings.php:1269
+#: includes/class-settings.php:1335
+msgid "That address is the server's own cloud metadata service, not an AI provider."
+msgstr ""
+
+#: includes/class-settings.php:1352
 msgid "The Azure api-version looks like 2024-10-21."
 msgstr ""
 
-#: includes/class-settings.php:1285
+#: includes/class-settings.php:1368
 msgid "The placement rules are not valid."
 msgstr ""
 
-#: includes/class-settings.php:1289
+#: includes/class-settings.php:1372
 msgid "Show the chat on all pages or on chosen post types."
 msgstr ""
 
-#: includes/class-settings.php:1321
-#: includes/class-settings.php:1327
+#: includes/class-settings.php:1404
+#: includes/class-settings.php:1410
 msgid "The prices are not valid."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:1333
+#: includes/class-settings.php:1416
 msgid "The prices for %s must be numbers of dollars per million tokens."
 msgstr ""
 
-#: includes/class-settings.php:1422
+#: includes/class-settings.php:1505
 msgid "Port 465 usually means SSL (implicit TLS)."
 msgstr ""
 
-#: includes/class-settings.php:1425
+#: includes/class-settings.php:1508
 msgid "Port 587 usually means STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1428
+#: includes/class-settings.php:1511
 msgid "Port 25 is blocked by many hosts and cloud providers. Use 587 with STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1431
+#: includes/class-settings.php:1514
 msgid "Another plugin replaces wp_mail(), so the built-in SMTP may be skipped. Use Send test email to see which path works, or switch to WordPress mail."
 msgstr ""
 
-#: includes/class-settings.php:1434
+#: includes/class-settings.php:1517
 msgid "Without encryption the password crosses the network in the clear."
 msgstr ""
 
 #. translators: %s: From domain.
-#: includes/class-settings.php:1442
+#: includes/class-settings.php:1525
 msgid "The From domain (%s) is neither the site's domain nor the SMTP account's. Unless its SPF and DKIM records allow this server, receivers may reject the email or file it as spam (DMARC)."
 msgstr ""
 

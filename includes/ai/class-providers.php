@@ -439,7 +439,7 @@ final class Providers {
 		if ( is_wp_error( $name ) ) {
 			return $name;
 		}
-		$url = Settings::clean_compatible( array( 'base_url' => $base_url ), array() );
+		$url = Settings::clean_compatible( array( 'base_url' => $base_url ), array(), true );
 		if ( is_wp_error( $url ) ) {
 			return $url;
 		}
@@ -508,6 +508,7 @@ final class Providers {
 			unset( $live[ $id ] );
 			update_option( Registry::LIVE_OPTION, $live, false );
 		}
+		Settings::forget_models( $id );
 		return array(
 			'removed' => true,
 			'cleared' => $cleared,
@@ -534,7 +535,7 @@ final class Providers {
 		if ( 'azure' !== self::preset_of( $id ) ) {
 			unset( $input['api_version'], $input['deployment'] );
 		}
-		$clean = Settings::clean_compatible( array_map( 'strval', $input ), array_intersect_key( $item, array_flip( array( 'base_url', 'api_version', 'deployment', 'test_model' ) ) ) );
+		$clean = Settings::clean_compatible( array_map( 'strval', $input ), array_intersect_key( $item, array_flip( array( 'base_url', 'api_version', 'deployment', 'test_model' ) ) ), true );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
@@ -592,6 +593,21 @@ final class Providers {
 				'invalid_setting',
 				/* translators: %d: most characters. */
 				sprintf( __( 'Give the provider a name of up to %d characters.', 'flareo' ), self::NAME_MAX ),
+				array(
+					'status' => 400,
+					'field'  => 'name',
+				)
+			);
+		}
+		$taken = array();
+		foreach ( array_merge( self::NATIVE, self::PRESETS ) as $id ) {
+			$taken[] = mb_strtolower( self::label( $id ) ); // "OpenAI", "Mistral": a custom one can't pose as a built-in one.
+			$taken[] = $id;
+		}
+		if ( in_array( mb_strtolower( $name ), $taken, true ) ) {
+			return new \WP_Error(
+				'duplicate_name',
+				__( 'A built-in provider has this name.', 'flareo' ),
 				array(
 					'status' => 400,
 					'field'  => 'name',
