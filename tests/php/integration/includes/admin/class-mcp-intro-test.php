@@ -77,7 +77,7 @@ final class Mcp_Intro_Test extends Integration_Test_Case {
 		$this->assertCount( 1, $notice );
 		$n = $notice[0];
 		$this->assertSame( 'New in Flareo AI 1.1: MCP Server', $n['title'] );
-		$this->assertSame( 'Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', $n['text'] );
+		$this->assertSame( 'Let Claude, ChatGPT, Grok Build and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', $n['text'] );
 		$this->assertTrue( $n['dismissible'] );
 		$this->assertSame( array( 'Connect your AI app', 'Turn off MCP' ), array_column( $n['choices'], 'label' ) );
 		foreach ( $n['choices'] as $choice ) {
