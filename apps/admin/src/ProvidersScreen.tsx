@@ -221,7 +221,7 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 							</button>
 						) }
 						{ id === 'compatible' && <LoadModels info={ info } dirty={ dirty } azure={ conn.preset === 'azure' } onLoaded={ ( models ) => onSaved( { ...info, models }, sprintf( /* translators: %s: number of models. */ __( '%s models loaded.', 'flareo' ), String( models.length ) ) ) } /> }
-						<TestButton id={ id } dirty={ dirty } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel } />
+						<TestButton id={ id } dirty={ dirty } model={ pickedModel } needsModel={ id === 'compatible' && conn.preset !== 'azure' && !! saved.base_url && ! pickedModel && ! saved.test_model } />
 					</div>
 					<div role="status" aria-live="polite">
 						{ error && <Notice kind="danger">{ error }</Notice> }
