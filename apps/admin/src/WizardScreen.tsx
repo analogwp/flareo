@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { adminPage, chatbotUrl, errorText, get, post, providersUrl } from './api';
 import { AdapterCard, adapterBlocks } from './AdapterCard';
-import { CodeBlock, CopyField, Step, mcpUrl } from './McpScreen';
+import { ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
+import { mcpUrl } from './McpScreen';
 import { PROVIDER_LABELS, pickable } from './Providers';
 import type { McpApp, McpState, ProviderId, ProviderInfo, ProviderTest, SettingsResponse } from './types';
 import { Icon, LoadError, Modal, Notice, Shell, SkeletonRows } from './ui';
@@ -317,109 +318,6 @@ function FeaturesStep( { heading, modules, stepOf, onDone, onSkip }: { heading: 
 
 /* ------------------------------------------------------------------ 2 · MCP Server */
 
-type Platform = 'claude-web' | 'chatgpt' | 'claude-desktop' | 'claude-code' | 'cursor' | 'windsurf' | 'vscode' | 'cli';
-const PLATFORMS: [ Platform, string, string ][] = [
-	[ 'claude-web', 'Claude.ai', __( 'web', 'flareo' ) ],
-	[ 'chatgpt', 'ChatGPT', __( 'web', 'flareo' ) ],
-	[ 'claude-desktop', 'Claude Desktop', __( 'app', 'flareo' ) ],
-	[ 'claude-code', 'Claude Code', __( 'terminal', 'flareo' ) ],
-	[ 'cursor', 'Cursor', __( 'editor', 'flareo' ) ],
-	[ 'windsurf', 'Windsurf', __( 'editor', 'flareo' ) ],
-	[ 'vscode', 'VS Code', __( 'editor', 'flareo' ) ],
-	[ 'cli', 'WP-CLI', __( 'local sites', 'flareo' ) ],
-];
-const PLATFORM_KEY = 'flareo-setup-platform';
-const APPROVE_LINE = __( 'This site opens and asks you to approve. Check the app\'s name and your user, then choose Approve.', 'flareo' );
-
-/** The site's domain without dots or "www", for the server's name in an app's config (example: acme). */
-const siteSlug = ( url: string ) => {
-	try {
-		return new URL( url ).hostname.replace( /^www\./, '' ).split( '.' ).slice( 0, -1 ).join( '' ).replace( /[^a-z0-9-]/gi, '' ).toLowerCase() || 'site';
-	} catch {
-		return 'site';
-	}
-};
-
-function PlatformSteps( { platform, url, login }: { platform: Platform; url: string; login: string } ) {
-	const slug = siteSlug( url );
-	const json = ( o: unknown ) => JSON.stringify( o, null, 2 );
-	const copy = __( 'Copy', 'flareo' );
-	switch ( platform ) {
-		case 'claude-web':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'In Claude.ai, open <path>Settings → Connectors → Add custom connector</path>.', 'flareo' ) } />
-					<Step text={ __( 'Paste the MCP server URL, then choose Add.', 'flareo' ) } />
-					<Step text={ APPROVE_LINE } />
-				</ol>
-			);
-		case 'chatgpt':
-			return (
-				<>
-					<Notice kind="info">{ __( 'ChatGPT can make changes only on Business, Enterprise and Edu plans. Other plans can read your site.', 'flareo' ) }</Notice>
-					<ol className="steps">
-						<Step text={ __( 'In ChatGPT, open <path>Settings → Plugins</path> and add a custom MCP server.', 'flareo' ) } />
-						<Step text={ __( 'Paste the MCP server URL, then choose Connect.', 'flareo' ) } />
-						<Step text={ APPROVE_LINE } />
-					</ol>
-				</>
-			);
-		case 'claude-desktop':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'In Claude Desktop, open <path>Settings → Connectors → Add custom connector</path>.', 'flareo' ) } />
-					<Step text={ __( 'Paste the MCP server URL, then choose Add.', 'flareo' ) } />
-					<Step text={ APPROVE_LINE } />
-				</ol>
-			);
-		case 'claude-code':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'Run this in your terminal:', 'flareo' ) }>
-						<CodeBlock code={ `claude mcp add --transport http ${ slug } ${ url }` } label={ copy } />
-					</Step>
-					<Step text={ __( 'Start Claude Code and run /mcp. Your browser opens this site to approve.', 'flareo' ) } />
-				</ol>
-			);
-		case 'cursor':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'Add this to ~/.cursor/mcp.json:', 'flareo' ) }>
-						<CodeBlock code={ json( { mcpServers: { [ slug ]: { url } } } ) } label={ copy } />
-					</Step>
-					<Step text={ __( 'Cursor shows the server under <path>Settings → MCP</path>. Choose Connect, then approve on this site.', 'flareo' ) } />
-				</ol>
-			);
-		case 'windsurf':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'Add this to ~/.codeium/windsurf/mcp_config.json:', 'flareo' ) }>
-						<CodeBlock code={ json( { mcpServers: { [ slug ]: { serverUrl: url } } } ) } label={ copy } />
-					</Step>
-					<Step text={ __( 'Refresh the MCP servers in Windsurf, then approve on this site.', 'flareo' ) } />
-				</ol>
-			);
-		case 'vscode':
-			return (
-				<ol className="steps">
-					<Step text={ __( 'Add this to .vscode/mcp.json in your project:', 'flareo' ) }>
-						<CodeBlock code={ json( { servers: { [ slug ]: { type: 'http', url } } } ) } label={ copy } />
-					</Step>
-					<Step text={ __( 'Choose Start above the server in the file, then approve on this site.', 'flareo' ) } />
-				</ol>
-			);
-		default:
-			return (
-				<ol className="steps">
-					<Step text={ __( 'For local and development sites. Run this on the server:', 'flareo' ) }>
-						<CodeBlock code={ `wp mcp-adapter serve --server=flareo --user=${ login }` } label={ copy } />
-					</Step>
-					<Step text={ __( 'Set it as your app\'s STDIO command. The app acts as the user you name after --user.', 'flareo' ) } />
-				</ol>
-			);
-	}
-}
-
 /** Polls the connected apps while the step is open: every 3 s for 2 min, then every 10 s, and stops after 10 min. */
 function useNewApp( on: boolean ): McpApp | null {
 	const [ found, setFound ] = useState< McpApp | null >( null );
@@ -459,14 +357,7 @@ function useNewApp( on: boolean ): McpApp | null {
 function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurnedOff }: { heading: HeadingRef; data: SetupData; stepOf: [ number, number ]; onBack: () => void; onNext: ( how: 'done' | 'skip' ) => void; onConnected: ( a: McpApp ) => void; onTurnedOff: () => void } ) {
 	const [ mcp, setMcp ] = useState< McpState | null >( null );
 	const [ error, setError ] = useState( '' );
-	const [ platform, setPlatform ] = useState< Platform >( () => {
-		try {
-			const v = window.localStorage.getItem( PLATFORM_KEY ) as Platform | null;
-			return v && PLATFORMS.some( ( p ) => p[ 0 ] === v ) ? v : 'claude-web';
-		} catch {
-			return 'claude-web';
-		}
-	} );
+	const [ platform, pick ] = usePlatform();
 	const [ confirmOff, setConfirmOff ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	useEffect( () => {
@@ -477,14 +368,6 @@ function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurned
 	useEffect( () => {
 		if ( app ) onConnected( app );
 	}, [ app, onConnected ] );
-	const pick = ( p: Platform ) => {
-		setPlatform( p );
-		try {
-			window.localStorage.setItem( PLATFORM_KEY, p );
-		} catch {
-			// Private mode: remembered for this page only.
-		}
-	};
 	const turnOff = async () => {
 		setBusy( true );
 		try {
@@ -539,23 +422,7 @@ function McpStep( { heading, data, stepOf, onBack, onNext, onConnected, onTurned
 							<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Claude Code, Cursor, Windsurf, VS Code or WP-CLI, or turn on HTTPS.', 'flareo' ) }
 						</Notice>
 					) }
-					<fieldset className="field">
-						<legend className="field__label">{ __( 'Pick your app', 'flareo' ) }</legend>
-						<div className="platforms" role="radiogroup" aria-label={ __( 'Pick your app', 'flareo' ) }>
-							{ PLATFORMS.map( ( [ id, name, kind ] ) => (
-								<label key={ id } className={ `platform${ platform === id ? ' is-on' : '' }` }>
-									<input className="platform__input" type="radio" name="flareo-setup-platform" checked={ platform === id } onChange={ () => pick( id ) } />
-									<span className="client__avatar" aria-hidden="true">
-										{ name.charAt( 0 ) }
-									</span>
-									<span>
-										{ name }
-										<small>{ kind }</small>
-									</span>
-								</label>
-							) ) }
-						</div>
-					</fieldset>
+					<ConnectPicker platform={ platform } onPick={ pick } name="flareo-setup-platform" />
 					<PlatformSteps platform={ platform } url={ mcp.url } login={ data.user.login } />
 					<div className="live" role="status">
 						{ app ? (
