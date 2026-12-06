@@ -159,11 +159,11 @@ final class Mcp_Module_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( '<div class="wrap"><hr class="wp-header-end">', $html );
 		$this->assertStringContainsString( 'flareo-legacy-hash', $html, 'the 1.0 hashes still forward' );
 		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Change log<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'changes' ) );
-		$this->assertStringNotContainsString( 'Approvals', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'connect' ), 'D18: no Approvals tab' );
-		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ), 'an old link opens Connect' );
-		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Connect<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'nope' ) );
-		$this->assertSame( 'connect', \P21\Flareo\Admin\Admin_Page::mcp_tab() );
-		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps', '/p21-flareo/v1/admin/mcp/others' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'connect' ) );
+		$this->assertStringNotContainsString( 'Approvals', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'mcp' ), 'D18: no Approvals tab' );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">MCP Server<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'approvals' ), 'an old link opens MCP Server' );
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">MCP Server<', \P21\Flareo\Admin\Admin_Page::skeleton( 'mcp', 'nope' ) );
+		$this->assertSame( 'mcp', \P21\Flareo\Admin\Admin_Page::mcp_tab(), 'D19: MCP on, no tab: MCP Server' );
+		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/apps' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'mcp' ), 'D19: the others block moved to Context' );
 		$this->assertSame( array( '/p21-flareo/v1/admin/mcp', '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' ), \P21\Flareo\Admin\Admin_Page::preload_paths( 'mcp', 'changes' ) );
 
 		global $submenu;

@@ -162,7 +162,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
 		$slugs = array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 );
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS, Admin_Page::SETTINGS ), $slugs ); // D15: Settings, Core, stays with every module off.
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::CONTEXT, Admin_Page::SETTINGS ), $slugs ); // D19: Connections and Context are Core. D15: Settings, Core, stays with every module off.
 
 		foreach ( array( '', 'knowledge', 'conversations' ) as $page ) {
 			$_GET['tab'] = $page;

@@ -133,6 +133,7 @@ require_once __DIR__ . '/includes/rest/class-providers-controller.php';
 require_once __DIR__ . '/includes/rest/class-plugin-controller.php';
 require_once __DIR__ . '/includes/admin/class-setup.php';
 require_once __DIR__ . '/includes/rest/class-setup-controller.php';
+require_once __DIR__ . '/includes/rest/class-context-controller.php';
 require_once __DIR__ . '/includes/admin/class-bot-icon.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';

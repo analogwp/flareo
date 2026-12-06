@@ -123,14 +123,10 @@ final class Plugin_Controller_Test extends Integration_Test_Case {
 	}
 
 	public function test_the_providers_screen_frame(): void {
-		$html = Admin_Page::skeleton( 'providers' );
-		$this->assertStringContainsString( 'AI API Provider', $html );
-		$this->assertStringNotContainsString( 'plugin__pagenav', $html, 'no AI Chatbot tabs' );
+		$html = Admin_Page::skeleton( 'mcp', 'providers' ); // D19: Connections → API Providers.
+		$this->assertStringContainsString( 'tabs__tab tabs__tab--current">API Providers<', $html );
+		$this->assertStringNotContainsString( '>Knowledge<', $html, 'no AI Chatbot tabs' );
 		$this->assertStringContainsString( 'columns__aside', $html, 'the side panel the screen draws' );
-		$this->assertSame( array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'providers' ) );
-		ob_start();
-		Admin_Page::render_providers();
-		$out = (string) ob_get_clean();
-		$this->assertStringContainsString( 'data-screen="providers"', $out );
+		$this->assertSame( array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'mcp', 'providers' ) );
 	}
 }
