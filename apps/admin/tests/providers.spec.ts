@@ -3,6 +3,7 @@
 // blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget (/admin/plugin); Plugin data moved to Settings (D15).
 // Keys never go to /admin/settings. Built admin.js against dev/mock-api.ts.
 import { expect, test, type Page } from '@playwright/test';
+import { choose, valuesOf } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=mcp&tab=providers${ query }` );
@@ -126,10 +127,10 @@ test( 'removing an unused key asks first; Cancel sends nothing', async ( { page 
 test( 'OpenAI-compatible: a preset fills the base URL; the connection and key save together; Load models', async ( { page } ) => {
 	await open( page );
 	const c = section( page, 'compatible' );
-	const presets = await page.locator( '#flareo-preset option' ).evaluateAll( ( o ) => o.map( ( x ) => ( x as HTMLOptionElement ).value ) );
-	expect( presets ).toEqual( [ '', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ] );
+	const presets = await valuesOf( page.locator( '#flareo-preset' ) );
+	expect( presets ).toEqual( [ 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ] );
 	await expect( c.getByRole( 'button', { name: 'Load models' } ) ).toBeDisabled(); // no saved address
-	await page.locator( '#flareo-preset' ).selectOption( 'mistral' );
+	await choose( page.locator( '#flareo-preset' ), 'mistral' );
 	await expect( page.locator( '#flareo-base-url' ) ).toHaveValue( 'https://api.mistral.ai/v1' );
 	await page.locator( '#flareo-key-compatible' ).fill( 'mk-abcd' );
 	await c.getByRole( 'button', { name: 'Save' } ).click();
@@ -147,7 +148,7 @@ test( 'OpenAI-compatible, used by no feature: Test asks for a model, then tests 
 	await c.getByRole( 'button', { name: 'Test connection' } ).click();
 	await expect( c.locator( '.provider__result' ) ).toHaveText( 'Fill in the base URL first.' );
 
-	await page.locator( '#flareo-preset' ).selectOption( 'openrouter' );
+	await choose( page.locator( '#flareo-preset' ), 'openrouter' );
 	await page.locator( '#flareo-key-compatible' ).fill( 'or-test-not-real' );
 	await c.getByRole( 'button', { name: 'Save' } ).click();
 	await expect( c.getByText( 'Not used by any feature yet' ) ).toBeVisible();
@@ -156,9 +157,9 @@ test( 'OpenAI-compatible, used by no feature: Test asks for a model, then tests 
 	await expect( c.locator( '.provider__result' ) ).not.toContainText( 'base URL' );
 
 	await c.getByRole( 'button', { name: 'Load models' } ).click();
-	const pick = c.getByLabel( 'Model to test with' );
-	await expect( pick ).toHaveValue( 'mistral-large-latest' ); // the first listed
-	await pick.selectOption( 'mistral-small-latest' );
+	const pick = c.locator( '#flareo-test-model' );
+	await expect( pick ).toHaveAttribute( 'data-value', 'mistral-large-latest' ); // the first listed
+	await choose( pick, 'mistral-small-latest' );
 	await c.getByRole( 'button', { name: 'Test connection' } ).click();
 	await expect( c.locator( '.notice--success' ) ).toContainText( 'Connected. The provider answered in' );
 	expect( ( await posts( page, '/admin/providers/compatible/test' ) ).map( ( x ) => x.data ) ).toEqual( [ undefined, undefined, { model: 'mistral-small-latest' } ] );
@@ -170,29 +171,29 @@ test( 'built-in providers test their default model while no feature uses them', 
 		const s = section( page, id );
 		await s.getByRole( 'button', { name: 'Test connection' } ).click();
 		await expect( s.locator( '.notice--success' ) ).toContainText( 'Connected.' );
-		await expect( s.getByLabel( 'Model to test with' ) ).toHaveCount( 0 );
+		await expect( s.locator( '#flareo-test-model' ) ).toHaveCount( 0 );
 	}
 	expect( ( await posts( page, '/test' ) ).map( ( x ) => x.data ) ).toEqual( [ undefined, undefined, undefined ] );
 } );
 
 test( 'OpenAI-compatible: Azure asks for the deployment and API version; Ollama needs no key; http only for this machine', async ( { page } ) => {
 	await open( page );
-	await page.locator( '#flareo-preset' ).selectOption( 'azure' );
+	await choose( page.locator( '#flareo-preset' ), 'azure' );
 	await expect( page.locator( '#flareo-base-url' ) ).toHaveValue( '' );
 	await expect( page.locator( '#flareo-deployment' ) ).toBeVisible();
 	await expect( page.locator( '#flareo-api-version' ) ).toHaveAttribute( 'placeholder', '2024-10-21' );
 	await expect( section( page, 'compatible' ).getByRole( 'button', { name: 'Load models' } ) ).toHaveCount( 0 );
-	await page.locator( '#flareo-preset' ).selectOption( 'ollama' );
+	await choose( page.locator( '#flareo-preset' ), 'ollama' );
 	await expect( page.getByText( 'This service runs on your own server and needs no key.' ) ).toBeVisible();
 	await expect( page.locator( '#flareo-key-compatible' ) ).toBeVisible(); // still possible, optional
-	await page.locator( '#flareo-preset' ).selectOption( 'custom' );
+	await choose( page.locator( '#flareo-preset' ), 'custom' );
 	await expect( page.getByText( 'This service runs on your own server and needs no key.' ) ).toHaveCount( 0 );
 	await page.locator( '#flareo-base-url' ).fill( 'http://example.com/v1' );
 	await section( page, 'compatible' ).getByRole( 'button', { name: 'Save' } ).click();
 	await expect( section( page, 'compatible' ).getByText( 'The base URL must be https' ) ).toBeVisible();
 	// Discard goes back to what is saved.
 	await section( page, 'compatible' ).getByRole( 'button', { name: 'Discard' } ).click();
-	await expect( page.locator( '#flareo-preset' ) ).toHaveValue( '' );
+	await expect( page.locator( '#flareo-preset' ) ).toHaveAttribute( 'data-value', '' );
 	await expect( page.locator( '#flareo-base-url' ) ).toHaveValue( '' );
 } );
 

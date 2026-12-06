@@ -6,6 +6,7 @@
 // With MCP Server off the registry isn't loaded (D11): an off card, and no other-plugins block.
 // The abilities are the mock's example data (dev/mock-api.ts), not the real registry.
 import { expect, test, type Page } from '@playwright/test';
+import { choose, optionsOf } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=context${ query }` );
@@ -295,11 +296,20 @@ test( 'D24 375: the Category select replaces the chips; choosing one narrows the
 	await page.setViewportSize( { width: 375, height: 812 } );
 	await open( page );
 	await expect( nav( page ) ).toBeHidden();
-	const select = page.getByLabel( 'Category' );
+	const select = page.locator( '#flareo-ab-cat' ); // the D16 Select
 	await expect( select ).toBeVisible();
-	await expect( select.locator( 'option' ) ).toHaveCount( 12 );
-	await expect( select.locator( 'option' ).first() ).toHaveText( 'All (17)' );
-	await select.selectOption( 'seo' );
+	await expect( select ).toHaveAccessibleName( 'Category All (17)' ); // the label and the value, as a native select
+	await expect( select ).toHaveAttribute( 'data-value', 'all' );
+	const labels = await optionsOf( select );
+	expect( labels ).toHaveLength( 12 );
+	expect( labels[ 0 ] ).toBe( 'All (17)' );
+	// Each plugin is an indented sub-row under Other plugins.
+	await select.click();
+	const subs = page.locator( '[role="listbox"] .select__option--sub' );
+	await expect( subs ).not.toHaveCount( 0 );
+	expect( await subs.evaluateAll( ( els ) => els.every( ( el ) => el.previousElementSibling?.matches( '.select__option--sub, [data-value="other"]' ) ) ) ).toBe( true );
+	await page.keyboard.press( 'Escape' );
+	await choose( select, 'seo' );
 	await expect( head( page ) ).toHaveText( 'SEO1 ability' );
 	await expect( page ).toHaveURL( /cat=seo/ );
 	for ( const w of [ 375, 320 ] ) {

@@ -21,6 +21,7 @@ import {
 import type { KnowledgeEntry, KnowledgeImportResult, KnowledgeList } from './types';
 import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, Toast, Toggle, focusOpener } from './ui';
 import { IndexPanelView, LeftOutNotice, useIndexStatus } from './IndexStatus';
+import { Select } from './Select';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 type Status = 'all' | 'active' | 'draft';
@@ -259,12 +260,19 @@ export function KnowledgeScreen() {
 												void applyBulk( bulk, selected );
 											} }
 										>
-											<select className="field__select" aria-label={ __( 'Bulk actions', 'flareo' ) } value={ bulk } onChange={ ( e ) => setBulk( e.target.value as Bulk ) }>
-												<option value="">{ __( 'Bulk actions', 'flareo' ) }</option>
-												<option value="activate">{ __( 'Make active', 'flareo' ) }</option>
-												<option value="draft">{ __( 'Move to draft', 'flareo' ) }</option>
-												<option value="delete">{ __( 'Delete', 'flareo' ) }</option>
-											</select>
+											<Select
+												id="flareo-bulk"
+												label={ __( 'Bulk actions', 'flareo' ) }
+												ariaLabel={ __( 'Bulk actions', 'flareo' ) }
+												value={ bulk }
+												onChange={ ( v ) => setBulk( v as Bulk ) }
+												options={ [
+													{ value: '', label: __( 'Bulk actions', 'flareo' ) },
+													{ value: 'activate', label: __( 'Make active', 'flareo' ) },
+													{ value: 'draft', label: __( 'Move to draft', 'flareo' ) },
+													{ value: 'delete', label: __( 'Delete', 'flareo' ) },
+												] }
+											/>
 											<button className="button" type="submit" disabled={ busy || ! bulk || ! selected.length }>
 												{ __( 'Apply', 'flareo' ) }
 											</button>

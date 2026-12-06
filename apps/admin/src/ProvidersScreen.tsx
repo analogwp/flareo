@@ -10,6 +10,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
+import { Select, modelOptions } from './Select';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
 import { LoadError, MakerCard, Modal, Notice, Row, Sections, SkeletonRows, Spinner } from './ui';
 
@@ -187,13 +188,7 @@ function ProviderSection( { info, onSaved }: { info: ProviderInfo; onSaved: ( it
 				</Row>
 				{ testable.length > 0 && (
 					<Row label={ __( 'Model to test with', 'flareo' ) } htmlFor="flareo-test-model" hint={ __( 'Only for Test connection. Each feature picks its own model.', 'flareo' ) }>
-						<select id="flareo-test-model" className="field__select field__input--wide" value={ pickedModel } onChange={ ( e ) => setTestModel( e.target.value ) }>
-							{ testable.map( ( m ) => (
-								<option key={ m.id } value={ m.id }>
-									{ m.label || m.id }
-								</option>
-							) ) }
-						</select>
+						<Select id="flareo-test-model" width="wide" label={ __( 'Model to test with', 'flareo' ) } searchPlaceholder={ __( 'Search models…', 'flareo' ) } value={ pickedModel } onChange={ setTestModel } options={ modelOptions( testable.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) } />
 					</Row>
 				) }
 				<Row label="">
@@ -325,22 +320,18 @@ function ConnectionRows( { info, conn, setConn }: { info: ProviderInfo; conn: Co
 	return (
 		<>
 			<Row label={ __( 'Service', 'flareo' ) } htmlFor="flareo-preset" hint={ __( 'Any service with an OpenAI-style chat API. A preset fills in its address.', 'flareo' ) }>
-				<select
+				<Select
 					id="flareo-preset"
-					className="field__select field__input--wide"
+					width="wide"
+					label={ __( 'Service', 'flareo' ) }
 					value={ conn.preset }
-					onChange={ ( e ) => {
-						const p = presets.find( ( x ) => x.id === e.target.value );
-						change( { preset: e.target.value, base_url: p ? p.base_url : conn.base_url } );
+					placeholder={ __( 'Choose a service', 'flareo' ) }
+					onChange={ ( v ) => {
+						const p = presets.find( ( x ) => x.id === v );
+						change( { preset: v, base_url: p ? p.base_url : conn.base_url } );
 					} }
-				>
-					<option value="">{ __( 'Choose a service…', 'flareo' ) }</option>
-					{ presets.map( ( p ) => (
-						<option key={ p.id } value={ p.id }>
-							{ p.label }
-						</option>
-					) ) }
-				</select>
+					options={ presets.map( ( p ) => ( { value: p.id, label: p.label } ) ) }
+				/>
 			</Row>
 			<Row label={ __( 'Base URL', 'flareo' ) } htmlFor="flareo-base-url" hint={ azure ? __( 'Your Azure resource, for example https://NAME.openai.azure.com', 'flareo' ) : __( 'https only; http only for a server on this machine (Ollama, LM Studio).', 'flareo' ) }>
 				<input id="flareo-base-url" className="field__input field__input--wide" type="url" inputMode="url" spellCheck={ false } placeholder="https://" value={ conn.base_url } onChange={ ( e ) => change( { base_url: e.target.value.trim() } ) } />

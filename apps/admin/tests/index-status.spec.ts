@@ -2,6 +2,7 @@
 // the retrieval mode (whole site / hybrid / keyword) and why, embedding progress while a rebuild runs (polled), and
 // Rebuild now. Built admin.js against dev/mock-api.ts (each status GET moves a running rebuild on by a quarter).
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './helpers/select';
 
 /** The save bar is sticky at the bottom: bring it into view first (Chromium on a phone otherwise hits the content under it). */
 const save = async ( p: Page ) => {
@@ -78,8 +79,8 @@ test( 'Settings → Chatbot: the short status, Search and Embeddings save', asyn
 	await expect( status ).toContainText( 'Anthropic has no embeddings API' );
 	await expect( status.locator( '.facts' ) ).toHaveCount( 0 ); // compact
 	await expect( page.locator( '.plugin__body' ).getByRole( 'link', { name: 'Knowledge' } ).first() ).toHaveAttribute( 'href', /admin\.php\?page=flareo-chatbot&tab=knowledge$/ );
-	await page.locator( '#flareo-retrieval' ).selectOption( 'whole' );
-	await page.locator( '#flareo-embed' ).selectOption( 'openai' );
+	await choose( page.locator( '#flareo-retrieval' ), 'whole' );
+	await choose( page.locator( '#flareo-embed' ), 'openai' );
 	await save( page );
 	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
 	expect( sent ).toMatchObject( { retrieval: 'whole', embed_provider: 'openai' } );
@@ -98,14 +99,19 @@ test( 'D6: "Always the whole site" is greyed out over the limit, with the reason
 	await page.goto( '/?screen=settings&index=toolarge#agent' );
 	const select = page.locator( '#flareo-retrieval' );
 	await expect( select ).toBeVisible();
-	const whole = select.locator( 'option[value="whole"]' );
-	await expect( whole ).toBeDisabled();
+	await select.click();
+	const whole = page.locator( '[role="listbox"] [role="option"][data-value="whole"]' );
+	await expect( whole ).toHaveAttribute( 'aria-disabled', 'true' );
 	await expect( whole ).toHaveText( 'Always the whole site (too large)' );
+	await whole.click( { force: true } ); // can't be chosen: the list stays open
+	await expect( whole ).toBeVisible();
+	await page.keyboard.press( 'Escape' );
+	await expect( whole ).toHaveCount( 0 );
 	const why = 'Your content is too large to send whole (about 128,400 tokens; the limit is 40,000), so each question gets the best-matching sections.';
 	await expect( page.locator( '#flareo-whole-why' ) ).toHaveText( why );
 	await expect( select ).toHaveAttribute( 'aria-describedby', 'flareo-whole-why' );
 	// Another choice saves; the server would refuse whole (400 invalid_setting on retrieval).
-	await select.selectOption( 'auto' );
+	await choose( select, 'auto' );
 	await save( page );
 	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
 	expect( sent.retrieval ).toBe( 'auto' );
@@ -116,7 +122,9 @@ test( 'D6: "Always the whole site" is greyed out over the limit, with the reason
 
 test( 'D6: under the limit (or an older server without whole_allowed) the option is available', async ( { page } ) => {
 	await page.goto( '/?screen=settings#agent' );
-	await expect( page.locator( '#flareo-retrieval option[value="whole"]' ) ).toBeEnabled();
+	await page.locator( '#flareo-retrieval' ).click();
+	await expect( page.locator( '[role="listbox"] [role="option"][data-value="whole"]' ) ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	await page.keyboard.press( 'Escape' );
 	await expect( page.locator( '#flareo-whole-why' ) ).toHaveCount( 0 );
 	await expect( page.locator( '#flareo-retrieval' ) ).not.toHaveAttribute( 'aria-describedby', /.+/ );
 } );

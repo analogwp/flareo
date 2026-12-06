@@ -3,6 +3,7 @@
 // against the in-memory REST mock (dev/mock-api.ts). Desktop engines run everything; phones run @mobile.
 //   FLAREO_SHOTS=<dir> also saves screenshots.
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './helpers/select';
 import { mkdirSync } from 'node:fs';
 
 const shots = process.env.FLAREO_SHOTS;
@@ -216,20 +217,24 @@ test( 'Delete: confirm modal as drawn; Cancel keeps it, Delete removes it @mobil
 	await expect( page.locator( '.views' ) ).toContainText( 'All (5)' );
 } );
 
+// Unchosen it is just "Bulk actions"; after a pick the name has the value too ("Bulk actions Make active").
+const bulk = ( p: Page ) => p.getByRole( 'button', { name: /^Bulk actions( |$)/ } );
+
 test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply needs a choice and a selection', async ( { page } ) => {
 	await open( page );
 	const apply = page.getByRole( 'button', { name: 'Apply' } );
 	await expect( apply ).toBeDisabled();
 	await page.getByRole( 'checkbox', { name: 'Select WooCommerce support' } ).check();
 	await page.getByRole( 'checkbox', { name: 'Select Shipping times' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'activate' );
+	await expect( bulk( page ) ).toHaveAccessibleName( 'Bulk actions' ); // not "Bulk actions Bulk actions"
+	await choose( bulk( page ), 'activate' );
 	await apply.click();
 	await expect( toast( page ) ).toContainText( '2 entries made active.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (5)' );
 	expect( ( await calls( page ) ).find( ( c ) => c.path.endsWith( '/bulk' ) )?.data.action ).toBe( 'activate' );
 	// Select all → Move to draft.
 	await page.getByRole( 'checkbox', { name: 'Select all' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'draft' );
+	await choose( bulk( page ), 'draft' );
 	await apply.click();
 	await expect( toast( page ) ).toContainText( '6 entries moved to draft.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (0)' );
@@ -237,7 +242,7 @@ test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply ne
 	// Delete two, confirmed.
 	await page.getByRole( 'checkbox', { name: 'Select Refund policy' } ).check();
 	await page.getByRole( 'checkbox', { name: 'Select Unsafe sample' } ).check();
-	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'delete' );
+	await choose( bulk( page ), 'delete' );
 	await apply.click();
 	const m = page.getByRole( 'dialog', { name: 'Delete 2 entries?' } );
 	await expect( m ).toContainText( 'The chatbot stops using them at once.' );

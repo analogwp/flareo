@@ -152,6 +152,11 @@ const REGISTRY: Record< string, object[] > = {
 	google: [ { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', context: 1000000, ...price( 0.1, 0.4 ) }, { id: 'gemini-3.5-pro', label: 'Gemini 3.5 Pro', context: 1000000, ...price( 1.25, 10 ) } ],
 };
 let liveCompatible: object[] = [];
+// D16 tests: an OpenRouter-sized list (500 "vendor/model" ids, accents in some labels).
+if ( q.get( 'models' ) === '500' ) {
+	const vendors = [ 'anthropic', 'openai', 'google', 'mistralai', 'meta-llama', 'qwen', 'deepseek', 'cohere', 'x-ai', 'nousresearch' ];
+	liveCompatible = Array.from( { length: 500 }, ( _, i ) => ( { id: `${ vendors[ i % 10 ] }/model-${ String( i ).padStart( 3, '0' ) }`, label: i === 7 ? 'Café Crème 7B' : `Model ${ String( i ).padStart( 3, '0' ) }`, context: 8000 * ( 1 + ( i % 16 ) ), price: null, price_source: 'unknown' } ) );
+}
 const compatibleReady = () => {
 	const c = st.compatible;
 	const preset = PRESETS.find( ( x ) => x.id === c.preset );

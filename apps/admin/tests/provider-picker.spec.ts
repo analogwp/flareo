@@ -2,12 +2,13 @@
 // Provider (plus the local test provider), then the provider's models. It never renders a key field. With none set up:
 // an empty state linking to AI API Provider and Setup. A chosen provider that lost its key stays, marked, with a warning.
 import { expect, test, type Page } from '@playwright/test';
+import { choose, valuesOf } from './helpers/select';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=settings${ query }#agent` );
 	await expect( p.locator( '.card__section-title', { hasText: 'Connection' } ) ).toBeVisible();
 };
-const options = ( p: Page ) => p.locator( '#flareo-provider option' ).evaluateAll( ( o ) => o.map( ( x ) => ( x as HTMLOptionElement ).value ) );
+const options = ( p: Page ) => valuesOf( p.locator( '#flareo-provider' ) );
 const lastSave = async ( p: Page ) => ( await p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
 
 test( 'lists only providers that are set up, plus the local test provider; no key field anywhere @mobile', async ( { page } ) => {
@@ -15,12 +16,17 @@ test( 'lists only providers that are set up, plus the local test provider; no ke
 	expect( await options( page ) ).toEqual( [ 'anthropic', 'mock' ] );
 	await expect( page.locator( '.plugin__body input[type="password"]' ) ).toHaveCount( 0 );
 	await expect( page.getByRole( 'link', { name: 'Add or change providers and keys in Connections → API Providers →' } ) ).toHaveAttribute( 'href', /admin\.php\?page=flareo&tab=providers$/ );
-	await expect( page.locator( '#flareo-model option' ).first() ).toHaveText( 'Claude Haiku 5.5 (claude-haiku-5-5) · $1 / $5' );
+	// D16: a model row is the label, its id, and the price at the right.
+	await page.locator( '#flareo-model' ).click();
+	const first = page.locator( '[role="listbox"] [role="option"]' ).first();
+	await expect( first.locator( '.select__label' ) ).toHaveText( 'Claude Haiku 5.5' );
+	await expect( first.locator( '.select__id' ) ).toHaveText( 'claude-haiku-5-5' );
+	await expect( first.locator( '.select__meta' ) ).toContainText( '$1 / $5' );
 } );
 
 test( 'picking a model saves only the chatbot\'s choice, never a key', async ( { page } ) => {
 	await open( page, '&keys=anthropic' );
-	await page.locator( '#flareo-model' ).selectOption( 'claude-sonnet-5-5' );
+	await choose( page.locator( '#flareo-model' ), 'claude-sonnet-5-5' );
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
@@ -37,16 +43,17 @@ test( 'with no provider set up: the empty state links to AI API Provider and Set
 	await expect( page.locator( '#flareo-model' ) ).toHaveCount( 0 );
 } );
 
-test( 'no provider chosen yet: "Choose a provider…" and no model row', async ( { page } ) => {
+test( 'no provider chosen yet: "Choose a provider" and no model row', async ( { page } ) => {
 	await open( page, '&provider=none' );
-	await expect( page.locator( '#flareo-provider' ) ).toHaveValue( '' );
-	expect( await options( page ) ).toEqual( [ '', 'mock' ] );
+	await expect( page.locator( '#flareo-provider' ) ).toHaveAttribute( 'data-value', '' );
+	await expect( page.locator( '#flareo-provider .select__value' ) ).toHaveText( 'Choose a provider' ); // SMM: no ellipsis
+	expect( await options( page ) ).toEqual( [ 'mock' ] );
 	await expect( page.locator( '#flareo-model' ) ).toHaveCount( 0 );
 } );
 
 test( 'a chosen provider without a key stays listed as "not set up", with a warning', async ( { page } ) => {
 	await open( page, '&provider=openai' );
-	await expect( page.locator( '#flareo-provider option:checked' ) ).toHaveText( 'OpenAI (not set up)' );
+	await expect( page.locator( '#flareo-provider .select__value' ) ).toHaveText( 'OpenAI (not set up)' );
 	await expect( page.locator( '.notice', { hasText: 'OpenAI has no key any more' } ) ).toHaveClass( /notice--warning/ );
 } );
 
@@ -54,8 +61,8 @@ test( 'OpenAI-compatible: the model is typed or picked from the loaded list; onl
 	await open( page, '&keys=compat-saved' );
 	expect( await options( page ) ).toContain( 'compatible' );
 	const model = page.locator( '#flareo-compatible-model' );
-	await expect( model ).toHaveValue( 'mistral-small-latest' );
-	await model.fill( 'mistral-large-latest' );
+	await expect( model ).toHaveAttribute( 'data-value', 'mistral-small-latest' );
+	await choose( model, 'mistral-large-latest' );
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
@@ -65,7 +72,7 @@ test( 'OpenAI-compatible: the model is typed or picked from the loaded list; onl
 
 test( 'Setup\'s key goes to the provider store, then the chatbot points at it', async ( { page } ) => {
 	await page.goto( '/?screen=settings#setup' );
-	await page.locator( '#flareo-setup-provider' ).selectOption( 'anthropic' );
+	await choose( page.locator( '#flareo-setup-provider' ), 'anthropic' );
 	await page.locator( '#flareo-setup-key' ).fill( 'sk-ant-test-9z9z' );
 	await page.getByRole( 'button', { name: 'Continue' } ).click();
 	await expect( page.getByRole( 'heading', { name: 'What should the chatbot answer from?' } ) ).toBeVisible();
