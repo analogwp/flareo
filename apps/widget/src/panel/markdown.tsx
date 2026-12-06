@@ -1,5 +1,6 @@
 // Safe Markdown subset for AI answers: paragraphs, headings (as bold lines), lists,
-// bold (** only: _ is common inside words and code), inline code, fenced code, links. Output is Preact vnodes whose text is always a text node.
+// bold (** only: _ is common inside words and code), italics (*text* only, never inside a word; 1.0.1), inline code,
+// fenced code, links. Output is Preact vnodes whose text is always a text node.
 // Nothing here uses innerHTML or dangerouslySetInnerHTML; raw HTML in the answer shows as literal text.
 import type { ComponentChildren, VNode } from 'preact';
 import type { Source } from '../types';
@@ -46,7 +47,9 @@ function scopedHref(raw: string, scope?: LinkScope): string | null {
 /** J1 (JS audit): links from answers and sources send no Referer, no opener, and no ranking credit. */
 export const REL = 'noopener noreferrer nofollow';
 
-const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(https?:\/\/[^\s<>()\[\]"'\\]+[^\s<>()\[\]"'\\.,;:!?])/g;
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(https?:\/\/[^\s<>()\[\]"'\\]+[^\s<>()\[\]"'\\.,;:!?])|(\*[^\s*](?:[^*\n]*[^\s*])?\*)/g;
+/** 1.0.1 item 7: a star next to one of these isn't emphasis (a*b*c, 2*3*4, **x** leftovers). */
+const IN_WORD = /[\p{L}\p{N}_*]/u;
 
 /** A4: a citation chip. A source with a URL is a link (same tab, like every link here); a knowledge entry is a label. */
 export function Cite({ src }: { src: Source }): VNode {
@@ -93,12 +96,21 @@ export function inline(text: string, key = 'i', scope?: LinkScope, cites?: Map<n
 	let n = 0;
 	// Code is never touched: an [n] inside `code` stays literal.
 	const plain = (s: string) => out.push(...withCites(s, `${key}p${n}`, cites));
-	for (const m of text.matchAll(INLINE)) {
-		const at = m.index ?? 0;
+	// Its own copy per call: inline() recurses, and exec() keeps its place in lastIndex.
+	const re = new RegExp(INLINE);
+	for (let m = re.exec(text); m; m = re.exec(text)) {
+		const at = m.index;
+		// *italic* only between non-word characters (CommonMark's rule for *, simplified): else the star stays text
+		// and the scan goes on from the next character, so a later match there is still found.
+		if (m[7] && (IN_WORD.test(text.charAt(at - 1)) || IN_WORD.test(text.charAt(at + m[0].length)))) {
+			re.lastIndex = at + 1;
+			continue;
+		}
 		if (at > last) plain(text.slice(last, at));
 		const k = `${key}${n++}`;
 		if (m[1]) out.push(<code key={k}>{m[1].slice(1, -1)}</code>);
 		else if (m[2]) out.push(<strong key={k}>{inline(m[2].slice(2, -2), k, scope, cites)}</strong>);
+		else if (m[7]) out.push(<em key={k}>{inline(m[7].slice(1, -1), k, scope, cites)}</em>);
 		else if (m[3]) {
 			const href = scopedHref(m[5], scope);
 			out.push(href ? <a key={k} href={href} rel={REL}>{m[4]}</a> : m[4]);
