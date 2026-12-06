@@ -229,13 +229,13 @@ export function Notice( { kind = 'info', children }: { kind?: NoticeKind; childr
 }
 
 /** Transient result of an action (BIOS toast), gone after a few seconds. */
-export function Toast( { text, onDone }: { text: string; onDone: () => void } ) {
+export function Toast( { text, onDone, kind = 'success' }: { text: string; onDone: () => void; kind?: 'success' | 'danger' } ) {
 	useEffect( () => {
 		const t = window.setTimeout( onDone, 4000 );
 		return () => window.clearTimeout( t );
 	}, [ text, onDone ] );
 	return (
-		<div className="toast toast--success" role="status">
+		<div className={ `toast toast--${ kind }` } role={ kind === 'danger' ? 'alert' : 'status' }>
 			<span className="toast__message">{ text }</span>
 			<button className="toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'flareo' ) } onClick={ onDone }>
 				<Icon name="x" />

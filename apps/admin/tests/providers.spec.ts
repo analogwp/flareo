@@ -1,6 +1,6 @@
 // 1.1 (D8, D10, PR 3): the AI API Provider page (Core) holds every key and connection: the key by source (wp-config.php,
 // saved here, Connectors), the OpenAI-compatible connection, "Used by", Test and Load models. Removing a key in use is
-// blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget and Plugin data (/admin/plugin).
+// blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget (/admin/plugin); Plugin data moved to Settings (D15).
 // Keys never go to /admin/settings. Built admin.js against dev/mock-api.ts.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -187,23 +187,23 @@ test( 'OpenAI-compatible saved key: a new host says the key will be removed', as
 	await expect( note ).toHaveCount( 0 );
 } );
 
-test( 'budget and Plugin data save to /admin/plugin (Core), not /admin/settings @mobile', async ( { page } ) => {
+test( 'the budget saves to /admin/plugin (Core), not /admin/settings; Plugin data is no longer here @mobile', async ( { page } ) => {
 	await open( page, '&usage=budget' );
 	const meter = page.locator( '#flareo-budget-state' );
 	await expect( meter ).toHaveClass( /progress--warning/ );
 	await expect( meter.getByRole( 'progressbar' ) ).toHaveAttribute( 'aria-valuenow', '92' );
 	await page.locator( '#flareo-budget' ).fill( '20' );
 	await expect( meter ).not.toHaveClass( /progress--warning/ );
-	await page.getByRole( 'checkbox', { name: /Delete all Flareo AI data/ } ).check( { force: true } );
+	await expect( page.getByRole( 'checkbox', { name: /Delete all Flareo AI data/ } ) ).toHaveCount( 0 );
 	const save = page.getByRole( 'button', { name: 'Save changes' } );
 	await save.scrollIntoViewIfNeeded();
 	await save.click();
-	expect( ( await posts( page, '/admin/plugin' ) ).pop()?.data ).toEqual( { budget_month_usd: 20, delete_on_uninstall: true } );
+	expect( ( await posts( page, '/admin/plugin' ) ).pop()?.data ).toEqual( { budget_month_usd: 20 } );
 	expect( await posts( page, '/admin/settings' ) ).toEqual( [] );
 	await expect( save ).toBeDisabled();
 } );
 
-test( 'Plugin data that fails to load shows the reason and "Try again"; the providers still work', async ( { page } ) => {
+test( 'the budget card that fails to load shows the reason and "Try again"; the providers still work', async ( { page } ) => {
 	await open( page, '&plugin=fail&preload=0' );
 	await expect( page.locator( '[data-provider]' ) ).toHaveCount( 4 );
 	const alert = page.getByRole( 'alert' ).filter( { hasText: 'critical error' } );

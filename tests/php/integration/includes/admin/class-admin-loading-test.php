@@ -102,6 +102,7 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	public function test_the_paths_match_what_the_app_asks_for(): void {
 		$this->assertSame( array( '/p21-flareo/v1/admin/settings', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/usage' ), Admin_Page::preload_paths( 'settings' ) );
 		$this->assertSame( array( '/p21-flareo/v1/admin/knowledge?page=1&per_page=20&search=&status=all', '/p21-flareo/v1/admin/index/status' ), Admin_Page::preload_paths( 'knowledge' ) );
+		$this->assertSame( array( '/p21-flareo/v1/features', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'plugin-settings' ), 'D15 Settings' );
 		$this->assertSame( array(), Admin_Page::preload_paths( 'unknown' ) );
 	}
 
@@ -169,6 +170,8 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'tabs__tab--current">Knowledge<', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading entries"', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading conversations"', Admin_Page::skeleton( 'conversations' ) );
+		$this->assertStringContainsString( 'aria-label="Loading settings"', Admin_Page::skeleton( 'plugin-settings' ) );
+		$this->assertStringNotContainsString( 'plugin__pagenav', Admin_Page::skeleton( 'plugin-settings' ), 'D15 Settings has no page tabs' );
 		$this->assertStringContainsString( 'This screen couldn&#039;t load.', Admin_Page::failed_notice() );
 	}
 }

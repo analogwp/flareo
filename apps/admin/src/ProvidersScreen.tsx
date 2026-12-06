@@ -11,7 +11,7 @@ import { chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { PROVIDER_LABELS, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import type { CompatibleProfile, KeyStatus, PluginData, ProviderId, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { AppNotices, LoadError, MakerCard, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, LoadError, MakerCard, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast } from './ui';
 
 type Connection = Omit< CompatibleProfile, 'model' | 'embed_model' >;
 const NO_CONNECTION: Connection = { preset: '', base_url: '', api_version: '', deployment: '' };
@@ -486,10 +486,10 @@ function LoadModels( { info, dirty, azure, onLoaded }: { info: ProviderInfo; dir
 
 /* ------------------------------------------------- budget and plugin data */
 
-/** The site's monthly budget (every feature that calls a provider) and Plugin data, saved to /admin/plugin (Core). */
+/** The site's monthly budget (every feature that calls a provider), saved to /admin/plugin (Core). Plugin data moved to Settings (D15). */
 function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 	const [ data, setData ] = useState< PluginData | null >( null );
-	const [ draft, setDraft ] = useState< Partial< Pick< PluginData, 'budget_month_usd' | 'delete_on_uninstall' > > >( {} );
+	const [ draft, setDraft ] = useState< Partial< Pick< PluginData, 'budget_month_usd' > > >( {} );
 	const [ error, setError ] = useState( '' );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -516,7 +516,7 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 		<section className="card card--flush" aria-labelledby="flareo-plugin-title">
 			<div className="card__header">
 				<h2 className="card__title" id="flareo-plugin-title">
-					{ __( 'Budget and plugin data', 'flareo' ) }
+					{ __( 'Monthly budget', 'flareo' ) }
 				</h2>
 			</div>
 			<div className="card__body card__body--sections">
@@ -533,7 +533,6 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 				) : (
 					<Sections>
 						<div className="stack">
-							<h3 className="card__section-title">{ __( 'Monthly budget', 'flareo' ) }</h3>
 							<div className="settings">
 								<Row
 									label={ __( 'Budget', 'flareo' ) }
@@ -556,19 +555,6 @@ function PluginCard( { onSaved }: { onSaved: ( text: string ) => void } ) {
 										<span className="setting__note">{ __( 'USD per month', 'flareo' ) }</span>
 									</div>
 									<BudgetMeter budget={ v.budget_month_usd } spent={ v.spent_month_usd } />
-								</Row>
-							</div>
-						</div>
-						<div className="stack">
-							<h3 className="card__section-title">{ __( 'Plugin data', 'flareo' ) }</h3>
-							<div className="settings">
-								<Row label={ __( 'On delete', 'flareo' ) }>
-									<Toggle
-										label={ __( 'Delete all Flareo AI data when the plugin is deleted', 'flareo' ) }
-										hint={ __( 'Chats, knowledge entries, settings and connected apps, for every feature, on or off. This cannot be undone. Off: they stay for a reinstall. API keys are always deleted', 'flareo' ) }
-										checked={ v.delete_on_uninstall }
-										onChange={ ( on ) => setDraft( ( d ) => ( { ...d, delete_on_uninstall: on } ) ) }
-									/>
 								</Row>
 							</div>
 						</div>
