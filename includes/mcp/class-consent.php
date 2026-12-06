@@ -31,7 +31,7 @@ final class Consent {
 			header( "Content-Security-Policy: frame-ancestors 'none'" );
 			header( 'Referrer-Policy: no-referrer' );
 		}
-		$post = 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' );
+		$post = 'post' === sanitize_key( wp_unslash( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ); // sanitize_key lowercases.
 		$q    = self::query( $post );
 		$req  = self::validate( $q );
 		if ( is_string( $req ) ) {
