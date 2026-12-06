@@ -185,9 +185,10 @@ final class Admin_Page {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
 		}
-		// Core (D12): the app runs here whatever the chatbot module's state.
+		// Core (D12): the app runs here whatever the chatbot module's state. .wp-header-end: wp-admin's common.js puts
+		// other plugins' notices (Freemius's) there, above the app, not after the first h1 (the brand, in the top bar).
 		printf(
-			'<div class="wrap">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
+			'<div class="wrap"><hr class="wp-header-end">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
 			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'providers' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
 			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
@@ -244,8 +245,9 @@ final class Admin_Page {
 		}
 		// 0.2.5: the screen's frame as the app draws it (no "Loading…" text, no layout jump). Its data is in the
 		// page already (preload, see enqueue()), so the app replaces this as soon as its script has run.
+		// .wp-header-end: where wp-admin's common.js moves other plugins' notices (not into the top bar).
 		printf(
-			'<div class="wrap">%4$s<div id="flareo-admin" data-screen="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
+			'<div class="wrap"><hr class="wp-header-end">%4$s<div id="flareo-admin" data-screen="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
 			esc_attr( $screen ),
 			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( $screen ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
@@ -461,6 +463,9 @@ final class Admin_Page {
 		$css = P21_FLAREO_DIR . '/build/admin/admin.css';
 		if ( is_readable( $css ) ) {
 			wp_enqueue_style( 'flareo-admin', plugins_url( 'build/admin/admin.css', P21_FLAREO_FILE ), array(), (string) filemtime( $css ) );
+			// Freemius hangs its plugin-name label below its notice (absolute, in a 30 px margin); on a narrow screen
+			// it wraps to two lines and covers the app's top bar. One line here, cut with an ellipsis.
+			wp_add_inline_style( 'flareo-admin', '.wrap>.fs-notice label.fs-plugin-title{max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' );
 		}
 	}
 
