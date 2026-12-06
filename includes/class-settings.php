@@ -61,9 +61,9 @@ final class Settings {
 	 */
 	private const OLD_COLOURS = array(
 		'color_bg_light'   => '#ffffff',
-		'color_text_light' => '#141b3c',
-		'color_bg_dark'    => '#182046',
-		'color_text_dark'  => '#eef0fa',
+		'color_text_light' => '#141b3c', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_bg_dark'    => '#182046', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_text_dark'  => '#eef0fa', // no-navy-ok: the 1.0 default, matched to clear it.
 		'color_light'      => '#ffc531',
 		'color_dark'       => '#ffc531',
 	);
