@@ -138,7 +138,7 @@ final class Plugin {
 	 * Activation: tables, capabilities, the purge job.
 	 */
 	public static function activate(): void {
-		Schema::install();
+		Schema::install_locked(); // Under the lock: a request racing the activation does not install a second time.
 		$admin = get_role( 'administrator' );
 		if ( $admin ) {
 			$admin->add_cap( self::CAP_VIEW );
