@@ -22,8 +22,24 @@ final class Handoff_Test extends Integration_Test_Case {
 	public function test_support_gets_the_chat_and_the_visitor_gets_no_email(): void {
 		wp_set_current_user( 0 );
 		[ $uuid, $token ] = $this->conversation();
-		$response         = $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => "Ann\r\nBcc: x@evil.net", 'email' => 'ann@example.test', 'text' => 'Please help with my licence.', 'website' => '' ), array( 'X-Flareo-Token' => $token ) );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sent' ), $response->get_data() );
+		$response         = $this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'    => "Ann\r\nBcc: x@evil.net",
+				'email'   => 'ann@example.test',
+				'text'    => 'Please help with my licence.',
+				'website' => '',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+			),
+			$response->get_data()
+		);
 
 		$mailer  = tests_retrieve_phpmailer_instance();
 		$support = $mailer->get_sent( 0 );
@@ -46,7 +62,17 @@ final class Handoff_Test extends Integration_Test_Case {
 
 	public function test_the_honeypot_answers_normally_and_sends_nothing(): void {
 		[ $uuid, $token ] = $this->conversation();
-		$response         = $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Bot', 'email' => 'bot@example.test', 'text' => 'Buy now', 'website' => 'https://spam.example' ), array( 'X-Flareo-Token' => $token ) );
+		$response         = $this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'    => 'Bot',
+				'email'   => 'bot@example.test',
+				'text'    => 'Buy now',
+				'website' => 'https://spam.example',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		$this->assertSame( array( 'status' => 'emailed' ), $response->get_data() );
 		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent( 0 ) );
 		$this->assertSame( 'open', ( new Repository() )->find_by_uuid( $uuid )['status'] );
@@ -55,9 +81,30 @@ final class Handoff_Test extends Integration_Test_Case {
 	public function test_fields_are_checked_and_named(): void {
 		[ $uuid, $token ] = $this->conversation();
 		foreach ( array(
-			array( array( 'name' => '', 'email' => 'a@example.test', 'text' => 'x' ), 'name' ),
-			array( array( 'name' => 'A', 'email' => 'nope', 'text' => 'x' ), 'email' ),
-			array( array( 'name' => 'A', 'email' => 'a@example.test', 'text' => ' ' ), 'text' ),
+			array(
+				array(
+					'name'  => '',
+					'email' => 'a@example.test',
+					'text'  => 'x',
+				),
+				'name',
+			),
+			array(
+				array(
+					'name'  => 'A',
+					'email' => 'nope',
+					'text'  => 'x',
+				),
+				'email',
+			),
+			array(
+				array(
+					'name'  => 'A',
+					'email' => 'a@example.test',
+					'text'  => ' ',
+				),
+				'text',
+			),
 		) as [ $body, $field ] ) {
 			$data = $this->rest( 'POST', "/conversations/{$uuid}/handoff", $body, array( 'X-Flareo-Token' => $token ) )->get_data();
 			$this->assertSame( $field, $data['data']['field'] );
@@ -67,8 +114,24 @@ final class Handoff_Test extends Integration_Test_Case {
 	public function test_a_failed_email_is_kept_marked_and_can_be_retried(): void {
 		add_filter( 'pre_wp_mail', '__return_false' );
 		[ $uuid, $token ] = $this->conversation();
-		$response         = $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => 'ann@example.test', 'text' => 'Please help' ), array( 'X-Flareo-Token' => $token ) );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'failed' ), $response->get_data(), 'the visitor still sees "we got your message"' );
+		$response         = $this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => 'ann@example.test',
+				'text'  => 'Please help',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'failed',
+			),
+			$response->get_data(),
+			'the visitor still sees "we got your message"'
+		);
 		$row = ( new Repository() )->find_by_uuid( $uuid );
 		$this->assertSame( 'failed', $row['email_status'] );
 		$this->assertSame( 1, ( new Repository() )->count_email_failed() );
@@ -89,7 +152,19 @@ final class Handoff_Test extends Integration_Test_Case {
 		[ $uuid, $token ] = $this->conversation();
 		$repo             = new Repository();
 		$repo->update( (int) $repo->find_by_uuid( $uuid )['id'], array( 'status' => 'closed' ) );
-		$this->assertSame( 'closed', $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'A', 'email' => 'a@example.test', 'text' => 'x' ), array( 'X-Flareo-Token' => $token ) )->get_data()['code'] );
+		$this->assertSame(
+			'closed',
+			$this->rest(
+				'POST',
+				"/conversations/{$uuid}/handoff",
+				array(
+					'name'  => 'A',
+					'email' => 'a@example.test',
+					'text'  => 'x',
+				),
+				array( 'X-Flareo-Token' => $token )
+			)->get_data()['code']
+		);
 	}
 
 	/**
@@ -119,9 +194,22 @@ final class Handoff_Test extends Integration_Test_Case {
 		$before           = self::sends();
 		$first            = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
 		$second           = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sent' ), $first->get_data() );
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+			),
+			$first->get_data()
+		);
 		$this->assertSame( 200, $second->get_status() );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sent' ), $second->get_data(), 'the stored result' );
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+			),
+			$second->get_data(),
+			'the stored result'
+		);
 		$this->assertSame( 1, self::sends() - $before, 'one email' );
 		$this->assertCount( 1, array_filter( ( new Repository() )->messages( (int) ( new Repository() )->find_by_uuid( $uuid )['id'] ), static fn( array $m ): bool => ! empty( $m['meta']['handoff'] ) ), 'the message is stored once' );
 	}
@@ -133,7 +221,13 @@ final class Handoff_Test extends Integration_Test_Case {
 		$response = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( wp_generate_uuid4() ), array( 'X-Flareo-Token' => $token ) );
 		$this->assertSame( 409, $response->get_status() );
 		$this->assertSame( 'already_handed_off', $response->get_data()['code'] );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sent' ), $response->get_data()['data']['result'] );
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+			),
+			$response->get_data()['data']['result']
+		);
 		$this->assertSame( 0, self::sends() - $before, 'nothing sent' );
 	}
 
@@ -163,8 +257,21 @@ final class Handoff_Test extends Integration_Test_Case {
 		$before = self::sends();
 		$first  = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
 		$this->assertInstanceOf( \WP_REST_Response::class, $overlap );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sending' ), $overlap->get_data(), 'the overlapping request sees the claim and sends nothing' );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'sent' ), $first->get_data() );
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sending',
+			),
+			$overlap->get_data(),
+			'the overlapping request sees the claim and sends nothing'
+		);
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+			),
+			$first->get_data()
+		);
 		$this->assertSame( 1, self::sends() - $before, 'one email for two requests' );
 	}
 
@@ -174,22 +281,50 @@ final class Handoff_Test extends Integration_Test_Case {
 		$key              = wp_generate_uuid4();
 		$this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
 		// As a PHP fatal inside wp_mail() would leave it.
-		$wpdb->update( \P21\Flareo\Schema::conversations(), array( 'email_status' => 'sending', 'handoff_at' => gmdate( 'Y-m-d H:i:s', time() - 3 * MINUTE_IN_SECONDS ) ), array( 'uuid' => $uuid ) ); // phpcs:ignore WordPress.DB
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'failed' ), $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) )->get_data() );
+		$wpdb->update(
+			\P21\Flareo\Schema::conversations(),
+			array(
+				'email_status' => 'sending',
+				'handoff_at'   => gmdate( 'Y-m-d H:i:s', time() - 3 * MINUTE_IN_SECONDS ),
+			),
+			array( 'uuid' => $uuid )
+		); // phpcs:ignore WordPress.DB
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'failed',
+			),
+			$this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) )->get_data()
+		);
 		$this->assertSame( 1, ( new Repository() )->count_email_failed(), 'visible to Retry send and the notice' );
 	}
 
 	public function test_a_fresh_sending_is_left_alone(): void {
 		global $wpdb;
 		[ $uuid ] = $this->conversation();
-		$wpdb->update( \P21\Flareo\Schema::conversations(), array( 'email_status' => 'sending', 'handoff_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'uuid' => $uuid ) ); // phpcs:ignore WordPress.DB
+		$wpdb->update(
+			\P21\Flareo\Schema::conversations(),
+			array(
+				'email_status' => 'sending',
+				'handoff_at'   => gmdate( 'Y-m-d H:i:s' ),
+			),
+			array( 'uuid' => $uuid )
+		); // phpcs:ignore WordPress.DB
 		$this->assertSame( 0, ( new Repository() )->fail_stale_sending() );
 	}
 
 	public function test_a_handoff_from_before_the_key_existed_cannot_hand_off_again(): void {
 		global $wpdb;
 		[ $uuid, $token ] = $this->conversation();
-		$wpdb->update( \P21\Flareo\Schema::conversations(), array( 'status' => 'emailed', 'email_status' => 'sent', 'handoff_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'uuid' => $uuid ) ); // phpcs:ignore WordPress.DB
+		$wpdb->update(
+			\P21\Flareo\Schema::conversations(),
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'sent',
+				'handoff_at'   => gmdate( 'Y-m-d H:i:s' ),
+			),
+			array( 'uuid' => $uuid )
+		); // phpcs:ignore WordPress.DB
 		$response = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( wp_generate_uuid4() ), array( 'X-Flareo-Token' => $token ) );
 		$this->assertSame( 409, $response->get_status() );
 		$this->assertSame( 'sent', $response->get_data()['data']['result']['email_status'] );
@@ -227,14 +362,39 @@ final class Handoff_Test extends Integration_Test_Case {
 		$first            = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
 		$retry            = $this->rest( 'POST', "/conversations/{$uuid}/handoff", self::body( $key ), array( 'X-Flareo-Token' => $token ) );
 		fclose( $server ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'failed' ), $first->get_data() );
-		$this->assertSame( array( 'status' => 'emailed', 'email_status' => 'failed' ), $retry->get_data(), 'the retry gets the stored result' );
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'failed',
+			),
+			$first->get_data()
+		);
+		$this->assertSame(
+			array(
+				'status'       => 'emailed',
+				'email_status' => 'failed',
+			),
+			$retry->get_data(),
+			'the retry gets the stored result'
+		);
 		$this->assertSame( 1, self::sends() - $before, 'one send attempt in total; the failed one waits for Retry send in wp-admin' );
 	}
 
 	public function test_the_human_path_can_be_switched_off(): void {
 		$this->settings( array( 'human_enabled' => false ) );
 		[ $uuid, $token ] = $this->conversation();
-		$this->assertSame( 'human_unavailable', $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'A', 'email' => 'a@example.test', 'text' => 'x' ), array( 'X-Flareo-Token' => $token ) )->get_data()['code'] );
+		$this->assertSame(
+			'human_unavailable',
+			$this->rest(
+				'POST',
+				"/conversations/{$uuid}/handoff",
+				array(
+					'name'  => 'A',
+					'email' => 'a@example.test',
+					'text'  => 'x',
+				),
+				array( 'X-Flareo-Token' => $token )
+			)->get_data()['code']
+		);
 	}
 }

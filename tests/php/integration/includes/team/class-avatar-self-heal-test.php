@@ -208,7 +208,17 @@ final class Avatar_Self_Heal_Test extends Integration_Test_Case {
 	public function test_a_member_with_a_recorded_outcome_is_left_to_the_daily_refresh(): void {
 		$ids = $this->broken_team();
 		foreach ( $ids as $id ) {
-			update_user_meta( $id, Avatars::STATUS_META, array( 'source' => 'gravatar', 'result' => 'no_picture', 'reason' => 'http_404', 'detail' => '', 'at' => time() ) );
+			update_user_meta(
+				$id,
+				Avatars::STATUS_META,
+				array(
+					'source' => 'gravatar',
+					'result' => 'no_picture',
+					'reason' => 'http_404',
+					'detail' => '',
+					'at'     => time(),
+				)
+			);
 		}
 		wp_set_current_user( 0 );
 		$this->rest( 'GET', '/config' );

@@ -519,7 +519,7 @@ final class Index_Test extends Integration_Test_Case {
 		gc_collect_cycles();
 		$base = memory_get_usage();
 		memory_reset_peak_usage();
-		$top = Search::vector( $query, 'bench-embed', 512, 50 );
+		$top  = Search::vector( $query, 'bench-embed', 512, 50 );
 		$peak = memory_get_peak_usage() - $base;
 		$this->assertCount( 50, $top );
 		$this->assertEqualsWithDelta( 1.0, reset( $top ), 1e-4, 'the same vector scores 1' );

@@ -74,7 +74,7 @@ final class User_Tools extends Group {
 			'flareo/user-update' => Tools::def(
 				'edit',
 				__( 'Update a user', 'flareo' ),
-				'Changes a user\'s display, first or last name, nickname, email, website, bio or role (send only what changes). Can set a new `password` (never returned or logged) or send a reset email with `send_reset_link: true`. You can\'t change your own role, give a role you can\'t assign, or demote the last administrator. Undo puts back the earlier fields and role; a password change can\'t be undone.',
+				'Changes a user\'s display, first or last name, nickname, email, website, bio or role (send only what changes). Can set a new `password` (never returned or logged) or send a reset email with `send_reset_link: true`. You can\'t change your own email, password or role, give a role you can\'t assign, or demote the last administrator. Undo puts back the earlier fields and role; a password change can\'t be undone.',
 				array(
 					'id'              => self::id( 'The user ID.' ),
 					'nickname'        => self::text( 'Nickname.', 250 ),
@@ -387,6 +387,10 @@ final class User_Tools extends Group {
 		$user = self::fresh( $id );
 		if ( null === $user ) {
 			return self::not_found( __( 'user', 'flareo' ) );
+		}
+		if ( get_current_user_id() === $id && ( array_key_exists( 'email', $input ) || '' !== (string) ( $input['password'] ?? '' ) ) ) {
+			// ARCH D31: an app never changes the connected account's own sign-in details.
+			return new \WP_Error( 'own_account', __( 'Change your own email or password in your profile.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		$fields = self::fields( $input, $id );
 		if ( is_wp_error( $fields ) ) {

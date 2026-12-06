@@ -72,8 +72,8 @@ final class Knowledge_Freshness_Test extends Integration_Test_Case {
 	public function test_entries_over_half_the_budget_are_reported_to_the_admin_oldest_kept(): void {
 		// D11: an active entry that does not fit is named in /admin/index/status, not dropped silently.
 		$this->settings( array( 'context_budget' => 1000 ) ); // Knowledge gets 500 tokens.
-		$older = Knowledge_Base::create( 'Older entry', str_repeat( 'Older words here. ', 50 ), true ); // ~320 tokens.
-		$newer = Knowledge_Base::create( 'Newer entry', str_repeat( 'Newer words here. ', 50 ), true );
+		$older  = Knowledge_Base::create( 'Older entry', str_repeat( 'Older words here. ', 50 ), true ); // ~320 tokens.
+		$newer  = Knowledge_Base::create( 'Newer entry', str_repeat( 'Newer words here. ', 50 ), true );
 		$status = Index::status();
 		$this->assertSame( 500, $status['kb_budget'] );
 		$this->assertSame(

@@ -48,7 +48,7 @@ final class Setup_Test extends Integration_Test_Case {
 	}
 
 	public function tear_down(): void {
-		$fs = p21_flareo_fs();
+		$fs   = p21_flareo_fs();
 		$user = new \ReflectionProperty( \Freemius::class, '_user' );
 		$user->setAccessible( true ); // phpcs:ignore Generic.PHP.DeprecatedFunctions
 		$user->setValue( $fs, false );

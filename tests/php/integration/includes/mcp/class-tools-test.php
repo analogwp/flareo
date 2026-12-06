@@ -110,7 +110,7 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 			$this->assertSame( $status, $r['status'], $case );
 			$this->assertSame( 'page', $r['type'], 'pages too' );
 		}
-		$post      = get_page_by_path( 'post-future', OBJECT, 'page' );
+		$post = get_page_by_path( 'post-future', OBJECT, 'page' );
 		$this->assertInstanceOf( \WP_Post::class, $post );
 		$this->assertSame( gmdate( 'Y-m-d H:i:s', strtotime( $future ) ), $post->post_date_gmt, 'scheduled on the given date' );
 		$this->assertStringContainsString( '(Published)', Changes::query( array( 'search' => 'Post publish' ) )['items'][0]['summary'] ?? '', 'the log says what it did' );
@@ -129,7 +129,7 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 	 * D20: post-update publishes, unpublishes and schedules; undo puts back the earlier status and date.
 	 */
 	public function test_publish_then_unpublish_then_undo(): void {
-		$id = self::factory()->post->create(
+		$id        = self::factory()->post->create(
 			array(
 				'post_status' => 'draft',
 				'post_author' => $this->editor,

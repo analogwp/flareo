@@ -441,4 +441,48 @@ final class Users_Meta_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'bad_role', Tools::undo( $row['id'] )->get_error_code() );
 		populate_roles();
 	}
+
+	public function test_an_app_never_changes_your_own_email_or_password(): void {
+		foreach ( array( array( 'email' => 'me2@example.org' ), array( 'password' => 'N3w-pass-word!' ) ) as $change ) {
+			$r = self::ability( 'flareo/user-update', array( 'id' => $this->admin ) + $change );
+			$this->assertSame( 'own_account', $r->get_error_code(), (string) wp_json_encode( array_keys( $change ) ) );
+		}
+		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $this->admin, 'first_name' => 'Ada' ) ), 'other own fields are fine' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other = self::factory()->user->create( array( 'role' => 'author' ) );
+		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $other, 'email' => 'other-new@example.org' ) ), 'another user\'s email, under edit_user' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+	}
+
+	public function test_change_log_entries_are_exported_and_erased_with_the_account(): void {
+		$u = self::ability(
+			'flareo/user-create',
+			array(
+				'login'        => 'privacy',
+				'email'        => 'privacy@example.org',
+				'display_name' => 'Pri Vacy',
+				'notify'       => false,
+			)
+		);
+		self::ability( 'flareo/user-update', array( 'id' => $u['id'], 'email' => 'privacy2@example.org' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$update = self::last();
+
+		$exporters = apply_filters( 'wp_privacy_personal_data_exporters', array() );
+		$this->assertArrayHasKey( 'flareo-changes', $exporters );
+		$export = call_user_func( $exporters['flareo-changes']['callback'], 'privacy2@example.org', 1 );
+		$this->assertCount( 2, $export['data'], 'the create and the update, by account' );
+		$this->assertStringContainsString( 'privacy@example.org', (string) wp_json_encode( $export['data'] ), 'the earlier email too' );
+		$old = call_user_func( $exporters['flareo-changes']['callback'], 'privacy@example.org', 1 );
+		$this->assertCount( 2, $old['data'], 'the earlier email finds the entries that hold it' );
+
+		$erasers = apply_filters( 'wp_privacy_personal_data_erasers', array() );
+		$erased  = call_user_func( $erasers['flareo-changes']['callback'], 'privacy2@example.org', 1 );
+		$this->assertTrue( $erased['items_removed'] );
+		$row  = Changes::get( $update['id'] );
+		$json = (string) wp_json_encode( $row );
+		$this->assertStringNotContainsString( 'privacy@example.org', $json );
+		$this->assertStringNotContainsString( 'privacy2@example.org', $json );
+		$this->assertStringNotContainsString( 'Pri Vacy', $json );
+		$this->assertSame( 'not_undoable', Tools::undo( $update['id'] )->get_error_code() );
+		$this->assertSame( 'not_undoable', Tools::undo( $update['id'], true )->get_error_code(), 'not even forced' );
+		$this->assertSame( 'privacy2@example.org', get_userdata( $u['id'] )->user_email, 'the account itself is WordPress\'s to erase' );
+	}
 }
