@@ -295,6 +295,28 @@ final class Users_Meta_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'forbidden', self::ability( 'flareo/user-delete', array( 'id' => $helper ) )->get_error_code() );
 	}
 
+	/**
+	 * Multisite only (WP_TESTS_MULTISITE=1): core lets a site admin remove a super admin from the site; an app may not.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_site_admin_never_removes_a_super_admin(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$super = self::factory()->user->create( array( 'role' => 'subscriber' ) ); // No content: only the guard can refuse.
+		grant_super_admin( $super );
+		$this->assertTrue( current_user_can( 'remove_user', $super ), 'core alone would allow it' );
+		$this->assertSame( 'forbidden', self::ability( 'flareo/user-delete', array( 'id' => $super ) )->get_error_code() );
+		$this->assertTrue( is_user_member_of_blog( $super ) );
+
+		grant_super_admin( $this->admin );
+		$this->as( $this->admin );
+		$this->assertSame( $super, self::ability( 'flareo/user-delete', array( 'id' => $super ) )['deleted'], 'a super admin still can' );
+		revoke_super_admin( $this->admin );
+		revoke_super_admin( $super );
+	}
+
 	public function test_post_meta_read_masks_and_never_builds_objects(): void {
 		$post = self::factory()->post->create();
 		add_post_meta( $post, 'subtitle', 'Spring sale' );
