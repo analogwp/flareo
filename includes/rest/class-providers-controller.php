@@ -55,6 +55,20 @@ final class Providers_Controller {
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save' ),
 				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'key'         => array(
+						'type'      => array( 'string', 'null' ),
+						'maxLength' => 300,
+					),
+					'confirm'     => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'preset'      => array( 'type' => 'string' ),
+					'base_url'    => array( 'type' => 'string' ),
+					'api_version' => array( 'type' => 'string' ),
+					'deployment'  => array( 'type' => 'string' ),
+				),
 			)
 		);
 		register_rest_route(
@@ -113,13 +127,13 @@ final class Providers_Controller {
 				'key'     => Settings::key_status( $id ),
 				'models'  => self::models( $id ),
 				'used_by' => Providers::used_by( $id ), // D8 §7.
+				'ready'   => Providers::ready( $id ), // What a ProviderPicker offers: callable now.
 			);
 			if ( 'compatible' === $id ) {
 				$item['presets'] = array_map(
 					static fn( array $p ): array => array_diff_key( $p, array( 'stream_usage' => true ) ),
 					Registry::presets()
 				);
-				$item['ready']   = Settings::compatible_ready();
 			}
 			$out[] = $item;
 		}
@@ -135,18 +149,23 @@ final class Providers_Controller {
 	 */
 	public function save( \WP_REST_Request $request ) {
 		$id    = (string) $request['id'];
-		$body  = (array) $request->get_json_params();
 		$input = array();
 		if ( 'compatible' === $id ) {
-			$connection = array_intersect_key( $body, array_flip( Providers::CONNECTION ) );
+			$connection = array();
+			foreach ( Providers::CONNECTION as $field ) {
+				if ( $request->has_param( $field ) ) {
+					$connection[ $field ] = (string) $request->get_param( $field );
+				}
+			}
 			if ( $connection ) {
 				$input['compatible'] = $connection;
 			}
 		}
-		if ( array_key_exists( 'key', $body ) && null !== $body['key'] ) {
-			$key = trim( (string) $body['key'] );
+		$key = $request->get_param( 'key' );
+		if ( is_string( $key ) ) { // Typed by the args schema: a string, or null for "unchanged".
+			$key = trim( $key );
 			if ( '' === $key ) {
-				$removed = Providers::remove_key( $id, ! empty( $body['confirm'] ) );
+				$removed = Providers::remove_key( $id, (bool) $request->get_param( 'confirm' ) );
 				if ( is_wp_error( $removed ) ) {
 					return $removed;
 				}

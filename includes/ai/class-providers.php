@@ -311,7 +311,11 @@ final class Providers {
 				$out[] = array(
 					'feature' => $feature,
 					'use'     => 'search',
-					'model'   => 'compatible' === $id ? (string) ( ( (array) Settings::get( 'compatible' ) )['embed_model'] ?? '' ) : '',
+					'model'   => match ( $id ) {
+						'openai' => Embeddings::OPENAI_MODEL,
+						'google' => Embeddings::GOOGLE_MODEL,
+						default  => (string) ( ( (array) Settings::get( 'compatible' ) )['embed_model'] ?? '' ),
+					},
 					'on'      => $on,
 				);
 			}
@@ -339,6 +343,13 @@ final class Providers {
 	public static function remove_key( string $id, bool $confirm ) {
 		if ( ! in_array( $id, self::TYPES, true ) ) {
 			return new \WP_Error( 'unknown_provider', __( 'There is no such provider.', 'flareo' ), array( 'status' => 404 ) );
+		}
+		if ( '' === self::item( $id )['key_enc'] ) {
+			// Nothing stored (a keyless preset, or the key comes from wp-config or Connectors): nothing to remove.
+			return array(
+				'removed' => false,
+				'cleared' => array(),
+			);
 		}
 		$users = self::used_by( $id );
 		$on    = array_values( array_filter( $users, static fn( array $u ): bool => $u['on'] ) );

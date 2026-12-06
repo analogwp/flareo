@@ -163,6 +163,7 @@ final class Providers_Store_Test extends Integration_Test_Case {
 			Providers::used_by( 'anthropic' )
 		);
 		$this->assertSame( 'search', Providers::used_by( 'openai' )[0]['use'] );
+		$this->assertSame( \P21\Flareo\AI\Embeddings::OPENAI_MODEL, Providers::used_by( 'openai' )[0]['model'] );
 		$this->assertSame( array(), Providers::used_by( 'google' ) );
 		update_option( Features::OPTION, array( 'chatbot' => false ) );
 		$this->assertFalse( Providers::used_by( 'anthropic' )[0]['on'] );
@@ -227,9 +228,11 @@ final class Providers_Store_Test extends Integration_Test_Case {
 		$this->assertSame( '', (string) Settings::get( 'provider' ), 'The off feature\'s choice is cleared.' );
 		delete_option( Features::OPTION );
 
-		$unused      = $this->rest( 'DELETE', '/admin/providers/google/key' );
+		$this->settings( array( 'openai_key' => self::KEYS['openai'] ) );
+		$unused      = $this->rest( 'DELETE', '/admin/providers/openai/key' );
 		$responses[] = $unused;
 		$this->assertSame( 200, $unused->get_status(), 'Used by nothing: removed without a question.' );
+		$this->assertTrue( $unused->get_data()['removed'] );
 
 		$responses[] = $this->rest( 'GET', '/admin/providers' );
 		foreach ( $responses as $response ) {
@@ -243,12 +246,43 @@ final class Providers_Store_Test extends Integration_Test_Case {
 	}
 
 	/**
-	 * The list carries "Used by"; the routes are manage_options only.
+	 * The list carries "Used by" and "ready"; the save route types its input (WAD's review); the routes are
+	 * manage_options only.
 	 */
-	public function test_rest_list_and_capability(): void {
+	public function test_rest_list_input_and_capability(): void {
 		$this->settings( array( 'provider' => 'mock' ) );
-		$list = $this->rest( 'GET', '/admin/providers' )->get_data()['providers'];
-		$this->assertArrayHasKey( 'used_by', $list[0] );
+		$list = array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' );
+		$this->assertArrayHasKey( 'used_by', $list['openai'] );
+		$this->assertFalse( $list['openai']['ready'] );
+		$this->assertFalse( $list['compatible']['ready'], 'No base URL: not ready, whatever the key.' );
+
+		$array = $this->rest( 'POST', '/admin/providers/openai', array( 'key' => array( 'x' ) ) );
+		$this->assertSame( 400, $array->get_status(), 'An array is not a key.' );
+		$this->assertSame( '', Settings::api_key( 'openai' ) );
+
+		$request = new \WP_REST_Request( 'POST', '/p21-flareo/v1/admin/providers/openai' );
+		$request->set_body_params( array( 'key' => self::KEYS['openai'] ) );
+		$this->assertSame( 200, rest_get_server()->dispatch( $request )->get_status(), 'Form-encoded works too.' );
+		$this->assertSame( self::KEYS['openai'], Settings::api_key( 'openai' ) );
+		$this->assertTrue( array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], 'ready', 'id' )['openai'] );
+
+		$none = $this->rest( 'DELETE', '/admin/providers/google/key' );
+		$this->assertSame( 200, $none->get_status() );
+		$this->assertFalse( $none->get_data()['removed'], 'Nothing stored: nothing removed, no question.' );
+
+		// A key the site can't decrypt any more (its salts changed) can still be removed.
+		Providers::write(
+			array(
+				'google' => array(
+					'key_enc'   => base64_encode( random_bytes( 40 ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+					'key_last4' => 'ZZZZ',
+				),
+			)
+		);
+		$this->assertSame( 'unreadable', Settings::key_status( 'google' )['source'] );
+		$this->assertTrue( $this->rest( 'DELETE', '/admin/providers/google/key' )->get_data()['removed'] );
+		$this->assertSame( 'none', Settings::key_status( 'google' )['source'] );
+
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertSame( 403, $this->rest( 'POST', '/admin/providers/openai', array( 'key' => self::KEYS['openai'] ) )->get_status() );
 		$this->assertSame( 403, $this->rest( 'DELETE', '/admin/providers/openai/key' )->get_status() );
