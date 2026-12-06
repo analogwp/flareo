@@ -60,6 +60,15 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 			update_option( 'p21_flareo_settings', array_diff_key( $p21_flareo_settings, array_flip( $p21_flareo_secrets ) ) );
 		}
 
+		// D8: the provider store holds the keys since 1.1; they go even when the rest is kept.
+		$p21_flareo_providers = get_option( 'p21_flareo_providers', null );
+		if ( is_array( $p21_flareo_providers ) && is_array( $p21_flareo_providers['items'] ?? null ) ) {
+			foreach ( $p21_flareo_providers['items'] as $p21_flareo_id => $p21_flareo_item ) {
+				unset( $p21_flareo_providers['items'][ $p21_flareo_id ]['key_enc'], $p21_flareo_providers['items'][ $p21_flareo_id ]['key_last4'] );
+			}
+			update_option( 'p21_flareo_providers', $p21_flareo_providers, false );
+		}
+
 		if ( empty( $p21_flareo_settings['delete_on_uninstall'] ) ) {
 			return;
 		}
@@ -94,7 +103,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		foreach ( array( 'p21_flareo_options', 'p21_flareo_db_version', 'p21_flareo_previous_db_version', 'p21_flareo_queue_flush_rewrite_rules' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
-		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features', 'p21_flareo_features_jobs_cleared' ) as $p21_flareo_option ) {
+		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features', 'p21_flareo_features_jobs_cleared', 'p21_flareo_providers' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
 		foreach ( array( 'p21_flareo_chat_name', 'p21_flareo_chat_avatar', 'p21_flareo_avatar_copy', 'p21_flareo_avatar_status', 'p21_flareo_optin_state' ) as $p21_flareo_meta ) {

@@ -107,6 +107,7 @@ require_once __DIR__ . '/includes/class-settings.php';
 require_once __DIR__ . '/includes/class-pricing.php';
 require_once __DIR__ . '/includes/class-connectors.php';
 require_once __DIR__ . '/includes/ai/class-registry.php';
+require_once __DIR__ . '/includes/ai/class-providers.php';
 require_once __DIR__ . '/includes/class-usage.php';
 require_once __DIR__ . '/includes/conversations/class-repository.php';
 require_once __DIR__ . '/includes/ai/interface-provider.php';
