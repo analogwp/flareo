@@ -245,4 +245,75 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertSame( 'forbidden', self::ability( 'flareo/seo-audit' )->get_error_code() );
 	}
+
+	public function test_noindex_undo_goes_back_to_the_plugins_default(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array(
+			'yoast'    => '_yoast_wpseo_meta-robots-noindex',
+			'rankmath' => 'rank_math_robots',
+		) as $plugin => $key ) {
+			self::plugin( $plugin );
+			$post = self::factory()->post->create();
+			self::ability(
+				'flareo/seo-update',
+				array(
+					'id'      => $post,
+					'noindex' => true,
+				)
+			);
+			self::ability(
+				'flareo/seo-update',
+				array(
+					'id'      => $post,
+					'noindex' => false,
+				)
+			);
+			$this->assertTrue( metadata_exists( 'post', $post, $key ), $plugin . ': an explicit index now' );
+			foreach ( Changes::query( array( 'per_page' => 2 ) )['items'] as $row ) {
+				$this->assertArrayHasKey( 'undone', Tools::undo( (int) $row['id'] ), $plugin );
+			}
+			$this->assertFalse( metadata_exists( 'post', $post, $key ), $plugin . ': no meta, as before (the post type\'s default applies)' );
+		}
+	}
+
+	public function test_other_seo_plugins_are_reported_not_written(): void {
+		$post = self::factory()->post->create();
+		foreach ( array( 'other', 'aioseo' ) as $forced ) { // AIOSEO without its classes counts as unknown, never a fatal.
+			self::plugin( $forced );
+			$this->assertSame( 'other', Seo_Tools::plugin() );
+			$this->assertSame( 'unsupported', self::ability( 'flareo/seo-get', array( 'id' => $post ) )->get_error_code() );
+			$this->assertSame(
+				'unsupported',
+				self::ability(
+					'flareo/seo-update',
+					array(
+						'id'    => $post,
+						'title' => 'x',
+					)
+				)->get_error_code()
+			);
+			$this->assertSame( 'unsupported', self::ability( 'flareo/seo-audit' )->get_error_code() );
+			$this->go_to( get_permalink( $post ) );
+			ob_start();
+			Seo_Tools::head();
+			$this->assertSame( '', (string) ob_get_clean(), 'no duplicate tags' );
+		}
+	}
+
+	public function test_canonical_and_read_rights(): void {
+		$post = self::factory()->post->create();
+		$set  = fn( string $url ) => self::ability(
+			'flareo/seo-update',
+			array(
+				'id'        => $post,
+				'canonical' => $url,
+			)
+		);
+		$this->assertIsArray( $set( 'http://staging.local:8888/page/' ), 'staging and intranet URLs are fine' );
+		foreach ( array( 'ftp://example.org/x', 'not a url', 'https://', 'javascript:alert(1)' ) as $bad ) {
+			$this->assertSame( 'bad_value', $set( $bad )->get_error_code(), $bad );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->assertSame( 'forbidden', self::ability( 'flareo/seo-get', array( 'id' => $post ) )->get_error_code(), 'reading SEO fields needs the right to edit the post' );
+	}
 }

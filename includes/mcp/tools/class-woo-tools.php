@@ -1,10 +1,12 @@
 <?php
 /**
  * WooCommerce product abilities (PR 4b-2), only while WooCommerce runs: list, get, change one product, and
- * change many at once. A bulk change is a dry run first (what each product would become, nothing saved); run
+ * change many at once. A bulk change is previewed first (what each product would become, nothing saved); run
  * for real it waits for one approval for the whole batch, and one undo puts the batch back.
  *
  * Stores nothing of its own: it saves through WC_Product, so WooCommerce's own hooks, lookups and caches run.
+ * The change log keeps, per product, only the fields a change touched and the ones WooCommerce changes with
+ * them (stock settings, sale dates), so a 50-product undo stays within the log's size.
  *
  * @package P21\Flareo
  */
@@ -31,6 +33,15 @@ final class Woo_Tools extends Group {
 	/** Product types whose price is set on the product itself (a variable product's is on its variations). */
 	private const PRICED = array( 'simple', 'external', 'variation' );
 
+	/** What WooCommerce changes along with a field, so undo puts it back too. */
+	private const WITH = array(
+		'manage_stock'   => array( 'manage_stock', 'stock_quantity', 'stock_status', 'backorders', 'low_stock_amount' ),
+		'stock_quantity' => array( 'manage_stock', 'stock_quantity', 'stock_status', 'backorders', 'low_stock_amount' ),
+		'stock_status'   => array( 'manage_stock', 'stock_quantity', 'stock_status', 'backorders', 'low_stock_amount' ),
+		'regular_price'  => array( 'regular_price', 'sale_price', 'date_on_sale_from', 'date_on_sale_to' ),
+		'sale_price'     => array( 'regular_price', 'sale_price', 'date_on_sale_from', 'date_on_sale_to' ),
+	);
+
 	/**
 	 * Only with WooCommerce.
 	 */
@@ -48,10 +59,10 @@ final class Woo_Tools extends Group {
 			'name'              => self::text( 'Product name.', 400 ),
 			'sku'               => self::text( 'SKU (unique on the site); "" to clear.', 100 ),
 			'regular_price'     => self::text( 'Regular price as a decimal string, e.g. "19.99"; "" to clear. Not for variable or grouped products (set it on each variation).', 30 ),
-			'sale_price'        => self::text( 'Sale price, lower than the regular price; "" to end the sale.', 30 ),
+			'sale_price'        => self::text( 'Sale price, lower than the regular price; "" to end the sale (and its dates).', 30 ),
 			'manage_stock'      => array(
 				'type'        => 'boolean',
-				'description' => 'true: WooCommerce counts the stock (stock_quantity).',
+				'description' => 'true: WooCommerce counts the stock (stock_quantity) and sets stock_status from it.',
 			),
 			'stock_quantity'    => array(
 				'type'        => 'integer',
@@ -60,18 +71,29 @@ final class Woo_Tools extends Group {
 			'stock_status'      => array(
 				'type'        => 'string',
 				'enum'        => array( 'instock', 'outofstock', 'onbackorder' ),
-				'description' => 'Stock status (used when manage_stock is off).',
+				'description' => 'Stock status; only with manage_stock off (with it on, WooCommerce sets it from the quantity).',
 			),
 			'short_description' => self::text( 'Short description (HTML allowed in posts).', 20000 ),
 			'description'       => self::text( 'Full description (HTML allowed in posts).', 100000 ),
 		);
+		$items  = array(
+			'type'     => 'array',
+			'minItems' => 1,
+			'maxItems' => self::BULK_MAX,
+			'items'    => array(
+				'type'                 => 'object',
+				'properties'           => array( 'id' => self::id( 'Product or variation ID.' ) ) + $fields,
+				'required'             => array( 'id' ),
+				'additionalProperties' => false,
+			),
+		);
 		return array(
-			'flareo/woo-products-list'        => self::needs(
+			'flareo/woo-products-list'         => self::needs(
 				'edit_products',
 				Tools::def(
 					'view',
 					__( 'List products', 'flareo' ),
-					'WooCommerce products, newest first: id, name, type, status, sku, prices, stock. Filters: search (name and content), sku (exact), category (slug), stock_status, status (default any).',
+					'WooCommerce products you can edit, newest first: id, name, type, status, sku, prices, stock. Filters: search (name and content), sku (exact), category (slug), stock_status, status (default any).',
 					array(
 						'search'       => self::text( 'Words to find.', 200 ),
 						'sku'          => self::text( 'Exact SKU.', 100 ),
@@ -86,7 +108,7 @@ final class Woo_Tools extends Group {
 					array( self::class, 'list' )
 				)
 			),
-			'flareo/woo-product-get'          => self::needs(
+			'flareo/woo-product-get'           => self::needs(
 				'edit_products',
 				Tools::def(
 					'view',
@@ -97,12 +119,12 @@ final class Woo_Tools extends Group {
 					array( self::class, 'get' )
 				)
 			),
-			'flareo/woo-product-update'       => self::needs(
+			'flareo/woo-product-update'        => self::needs(
 				'edit_products',
 				Tools::def(
 					'edit',
 					__( 'Change a product', 'flareo' ),
-					'Change one product\'s or variation\'s fields: ' . implode( ', ', self::FIELDS ) . '. Fields left out stay. Prices are decimal strings. Can be undone. For many products use flareo/woo-products-bulk-update.',
+					'Change one product\'s or variation\'s fields: ' . implode( ', ', self::FIELDS ) . '. Fields left out stay. Prices are decimal strings. Can be undone. For many products use flareo/woo-products-bulk-preview, then flareo/woo-products-bulk-update.',
 					array( 'id' => self::id( 'Product or variation ID.' ) ) + $fields,
 					array( 'id' ),
 					array( self::class, 'update' ),
@@ -110,27 +132,29 @@ final class Woo_Tools extends Group {
 					array( self::class, 'draft_product' )
 				)
 			),
-			'flareo/woo-products-bulk-update' => self::needs(
+			'flareo/woo-products-bulk-preview' => self::needs(
+				'edit_products',
+				Tools::def(
+					'view',
+					__( 'Preview a change to many products', 'flareo' ),
+					'Saves nothing. For up to ' . self::BULK_MAX . ' items (an id plus the fields to change, as flareo/woo-product-update), returns each product\'s changes from → to and any errors. Show it to the user before flareo/woo-products-bulk-update.',
+					array( 'items' => $items ),
+					array( 'items' ),
+					array( self::class, 'preview' )
+				)
+			),
+			'flareo/woo-products-bulk-update'  => self::needs(
 				'edit_products',
 				Tools::def(
 					'permanent',
 					__( 'Change many products', 'flareo' ),
-					'Change up to ' . self::BULK_MAX . ' products at once; each item is an id plus the fields to change (as flareo/woo-product-update). dry_run (default true) saves nothing and returns each product\'s changes from → to, and any errors: show it to the user. Then call again with the same items and dry_run false: the whole batch waits for one approval on the site, and one undo puts it all back.',
+					'Change up to ' . self::BULK_MAX . ' products at once; each item is an id plus the fields to change (as flareo/woo-product-update). Preview first with flareo/woo-products-bulk-preview (or dry_run, default true here). With dry_run false the whole batch waits for one approval on the site; a batch with any error is refused whole; one undo puts it all back.',
 					array(
-						'items'   => array(
-							'type'     => 'array',
-							'minItems' => 1,
-							'maxItems' => self::BULK_MAX,
-							'items'    => array(
-								'type'       => 'object',
-								'properties' => array( 'id' => self::id( 'Product or variation ID.' ) ) + $fields,
-								'required'   => array( 'id' ),
-							),
-						),
+						'items'   => $items,
 						'dry_run' => array(
 							'type'        => 'boolean',
 							'default'     => true,
-							'description' => 'true (default): only show what would change.',
+							'description' => 'true (default): only show what would change, as the preview does.',
 						),
 					),
 					array( 'items' ),
@@ -211,6 +235,35 @@ final class Woo_Tools extends Group {
 	}
 
 	/**
+	 * What the change log keeps for these fields: them and what WooCommerce changes with them.
+	 *
+	 * @param \WC_Product        $product Product.
+	 * @param array<int, string> $keys    Fields changed.
+	 * @return array<string, mixed>
+	 */
+	public static function snapshot( \WC_Product $product, array $keys ): array {
+		$want = array();
+		foreach ( $keys as $key ) {
+			foreach ( self::WITH[ $key ] ?? array( $key ) as $k ) {
+				$want[ $k ] = true;
+			}
+		}
+		$all = self::fields( $product ) + array(
+			'backorders'        => (string) $product->get_backorders( 'edit' ),
+			'low_stock_amount'  => $product->get_low_stock_amount( 'edit' ),
+			'date_on_sale_from' => $product->get_date_on_sale_from( 'edit' ) ? $product->get_date_on_sale_from( 'edit' )->format( DATE_ATOM ) : '',
+			'date_on_sale_to'   => $product->get_date_on_sale_to( 'edit' ) ? $product->get_date_on_sale_to( 'edit' )->format( DATE_ATOM ) : '',
+		);
+		$out = array();
+		foreach ( $all as $k => $v ) {
+			if ( isset( $want[ $k ] ) ) {
+				$out[ $k ] = $v;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A product for the app.
 	 *
 	 * @param \WC_Product $product Product.
@@ -249,6 +302,9 @@ final class Woo_Tools extends Group {
 			'order'          => 'DESC',
 			'fields'         => 'ids',
 		);
+		if ( ! current_user_can( get_post_type_object( 'product' )->cap->edit_others_posts ) ) {
+			$args['author'] = get_current_user_id(); // Only what this user can edit, so the total is right too.
+		}
 		if ( '' !== (string) ( $input['search'] ?? '' ) ) {
 			$args['s'] = sanitize_text_field( (string) $input['search'] );
 		}
@@ -299,7 +355,8 @@ final class Woo_Tools extends Group {
 		$out                      = self::shape( $product );
 		$out['short_description'] = $product->get_short_description( 'edit' );
 		$out['description']       = $product->get_description( 'edit' );
-		$out['categories']        = array_map( static fn( $t ): string => $t->name, (array) get_the_terms( $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id(), 'product_cat' ) ?: array() ); // phpcs:ignore Universal.Operators.DisallowShortTernary.Found -- get_the_terms: false or an error when none.
+		$terms                    = get_the_terms( $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id(), 'product_cat' );
+		$out['categories']        = is_array( $terms ) ? array_values( array_map( static fn( \WP_Term $t ): string => $t->name, $terms ) ) : array();
 		if ( $product->is_type( 'variable' ) ) {
 			$out['variations'] = array_map( 'intval', $product->get_children() );
 		}
@@ -311,7 +368,7 @@ final class Woo_Tools extends Group {
 	 *
 	 * @param \WC_Product          $product Product.
 	 * @param array<string, mixed> $input   Input.
-	 * @return array<string, mixed>|\WP_Error Only the fields given.
+	 * @return array<string, mixed>|\WP_Error Only the fields given (and the sale dates when a sale ends).
 	 */
 	private static function clean( \WC_Product $product, array $input ) {
 		$out = array();
@@ -341,7 +398,10 @@ final class Woo_Tools extends Group {
 				/* translators: %s: field name. */
 				return self::bad( sprintf( __( '%s must be a decimal number like 19.99, or empty.', 'flareo' ), $field ) );
 			}
-			$out[ $field ] = '' === $raw ? '' : wc_format_decimal( $raw );
+			$value = '' === $raw ? '' : wc_format_decimal( $raw );
+			// "10.00" for a stored "10" is no change.
+			$now           = 'regular_price' === $field ? (string) $product->get_regular_price( 'edit' ) : (string) $product->get_sale_price( 'edit' );
+			$out[ $field ] = '' !== $value && '' !== $now && (float) $value === (float) $now ? $now : $value;
 		}
 		if ( array_key_exists( 'manage_stock', $input ) ) {
 			$out['manage_stock'] = (bool) $input['manage_stock'];
@@ -366,8 +426,15 @@ final class Woo_Tools extends Group {
 		if ( array_key_exists( 'stock_quantity', $out ) && ! $merged['manage_stock'] ) {
 			return self::bad( __( 'stock_quantity needs manage_stock on.', 'flareo' ) );
 		}
+		if ( array_key_exists( 'stock_status', $out ) && $merged['manage_stock'] ) {
+			return self::bad( __( 'With manage_stock on, WooCommerce sets stock_status from stock_quantity: change the quantity instead.', 'flareo' ) );
+		}
 		if ( isset( $out['sku'] ) && '' !== $out['sku'] && ! wc_product_has_unique_sku( $product->get_id(), $out['sku'] ) ) {
 			return self::bad( __( 'Another product already has that SKU.', 'flareo' ) );
+		}
+		if ( isset( $out['sale_price'] ) && '' === $out['sale_price'] && ( $product->get_date_on_sale_from( 'edit' ) || $product->get_date_on_sale_to( 'edit' ) ) ) {
+			$out['date_on_sale_from'] = ''; // The sale ends: its schedule goes too.
+			$out['date_on_sale_to']   = '';
 		}
 		return $out;
 	}
@@ -376,21 +443,29 @@ final class Woo_Tools extends Group {
 	 * A bad-value error.
 	 *
 	 * @param string $message Message.
+	 * @param mixed  $data    Extra data.
 	 */
-	private static function bad( string $message ): \WP_Error {
-		return new \WP_Error( 'bad_value', $message, array( 'status' => 400 ) );
+	private static function bad( string $message, $data = null ): \WP_Error {
+		return new \WP_Error( 'bad_value', $message, array( 'status' => 400 ) + ( null === $data ? array() : array( 'items' => $data ) ) );
 	}
 
 	/**
-	 * Save fields through WC_Product.
+	 * Save fields (and the ones that go with them) through WC_Product.
 	 *
 	 * @param \WC_Product          $product Product.
 	 * @param array<string, mixed> $values  Fields.
 	 * @return true|\WP_Error
 	 */
 	private static function store( \WC_Product $product, array $values ) {
+		$setters = array_merge( self::FIELDS, array( 'backorders', 'low_stock_amount', 'date_on_sale_from', 'date_on_sale_to' ) );
 		try {
-			foreach ( array_intersect_key( $values, array_flip( self::FIELDS ) ) as $field => $value ) {
+			foreach ( $values as $field => $value ) {
+				if ( ! in_array( $field, $setters, true ) ) {
+					continue;
+				}
+				if ( in_array( $field, array( 'date_on_sale_from', 'date_on_sale_to', 'low_stock_amount' ), true ) && ( '' === $value || null === $value ) ) {
+					$value = null;
+				}
 				$product->{'set_' . $field}( $value );
 			}
 			$product->save();
@@ -416,22 +491,22 @@ final class Woo_Tools extends Group {
 		if ( is_wp_error( $values ) ) {
 			return $values;
 		}
-		$before = self::fields( $product );
+		$keys   = array_keys( $values );
+		$before = self::snapshot( $product, $keys );
 		$saved  = self::store( $product, $values );
 		if ( is_wp_error( $saved ) ) {
 			return $saved;
 		}
 		$product = wc_get_product( $product->get_id() );
-		$after   = self::fields( $product );
 		Tools::log(
 			array(
 				'ability'     => 'flareo/woo-product-update',
 				'object_type' => 'product',
 				'object_id'   => $product->get_id(),
 				/* translators: 1: field names, 2: a product name. */
-				'summary'     => sprintf( __( 'Change %1$s of “%2$s”', 'flareo' ), implode( ', ', array_keys( $values ) ), $product->get_name() ),
+				'summary'     => sprintf( __( 'Change %1$s of “%2$s”', 'flareo' ), implode( ', ', array_intersect( $keys, self::FIELDS ) ), $product->get_name() ),
 				'before'      => $before,
-				'after'       => $after,
+				'after'       => self::snapshot( $product, $keys ),
 			)
 		);
 		return self::shape( $product );
@@ -449,11 +524,12 @@ final class Woo_Tools extends Group {
 		if ( is_wp_error( $product ) ) {
 			return $product;
 		}
-		$ok = self::unchanged( self::fields( $product ), (array) $row['after_data'], $force );
+		$after = (array) $row['after_data'];
+		$ok    = self::unchanged( self::snapshot( $product, array_keys( $after ) ), $after, $force );
 		if ( is_wp_error( $ok ) ) {
 			return $ok;
 		}
-		return self::store( $product, array_intersect_key( (array) $row['before_data'], array_flip( self::FIELDS ) ) );
+		return self::store( $product, (array) $row['before_data'] );
 	}
 
 	/**
@@ -466,6 +542,7 @@ final class Woo_Tools extends Group {
 		$plan = array();
 		$ok   = true;
 		$seen = array();
+		$skus = array();
 		foreach ( $items as $item ) {
 			$item    = (array) $item;
 			$id      = (int) ( $item['id'] ?? 0 );
@@ -473,6 +550,13 @@ final class Woo_Tools extends Group {
 			$values  = is_wp_error( $product ) ? $product : self::clean( $product, $item );
 			if ( ! is_wp_error( $values ) && isset( $seen[ $id ] ) ) {
 				$values = self::bad( __( 'This product is in the batch twice.', 'flareo' ) );
+			}
+			if ( ! is_wp_error( $values ) && '' !== (string) ( $values['sku'] ?? '' ) ) {
+				$sku = (string) $values['sku'];
+				if ( isset( $skus[ $sku ] ) ) {
+					$values = self::bad( __( 'Another product in this batch gets the same SKU.', 'flareo' ) );
+				}
+				$skus[ $sku ] = true;
 			}
 			$seen[ $id ] = true;
 			if ( is_wp_error( $values ) ) {
@@ -483,10 +567,10 @@ final class Woo_Tools extends Group {
 				);
 				continue;
 			}
-			$now     = self::fields( $product );
+			$now     = self::snapshot( $product, array_keys( $values ) );
 			$changes = array();
 			foreach ( $values as $field => $value ) {
-				if ( $now[ $field ] !== $value ) {
+				if ( in_array( $field, self::FIELDS, true ) && $now[ $field ] !== $value ) {
 					$changes[ $field ] = array(
 						'from' => $now[ $field ],
 						'to'   => $value,
@@ -505,6 +589,54 @@ final class Woo_Tools extends Group {
 	}
 
 	/**
+	 * The plan as the app (and the approval card) sees it.
+	 *
+	 * @param list<array<string, mixed>> $plan Plan.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function visible( array $plan ): array {
+		return array_map( static fn( array $p ): array => array_diff_key( $p, array_flip( array( 'values', 'product' ) ) ), $plan );
+	}
+
+	/**
+	 * The items, checked.
+	 *
+	 * @param array<string, mixed> $input Input.
+	 * @return array<int, mixed>|\WP_Error
+	 */
+	private static function items( array $input ) {
+		$items = array_values( (array) ( $input['items'] ?? array() ) );
+		if ( array() === $items || count( $items ) > self::BULK_MAX ) {
+			/* translators: %d: the most products in one batch. */
+			return self::bad( sprintf( __( 'Give 1 to %d products.', 'flareo' ), self::BULK_MAX ) );
+		}
+		return $items;
+	}
+
+	/**
+	 * Preview a bulk change: nothing is saved.
+	 *
+	 * @param array<string, mixed> $input Input.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function preview( $input ) {
+		$items = self::items( (array) $input );
+		if ( is_wp_error( $items ) ) {
+			return $items;
+		}
+		list( $plan, $ok ) = self::plan( $items );
+		$changing          = count( array_filter( $plan, static fn( array $p ): bool => ! empty( $p['changes'] ) ) );
+		$ready             = $ok && $changing > 0;
+		return array(
+			'dry_run'  => true,
+			'items'    => self::visible( $plan ),
+			'changing' => $changing,
+			'ready'    => $ready,
+			'next'     => $ready ? 'Show these changes to the user. To make them, call flareo/woo-products-bulk-update with the same items and dry_run false: the batch then waits for approval on the site.' : 'Fix the errors (or give changes) and preview again.',
+		);
+	}
+
+	/**
 	 * Bulk update: a dry run, or (held for one approval) the batch.
 	 *
 	 * @param array<string, mixed> $input Input.
@@ -512,37 +644,22 @@ final class Woo_Tools extends Group {
 	 */
 	public static function bulk( $input ) {
 		$input = (array) $input;
-		$items = array_values( (array) ( $input['items'] ?? array() ) );
-		if ( array() === $items || count( $items ) > self::BULK_MAX ) {
-			/* translators: %d: the most products in one batch. */
-			return self::bad( sprintf( __( 'Give 1 to %d products.', 'flareo' ), self::BULK_MAX ) );
+		if ( false !== ( $input['dry_run'] ?? true ) ) {
+			return self::preview( $input );
+		}
+		$items = self::items( $input );
+		if ( is_wp_error( $items ) ) {
+			return $items;
 		}
 		list( $plan, $ok ) = self::plan( $items );
-		$public            = array_map( static fn( array $p ): array => array_diff_key( $p, array_flip( array( 'values', 'product' ) ) ), $plan );
-		$changing          = array_filter( $plan, static fn( array $p ): bool => ! empty( $p['changes'] ) );
-		if ( false !== ( $input['dry_run'] ?? true ) ) {
-			return array(
-				'dry_run'  => true,
-				'items'    => $public,
-				'changing' => count( $changing ),
-				'ready'    => $ok && array() !== $changing,
-				'next'     => $ok && array() !== $changing ? 'Show these changes to the user. To make them, call again with the same items and dry_run false: the batch then waits for approval on the site.' : 'Fix the errors (or give changes) and do a dry run again.',
-			);
-		}
 		if ( ! $ok ) {
-			return new \WP_Error(
-				'bad_value',
-				__( 'Some products can\'t change; nothing was saved. Do a dry run to see which.', 'flareo' ),
-				array(
-					'status' => 400,
-					'items'  => $public,
-				)
-			);
+			return self::bad( __( 'Some products can\'t change; nothing was saved. Preview to see which.', 'flareo' ), self::visible( $plan ) );
 		}
+		$changing = array_values( array_filter( $plan, static fn( array $p ): bool => ! empty( $p['changes'] ) ) );
 		if ( array() === $changing ) {
 			return self::bad( __( 'Nothing would change.', 'flareo' ) );
 		}
-		$fields = array_keys( array_merge( ...array_map( static fn( array $p ): array => $p['changes'], array_values( $changing ) ) ) );
+		$fields = array_keys( array_merge( ...array_map( static fn( array $p ): array => $p['changes'], $changing ) ) );
 		/* translators: 1: number of products, 2: field names. */
 		$summary = sprintf( _n( 'Change %1$d product (%2$s)', 'Change %1$d products (%2$s)', count( $changing ), 'flareo' ), count( $changing ), implode( ', ', $fields ) );
 		$held    = Tools::hold(
@@ -555,6 +672,17 @@ final class Woo_Tools extends Group {
 					'items'   => $items,
 					'dry_run' => false,
 				),
+				// What the approver sees: each product's changes (the run re-plans from the stored items).
+				'before'      => array(
+					'items' => array_map(
+						static fn( array $p ): array => array(
+							'id'      => $p['id'],
+							'name'    => $p['name'],
+							'changes' => array_map( static fn( array $c ): array => array( $c['from'], $c['to'] ), $p['changes'] ),
+						),
+						$changing
+					),
+				),
 			)
 		);
 		if ( null !== $held ) {
@@ -565,7 +693,8 @@ final class Woo_Tools extends Group {
 		$done   = array();
 		$failed = array();
 		foreach ( $changing as $p ) {
-			$was   = self::fields( $p['product'] );
+			$keys  = array_keys( $p['values'] );
+			$was   = self::snapshot( $p['product'], $keys );
 			$saved = self::store( $p['product'], $p['values'] );
 			if ( is_wp_error( $saved ) ) {
 				$failed[] = array(
@@ -575,21 +704,26 @@ final class Woo_Tools extends Group {
 				continue;
 			}
 			$before[] = array( 'id' => $p['id'] ) + $was;
-			$after[]  = array( 'id' => $p['id'] ) + self::fields( wc_get_product( $p['id'] ) );
+			$after[]  = array( 'id' => $p['id'] ) + self::snapshot( wc_get_product( $p['id'] ), $keys );
 			$done[]   = $p['id'];
 		}
-		if ( array() !== $done ) {
-			Tools::log(
-				array(
-					'ability'     => 'flareo/woo-products-bulk-update',
-					'object_type' => 'product',
-					'object_id'   => 0,
-					'summary'     => $summary,
-					'before'      => array( 'items' => $before ),
-					'after'       => array( 'items' => $after ),
-				)
-			);
+		$note = array() === $failed ? '' : implode( '; ', array_map( static fn( array $f ): string => '#' . $f['id'] . ': ' . $f['error'], $failed ) );
+		if ( array() === $done ) {
+			// Nothing saved: an error, so an approved request is marked failed (with why), not applied.
+			return new \WP_Error( 'save_failed', __( 'No product could be saved: ', 'flareo' ) . $note, array( 'failed' => $failed ) );
 		}
+		Tools::log(
+			array(
+				'ability'     => 'flareo/woo-products-bulk-update',
+				'object_type' => 'product',
+				'object_id'   => 0,
+				'summary'     => $summary,
+				'before'      => array( 'items' => $before ),
+				'after'       => array( 'items' => $after ),
+				/* translators: 1: number of products not saved, 2: which and why. */
+				'note'        => '' === $note ? '' : sprintf( __( '%1$d not saved: %2$s', 'flareo' ), count( $failed ), $note ),
+			)
+		);
 		return array(
 			'dry_run' => false,
 			'changed' => $done,
@@ -613,11 +747,12 @@ final class Woo_Tools extends Group {
 			if ( is_wp_error( $product ) ) {
 				return $product;
 			}
-			$ok = self::unchanged( self::fields( $product ), array_diff_key( (array) ( $after[ $was['id'] ] ?? array() ), array( 'id' => 0 ) ), $force );
+			$then = array_diff_key( (array) ( $after[ $was['id'] ] ?? array() ), array( 'id' => 0 ) );
+			$ok   = self::unchanged( self::snapshot( $product, array_keys( $then ) ), $then, $force );
 			if ( is_wp_error( $ok ) ) {
 				return $ok;
 			}
-			$products[] = array( $product, $was );
+			$products[] = array( $product, array_diff_key( $was, array( 'id' => 0 ) ) );
 		}
 		foreach ( $products as list( $product, $was ) ) {
 			$saved = self::store( $product, $was );

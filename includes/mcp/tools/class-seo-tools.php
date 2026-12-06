@@ -64,8 +64,17 @@ final class Seo_Tools extends Group {
 		add_filter( 'get_canonical_url', array( self::class, 'canonical' ), 10, 2 );
 	}
 
+	/** SEO plugins Flareo can't write to: their constant => name. With one active, Flareo neither writes nor prints. */
+	private const OTHERS = array(
+		'SEOPRESS_VERSION'          => 'SEOPress',
+		'THE_SEO_FRAMEWORK_VERSION' => 'The SEO Framework',
+		'SLIM_SEO_VER'              => 'Slim SEO',
+		'SQ_VERSION'                => 'Squirrly SEO',
+	);
+
 	/**
-	 * Which SEO plugin holds the fields: yoast, rankmath, aioseo, or flareo (none active). Filterable.
+	 * Which SEO plugin holds the fields: yoast, rankmath, aioseo, other (an SEO plugin Flareo can't write to),
+	 * or flareo (none active). Filterable.
 	 */
 	public static function plugin(): string {
 		$plugin = 'flareo';
@@ -73,11 +82,28 @@ final class Seo_Tools extends Group {
 			$plugin = 'yoast';
 		} elseif ( defined( 'RANK_MATH_VERSION' ) ) {
 			$plugin = 'rankmath';
-		} elseif ( defined( 'AIOSEO_VERSION' ) && class_exists( '\AIOSEO\Plugin\Common\Models\Post' ) ) {
+		} elseif ( defined( 'AIOSEO_VERSION' ) ) {
 			$plugin = 'aioseo';
+		} elseif ( '' !== self::other() ) {
+			$plugin = 'other';
 		}
 		$plugin = (string) apply_filters( 'p21_flareo_seo_plugin', $plugin );
-		return in_array( $plugin, array( 'yoast', 'rankmath', 'aioseo', 'flareo' ), true ) ? $plugin : 'flareo';
+		if ( 'aioseo' === $plugin && ! class_exists( '\AIOSEO\Plugin\Common\Models\Post' ) ) {
+			$plugin = 'other'; // Not the All in One SEO Flareo knows.
+		}
+		return in_array( $plugin, array( 'yoast', 'rankmath', 'aioseo', 'flareo', 'other' ), true ) ? $plugin : 'flareo';
+	}
+
+	/**
+	 * The name of an active SEO plugin Flareo can't write to, or ''.
+	 */
+	private static function other(): string {
+		foreach ( self::OTHERS as $constant => $name ) {
+			if ( defined( $constant ) ) {
+				return $name;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -193,6 +219,17 @@ final class Seo_Tools extends Group {
 	 * every field a save leaves out, so changing one would wipe the others.
 	 */
 	private static function unwritable(): ?\WP_Error {
+		if ( 'other' === self::plugin() ) {
+			$name = self::other();
+			return new \WP_Error(
+				'unsupported',
+				'' === $name
+					? __( 'The SEO plugin on this site isn\'t one Flareo AI can read or change (it supports Yoast SEO, Rank Math and All in One SEO).', 'flareo' )
+					/* translators: %s: an SEO plugin's name. */
+					: sprintf( __( 'Flareo AI can\'t read or change %s\'s fields (it supports Yoast SEO, Rank Math and All in One SEO).', 'flareo' ), $name ),
+				array( 'status' => 409 )
+			);
+		}
 		if ( 'aioseo' === self::plugin() && ! method_exists( \AIOSEO\Plugin\Common\Models\Post::class, 'applyPatchFields' ) ) {
 			return new \WP_Error( 'unsupported', __( 'This version of All in One SEO can\'t be changed safely from here. Update it, then try again.', 'flareo' ), array( 'status' => 409 ) );
 		}
@@ -265,9 +302,13 @@ final class Seo_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function get( $input ) {
-		$post = self::post( (int) ( (array) $input )['id'], 'read_post' );
+		$post = self::post( (int) ( (array) $input )['id'], 'edit_post' );
 		if ( is_wp_error( $post ) ) {
 			return $post;
+		}
+		$no = self::unwritable();
+		if ( null !== $no && 'other' === self::plugin() ) {
+			return $no;
 		}
 		return array(
 			'id'         => $post->ID,
@@ -293,7 +334,9 @@ final class Seo_Tools extends Group {
 		}
 		if ( array_key_exists( 'canonical', $input ) ) {
 			$url = trim( (string) $input['canonical'] );
-			if ( '' !== $url && ( ! wp_http_validate_url( $url ) || ! in_array( wp_parse_url( $url, PHP_URL_SCHEME ), array( 'http', 'https' ), true ) ) ) {
+			// A full http(s) URL; no DNS or port checks (staging and intranet sites have valid canonicals too).
+			$parts = '' === $url ? array() : wp_parse_url( $url );
+			if ( '' !== $url && ( ! is_array( $parts ) || ! in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), array( 'http', 'https' ), true ) || '' === (string) ( $parts['host'] ?? '' ) || preg_match( '/\s/', $url ) ) ) {
 				return new \WP_Error( 'bad_value', __( 'canonical must be a full http(s) URL, or empty.', 'flareo' ) );
 			}
 			$out['canonical'] = '' === $url ? '' : esc_url_raw( $url );
@@ -327,7 +370,7 @@ final class Seo_Tools extends Group {
 		if ( null !== $no ) {
 			return $no;
 		}
-		$before = self::fields( $post->ID );
+		$before = self::fields( $post->ID ) + self::raw( $post->ID );
 		self::store( $post->ID, $values );
 		$after = self::fields( $post->ID );
 		Tools::log(
@@ -349,6 +392,28 @@ final class Seo_Tools extends Group {
 	}
 
 	/**
+	 * The plugin's own stored meta for these fields, as it is (null: none), so undo puts back "the plugin's
+	 * default" rather than an explicit value (Yoast's noindex '2', Rank Math's ['index']). AIOSEO: none.
+	 *
+	 * @param int $id Post ID.
+	 * @return array{_meta?: array<string, mixed>, _plugin?: string}
+	 */
+	private static function raw( int $id ): array {
+		$plugin = self::plugin();
+		if ( ! isset( self::META[ $plugin ] ) ) {
+			return array();
+		}
+		$meta = array();
+		foreach ( self::META[ $plugin ] as $key ) {
+			$meta[ $key ] = metadata_exists( 'post', $id, $key ) ? get_post_meta( $id, $key, true ) : null;
+		}
+		return array(
+			'_meta'   => $meta,
+			'_plugin' => $plugin,
+		);
+	}
+
+	/**
 	 * Undo: the earlier fields back, unless they changed again.
 	 *
 	 * @param array<string, mixed> $row   The change row.
@@ -364,7 +429,19 @@ final class Seo_Tools extends Group {
 		if ( is_wp_error( $ok ) ) {
 			return $ok;
 		}
-		self::store( $id, array_intersect_key( (array) $row['before_data'], array_flip( self::FIELDS ) ) );
+		$before = (array) $row['before_data'];
+		if ( isset( $before['_meta'] ) && is_array( $before['_meta'] ) && self::plugin() === ( $before['_plugin'] ?? '' ) ) {
+			foreach ( self::META[ self::plugin() ] as $key ) {
+				$was = $before['_meta'][ $key ] ?? null;
+				if ( null === $was ) {
+					delete_post_meta( $id, $key );
+				} else {
+					update_post_meta( $id, $key, is_string( $was ) ? wp_slash( $was ) : $was );
+				}
+			}
+			return true;
+		}
+		self::store( $id, array_intersect_key( $before, array_flip( self::FIELDS ) ) );
 		return true;
 	}
 
@@ -383,6 +460,9 @@ final class Seo_Tools extends Group {
 		$object = get_post_type_object( $type );
 		if ( ! current_user_can( $object->cap->edit_posts ) ) {
 			return self::forbidden( __( 'edit these posts', 'flareo' ) );
+		}
+		if ( 'other' === self::plugin() ) {
+			return self::unwritable();
 		}
 		list( $page, $per ) = self::page( $input );
 		$query              = new \WP_Query(

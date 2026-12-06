@@ -559,7 +559,7 @@ final class Tools {
 	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
 			// The approved run's own before (what undo needs), over what the request saw when it was held.
-			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after' ) ) ) + array( 'after' => null ) );
+			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after', 'note' ) ) ) + array( 'after' => null ) );
 			return self::$approving;
 		}
 		return Changes::add( $row );
