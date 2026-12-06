@@ -40,7 +40,7 @@ final class Post_Meta_Tools extends Group {
 			'flareo/post-meta-list'   => Tools::def(
 				'view',
 				__( 'List a post\'s custom fields', 'flareo' ),
-				'Lists one post\'s custom fields (post meta): every key with its values as JSON. Values under keys that look secret (containing key, token, secret or password) are masked.',
+				'Lists one post\'s custom fields (post meta): every key with its values as JSON. Values under keys that look secret (like api_key, token, secret or password) are masked.',
 				array( 'id' => self::id( 'The post ID.' ) ) + self::paging(),
 				array( 'id' ),
 				array( self::class, 'items' )
@@ -48,7 +48,7 @@ final class Post_Meta_Tools extends Group {
 			'flareo/post-meta-get'    => Tools::def(
 				'view',
 				__( 'Get a custom field', 'flareo' ),
-				'One custom field of a post: its first value, or every value when the key has several. Values are JSON; secret-looking values are masked.',
+				'One custom field of a post: `value` when the key has one value, or `values` when it has several. Values are JSON; values under keys that look secret (like api_key, token, secret or password) are masked.',
 				array(
 					'id'  => self::id( 'The post ID.' ),
 					'key' => $key,
@@ -59,7 +59,7 @@ final class Post_Meta_Tools extends Group {
 			'flareo/post-meta-update' => Tools::def(
 				'edit',
 				__( 'Update a custom field', 'flareo' ),
-				'Sets a custom field on a post: replaces its value or adds another one. Values must be JSON (text, numbers, arrays, objects); serialized PHP strings are refused. WordPress decides which keys you may change, including protected keys that start with an underscore. Up to 50 keys per call, e.g. { "id": 12, "values": { "subtitle": "Spring sale" } }; `add: true` adds a value next to the existing ones instead of replacing them. Undo puts back the earlier values.',
+				'Sets custom fields on a post: send `values` (key → JSON value) to replace each key\'s value, or add `add: true` to add a value next to the existing ones. Values must be JSON (text, numbers, arrays, objects); serialized PHP strings are refused. WordPress decides which keys you may change, including protected keys that start with an underscore. Up to 50 keys per call. Undo puts back the earlier values, except for keys that look secret: those are masked in the change log, so their change can\'t be undone.',
 				array(
 					'id'     => self::id( 'The post ID.' ),
 					'values' => array(
@@ -80,7 +80,7 @@ final class Post_Meta_Tools extends Group {
 			'flareo/post-meta-delete' => Tools::def(
 				'edit',
 				__( 'Delete a custom field', 'flareo' ),
-				'Deletes a custom field from a post, or only one of its values (`value`, with one key). WordPress decides which keys you may delete. Up to 50 keys per call. Undo puts the deleted values back.',
+				'Deletes custom fields from a post: send `keys` (1–50), or one key with `value` to delete only that value. WordPress decides which keys you may delete. Undo puts the deleted values back, except for keys that look secret: those are masked in the change log, so they can\'t be restored.',
 				array(
 					'id'    => self::id( 'The post ID.' ),
 					'keys'  => array(
