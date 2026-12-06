@@ -17,7 +17,7 @@ import { ProvidersPanel } from './ProvidersScreen';
 import { CodeBlock, ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { Select } from './Select';
 import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
-import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
 
 export type McpTab = ConnectionsTab;
 export const mcpUrl = connectionsUrl;
@@ -47,17 +47,17 @@ const LEAD_CHANGES = __( 'Every change your AI apps made on this site, before an
 export function McpScreen() {
 	const tab = currentTab();
 	const on = mcpOn();
-	const [ toast, setToast ] = useState( () => {
+	const setToast = showToast;
+	useEffect( () => {
 		try {
 			if ( window.sessionStorage.getItem( ADAPTER_DONE_KEY ) ) {
 				window.sessionStorage.removeItem( ADAPTER_DONE_KEY );
-				return __( 'MCP Adapter is active. You can connect an AI app now.', 'flareo' );
+				showToast( __( 'MCP Adapter is active. You can connect an AI app now.', 'flareo' ) );
 			}
 		} catch {
 			// No storage: no toast.
 		}
-		return '';
-	} );
+	}, [] );
 	const off = __( 'Off', 'flareo' );
 	const nav = (
 		<PageNav
@@ -84,7 +84,6 @@ export function McpScreen() {
 				) }
 				{ tab === 'providers' ? <ProvidersPanel setToast={ setToast } /> : on ? <McpTabs tab={ tab } setToast={ setToast } /> : <McpOff /> }
 			</div>
-			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
 		</Shell>
 	);
 }
@@ -808,7 +807,7 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 		} catch ( e ) {
 			const err = e as ApiError & { data?: { edited_by?: string; edited_at?: string } };
 			if ( err?.code === 'conflict' ) setConflict( { row, by: err.data?.edited_by || __( 'someone', 'flareo' ), at: err.data?.edited_at || '' } );
-			/* translators: %s: reason. */ else setToast( sprintf( __( 'Couldn\'t undo: %s', 'flareo' ), errorText( e ).replace( /^Couldn't undo: /, '' ) ) );
+			/* translators: %s: reason. */ else showToast( { kind: 'danger', text: sprintf( __( 'Couldn\'t undo: %s', 'flareo' ), errorText( e ).replace( /^Couldn't undo: /, '' ) ) } );
 		} finally {
 			setUndoing( 0 );
 		}

@@ -30,7 +30,6 @@
 
 /* Knowledge (plan .flareo-admin.flareo-admin7.6): a monospace textarea for Markdown, the toast corner, Delete in the drawer. */
 .flareo-admin.flareo-admin .field__textarea--code { font-family: var(--flareo-a-font-mono); font-size: 13px; line-height: 1.55; tab-size: 4; min-block-size: 18rem; }
-.flareo-admin.flareo-admin .knowledge__toast { position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 110; }
 .flareo-admin.flareo-admin .knowledge__delete { margin-inline-end: auto; color: var(--flareo-a-danger); }
 .flareo-admin.flareo-admin .knowledge__modal-name { margin: 0 0 8px; font-weight: 600; color: var(--flareo-a-ink); overflow-wrap: anywhere; }
 /* Phones: the table scrolls inside its card instead of widening the page. */

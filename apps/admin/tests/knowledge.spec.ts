@@ -20,7 +20,7 @@ const table = ( p: Page ) => p.locator( '.list-table__table' );
 const row = ( p: Page, title: string ) => table( p ).locator( 'tr', { has: p.getByRole( 'link', { name: title, exact: true } ) } );
 const drawer = ( p: Page ) => p.getByRole( 'dialog' );
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
-const toast = ( p: Page ) => p.locator( '.toast' );
+const toast = ( p: Page ) => p.locator( '.toast' ).last(); // Toasts stack (toast v2): the newest is last.
 const titles = ( p: Page ) => table( p ).locator( '.list-table__primary' ).allTextContents();
 const md = ( name: string, text: string ) => ( { name, mimeType: 'text/markdown', buffer: Buffer.from( text, 'utf8' ) } );
 

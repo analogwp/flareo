@@ -39,7 +39,7 @@ test( 'turning MCP Server off asks first, then reloads with "MCP Server is off."
 	await expect( dialog ).not.toContainText( /approval|waiting/ );
 	await expect( dialog.getByRole( 'button', { name: 'Cancel' } ) ).toBeFocused();
 	await dialog.getByRole( 'button', { name: 'Turn off' } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'MCP Server is off.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'MCP Server is off.' );
 	expect( await keptPosts( page, '/features' ) ).toEqual( [ { module: 'mcp', on: false } ] );
 } );
 
@@ -53,7 +53,7 @@ test( 'Cancel keeps the feature on; turning on needs no confirm', async ( { page
 	await expect( row( page, 'chatbot' ) ).toContainText( 'Off · settings, knowledge and conversations are kept' );
 	await keepCalls( page );
 	await row( page, 'chatbot' ).locator( 'label.toggle' ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'AI Chatbot is on.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'AI Chatbot is on.' );
 	expect( await keptPosts( page, '/features' ) ).toEqual( [ { module: 'chatbot', on: true } ] );
 } );
 
@@ -84,7 +84,7 @@ test( 'Plugin data: the switch saves at once, with the warning while it is on @m
 	const data = page.getByRole( 'checkbox', { name: /Delete all Flareo AI data/ } );
 	await expect( data ).not.toBeChecked();
 	await page.locator( '.card', { has: page.getByRole( 'heading', { name: 'Plugin data' } ) } ).locator( 'label.toggle' ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Saved.' );
+	await expect( page.locator( '.toast' ).last() ).toContainText( 'Saved.' );
 	await expect( data ).toBeChecked();
 	await expect( page.locator( '.notice--warning' ) ).toContainText( 'Deleting Flareo AI will erase all its data for good,' );
 	expect( await posts( page, '/admin/plugin' ) ).toEqual( [ { delete_on_uninstall: true } ] );
