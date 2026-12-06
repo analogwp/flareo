@@ -109,7 +109,7 @@ function ConnectTab( { state, setState, setToast }: { state: McpState; setState:
 			<div className="columns__main">
 				<ServerCard state={ state } blocked={ blocked } />
 				{ ! blocked && <ConnectCard state={ state } /> }
-				<AppsCard setToast={ setToast } />
+				<AppsCard setToast={ setToast } blocked={ blocked } />
 			</div>
 			<aside className="columns__aside" aria-label={ __( 'Safety', 'flareo' ) }>
 				{ state.can.approve && state.settings && <SafetyCard settings={ state.settings } onSaved={ ( settings ) => setState( { ...state, settings } ) } setToast={ setToast } /> }
@@ -442,7 +442,7 @@ function AccessBadges( { scope }: { scope: string[] } ) {
 	);
 }
 
-function AppsCard( { setToast }: { setToast: ( t: string ) => void } ) {
+function AppsCard( { setToast, blocked }: { setToast: ( t: string ) => void; blocked: boolean } ) {
 	const [ apps, setApps ] = useState< McpApp[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -486,7 +486,7 @@ function AppsCard( { setToast }: { setToast: ( t: string ) => void } ) {
 						<Icon name="sparkles" size="lg" />
 					</div>
 					<h4 className="empty-state__title">{ __( 'No apps connected yet', 'flareo' ) }</h4>
-					<p className="empty-state__description">{ __( 'Follow the steps above. Each app shows up here after you approve it.', 'flareo' ) }</p>
+					<p className="empty-state__description">{ blocked ? __( 'Once MCP Adapter is active, connect an app with the steps that appear above. Each app shows up here after you approve it.', 'flareo' ) : __( 'Follow the steps above. Each app shows up here after you approve it.', 'flareo' ) }</p>
 				</div>
 			) }
 			{ apps && apps.length > 0 && (
