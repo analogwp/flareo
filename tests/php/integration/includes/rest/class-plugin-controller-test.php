@@ -118,6 +118,7 @@ final class Plugin_Controller_Test extends Integration_Test_Case {
 		$html = Admin_Page::skeleton( 'providers' );
 		$this->assertStringContainsString( 'AI API Provider', $html );
 		$this->assertStringNotContainsString( 'plugin__pagenav', $html, 'no AI Chatbot tabs' );
+		$this->assertStringContainsString( 'columns__aside', $html, 'the side panel the screen draws' );
 		$this->assertSame( array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ), Admin_Page::preload_paths( 'providers' ) );
 		ob_start();
 		Admin_Page::render_providers();

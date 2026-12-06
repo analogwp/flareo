@@ -27,14 +27,8 @@ final class Plugin_Controller {
 	private const FIELDS = array( 'delete_on_uninstall', 'budget_month_usd' );
 
 	/**
-	 * Hooks.
-	 */
-	public static function hooks(): void {
-		add_action( 'rest_api_init', array( self::class, 'routes' ) );
-	}
-
-	/**
-	 * Routes: manage_options and the REST nonce (cookie auth), as every Flareo admin route.
+	 * Routes, from Plugin::register_routes(): manage_options and the REST nonce (cookie auth), as every
+	 * Flareo admin route.
 	 */
 	public static function routes(): void {
 		register_rest_route(

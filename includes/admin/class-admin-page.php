@@ -322,9 +322,11 @@ final class Admin_Page {
 				. $title( __( 'Knowledge', 'flareo' ), __( 'Notes the chatbot reads before it answers: prices, policies, how-tos. Write them in Markdown, or import .md files.', 'flareo' ) )
 				. '<div class="knowledge__notice">' . $rows( 6, __( 'Loading entries', 'flareo' ) ) . '</div></section></div>';
 		} elseif ( 'providers' === $screen ) {
-			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+			// Main column and the side panel, as ProvidersScreen draws them (.columns, MakerCard): no sideways shift.
+			$body = '<div class="plugin__body"><div class="columns"><div class="columns__main"><section class="card card--flush">'
 				. $title( __( 'AI API Provider', 'flareo' ), __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) )
-				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>';
+				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
+				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			return '<div class="flareo-admin">' . $header . $body . '</div>'; // Not the AI Chatbot page: no page tabs.
 		} else {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
