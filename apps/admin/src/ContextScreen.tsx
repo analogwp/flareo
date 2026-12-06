@@ -1,11 +1,12 @@
 /**
  * 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`, Core), where the AI's context lives. Tabs
- * Abilities · Skills · Rules (owner: Skills and Rules are "Coming soon" cards in 1.1). Abilities: every ability Flareo AI offers, grouped by area, with what it does, the access
- * it needs and whether Drafts only allows it. Read-only, with search (label, id and description; case and accents
+ * Abilities · Skills · Rules (owner: Skills and Rules are "Coming soon" cards in 1.1). Abilities: every ability Flareo AI offers, grouped by area, with what it does
+ * (D20–D22: no Drafts only or access columns; read abilities carry a Read tag). D23: the other plugins' card sits in a
+ * right sidebar (Knowledge's columns), below the list ≤ 960 px. Read-only, with search (label, id and description; case and accents
  * ignored). Below it, administrators get the Other plugins' abilities switch and list (moved from MCP Server → Safety).
  * Data: GET /admin/context/abilities (WPD); works with MCP Server off (the list is for reference).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
 import { McpOff } from './McpScreen';
@@ -28,17 +29,6 @@ const GROUPS: { id: string; label: string; areas: string[] }[] = [
 	{ id: 'site', label: __( 'Site info and settings', 'flareo' ), areas: [ 'site' ] },
 	{ id: 'chatbot', label: __( 'Chatbot', 'flareo' ), areas: [ 'chatbot' ] },
 ];
-const ACCESS: Record< string, [ string, string ] > = {
-	view: [ 'badge', __( 'View', 'flareo' ) ],
-	edit: [ 'badge badge--accent', __( 'Edit', 'flareo' ) ],
-	permanent: [ 'badge badge--warning', __( 'Permanent', 'flareo' ) ],
-};
-/** With Drafts only: the word, its screen-reader suffix is added at render. */
-const DRAFTS: Record< string, [ string, string ] > = {
-	allowed: [ 'yes', __( 'Allowed', 'flareo' ) ],
-	drafts: [ 'part', __( 'Drafts only', 'flareo' ) ],
-	not_allowed: [ 'no', __( 'Not allowed', 'flareo' ) ],
-};
 
 /** Lowercased, accents off: "Café" → "cafe". */
 const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase();
@@ -71,6 +61,7 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 				{ ! mcpOn() ? (
 					<McpOff body={ __( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />
 				) : (
+				<Columns side={ window.FlareoAdmin.canManage ? <OtherAbilities setToast={ setToast } /> : null }>
 				<section className="card" aria-labelledby="flareo-abilities-title">
 					<div className="card__header card__header--stacked">
 						<div className="abilities-head">
@@ -82,7 +73,7 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 							</span>
 							<input className="field__input field__input--search" type="search" value={ query } onChange={ ( e ) => setQuery( e.target.value ) } placeholder={ __( 'Search abilities…', 'flareo' ) } aria-label={ __( 'Search abilities', 'flareo' ) } />
 						</div>
-						<p className="card__description">{ __( 'Every ability Flareo AI offers, grouped by area. An app sees only the abilities its access allows, and only for what its WordPress user can do. This list is for reference; set each app’s access when you approve it in Connections → MCP Server.', 'flareo' ) }</p>
+						<p className="card__description">{ __( 'Every ability Flareo AI offers, grouped by area. An app can use each one if the WordPress user who connected it is allowed to. This list is for reference.', 'flareo' ) }</p>
 					</div>
 					<div className="card__body">
 						{ error ? (
@@ -103,37 +94,33 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 									<tr>
 										<th scope="col">{ __( 'Ability', 'flareo' ) }</th>
 										<th scope="col">{ __( 'What it does', 'flareo' ) }</th>
-										<th scope="col">{ __( 'Access needed', 'flareo' ) }</th>
-										<th scope="col">{ __( 'With Drafts only', 'flareo' ) }</th>
 									</tr>
 								</thead>
 								{ groups.map( ( g ) => (
 									<tbody key={ g.id } data-area={ g.id }>
 										<tr className="abilities__group">
-											<th scope="rowgroup" colSpan={ 4 }>
+											<th scope="rowgroup" colSpan={ 2 }>
 												{ g.label }
 											</th>
 										</tr>
 										{ g.rows.map( ( a ) => {
-											const [ badge, access ] = ACCESS[ a.access ] ?? ACCESS.view;
-											const [ tone, drafts ] = DRAFTS[ a.drafts ] ?? DRAFTS.not_allowed;
 											return (
 												<tr key={ a.name } data-ability={ a.name }>
 													<th scope="row">
-														<span className="abilities__name">{ a.label }</span>
+														<span className="abilities__name">
+															{ a.label }
+															{ a.readonly && (
+																<>
+																	<span className="badge abilities__tag" aria-hidden="true">
+																		{ __( 'Read', 'flareo' ) }
+																	</span>
+																	<span className="screen-reader-text">{ __( 'Read ability', 'flareo' ) }</span>
+																</>
+															) }
+														</span>
 														<code className="abilities__id">{ a.name }</code>
 													</th>
 													<td className="abilities__desc">{ a.description }</td>
-													<td>
-														<span className={ badge }>{ access }</span>
-													</td>
-													<td data-label={ __( 'With Drafts only', 'flareo' ) }>
-														<span className={ `abilities__drafts abilities__drafts--${ tone }` }>
-															{ tone === 'yes' ? <Icon name="check" /> : <span className="abilities__mark" aria-hidden="true">{ tone === 'part' ? '◐' : '–' }</span> }
-															{ drafts }
-															<span className="screen-reader-text"> { __( 'with Drafts only', 'flareo' ) }</span>
-														</span>
-													</td>
 												</tr>
 											);
 										} ) }
@@ -143,9 +130,22 @@ function AbilitiesTab( { setToast }: { setToast: ( t: string ) => void } ) {
 						) }
 					</div>
 				</section>
+				</Columns>
 				) }
-				{ mcpOn() && window.FlareoAdmin.canManage && <OtherAbilities setToast={ setToast } /> }
 		</>
+	);
+}
+
+/** D23: the list in the main column and, for administrators, the other plugins' card in the aside (below it ≤ 960 px). */
+function Columns( { side, children }: { side: ReactNode; children: ReactNode } ) {
+	if ( ! side ) return <>{ children }</>;
+	return (
+		<div className="columns context-columns">
+			<div className="columns__main">{ children }</div>
+			<aside className="columns__aside" aria-labelledby="flareo-others-title">
+				{ side }
+			</aside>
+		</div>
 	);
 }
 
@@ -184,7 +184,7 @@ export function ContextScreen() {
 				<AppNotices />
 				<header className="page-header">
 					<h2 className="page-header__title">{ __( 'Context', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'What AI can do on this site, and the access each ability needs. Connected apps only ever see the abilities their access allows.', 'flareo' ) }</p>
+					<p className="page-header__lead">{ __( 'What AI can do on this site. An app can use the ones its access allows (Read, Edit or both) and its WordPress user is allowed to do.', 'flareo' ) }</p>
 				</header>
 				{ tab === 'abilities' ? (
 					<AbilitiesTab setToast={ setToast } />
@@ -209,8 +209,8 @@ export function ContextScreen() {
 
 /**
  * D14 (4b-2), moved here from MCP Server → Safety by D19: other plugins' abilities. A switch (on by default) and, while on, one checkbox per
- * plugin that shares abilities. Both act at once, with a toast. Unticked plugins' abilities never reach an app; their
- * writes need the app's Permanent access (D18; the server decides, this only says so).
+ * plugin that shares abilities. Both act at once, with a toast. Unticked plugins' abilities never reach an app (D21: the
+ * switch decides what's listed, not what's allowed).
  */
 function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
 	const [ data, setData ] = useState< OthersState | null >( null );
@@ -256,7 +256,7 @@ function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
 			<div className="card__body stack">
 			<Toggle
 				label={ __( 'Other plugins’ abilities', 'flareo' ) }
-				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Reading needs View; changes need Permanent access, because Flareo AI can’t undo them', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
+				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Apps use them under the same Read and Edit access. Flareo AI can’t undo their changes.', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
 				checked={ data.enabled }
 				disabled={ !! busy }
 				onChange={ ( on ) => void save( { enabled: on }, 'enabled', on ? __( 'Other plugins’ abilities are on.', 'flareo' ) : __( 'Other plugins’ abilities are off.', 'flareo' ) ) }

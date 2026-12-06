@@ -259,8 +259,8 @@ const mcpState = {
 	tools: { 'flareo/site-info': 'view', 'flareo/posts-list': 'view', 'flareo/post-get': 'view', 'flareo/post-create': 'edit', 'flareo/post-update': 'edit', 'flareo/post-find-replace': 'edit', 'flareo/post-trash': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
 };
 let mcpApps = q.get( 'apps' ) === '0' ? [] : [
-	{ id: 'a1b2c3d4e5f60718', user_id: 1, user: 'Rio Admin', client_name: 'Claude', verified: 'claude.ai', scope: [ 'flareo.read', 'flareo.write' ], created: nowSec() - 86400 * 12, last_used: nowSec() - 300, expires: nowSec() + 86400 * 30 },
-	{ id: '0f1e2d3c4b5a6978', user_id: 2, user: 'Sam Editor', client_name: 'Cursor', verified: '', scope: [ 'flareo.read' ], created: nowSec() - 86400 * 3, last_used: 0, expires: nowSec() + 86400 * 30 },
+	{ id: 'a1b2c3d4e5f60718', user_id: 1, user: 'Rio Admin', client_name: 'Claude', verified: 'claude.ai', scope: [ 'read', 'edit' ], created: nowSec() - 86400 * 12, last_used: nowSec() - 300, expires: nowSec() + 86400 * 30 },
+	{ id: '0f1e2d3c4b5a6978', user_id: 2, user: 'Sam Editor', client_name: 'Cursor', verified: '', scope: [ 'read' ], created: nowSec() - 86400 * 3, last_used: 0, expires: nowSec() + 86400 * 30 },
 ];
 const change = ( id: number, o: Record< string, unknown > ) => ( { id, user_id: 1, user: 'Rio Admin', client_id: 'a1b2c3d4e5f60718', client_name: 'Claude', ability: 'flareo/post-update', object_type: 'post', object_id: 10 + id, object_title: 'Spring sale', object_url: '/wp-admin/post.php?post=' + ( 10 + id ) + '&action=edit', summary: 'Updated the post "Spring sale"', args: { id: 10 + id }, before_data: { title: 'Spring sale', content: 'Old text.', status: 'publish' }, after_data: { title: 'Spring sale', content: 'New text.', status: 'publish' }, status: 'applied', note: '', created_at: utc( id * 7 ), updated_at: utc( id * 7 ), ...o } );
 let mcpChanges = q.get( 'changes' ) === '0' ? [] : [
@@ -285,22 +285,23 @@ const othersState = {
 };
 
 /* D19: GET /admin/context/abilities (example data in WPD's assumed shape; the real list comes from the registry). */
-const ab = ( name: string, area: string, access: string, drafts: string, label: string, description: string ) => ( { name, area, access, drafts, label, description } );
+// D20–D22: no access or drafts fields; `readonly` marks a read ability (the Read tag). The 3rd argument stays the old class.
+const ab = ( name: string, area: string, cls: string, label: string, description: string ) => ( { name, area, readonly: cls === 'view', label, description } );
 const contextAbilities = [
-	ab( 'flareo/posts-list', 'posts', 'view', 'allowed', 'List posts', 'Lists posts and pages, with filters by type, status and date.' ),
-	ab( 'flareo/post-get', 'posts', 'view', 'allowed', 'Read a post', 'Reads one post or page: title, content, status and fields.' ),
-	ab( 'flareo/post-create', 'posts', 'edit', 'drafts', 'Create a post', 'Creates a post or page. With Drafts only, it stays a draft.' ),
-	ab( 'flareo/post-update', 'posts', 'edit', 'drafts', 'Update a post', 'Changes a post’s title, content, excerpt or fields.' ),
-	ab( 'flareo/post-trash', 'posts', 'edit', 'not_allowed', 'Move to the trash', 'Moves a post or page to the trash, where it can be restored.' ),
-	ab( 'flareo/post-delete', 'posts', 'permanent', 'not_allowed', 'Delete for good', 'Deletes a post or page and its revisions. This can’t be undone.' ),
-	ab( 'flareo/seo-meta-update', 'seo', 'edit', 'drafts', 'Update SEO fields', 'Sets a post’s SEO title and meta description.' ),
-	ab( 'flareo/woo-products-bulk-update', 'woo', 'edit', 'not_allowed', 'Edit products in bulk', 'Changes prices, stock or sale dates on many products at once.' ),
-	ab( 'flareo/media-upload', 'media', 'edit', 'allowed', 'Upload an image', 'Adds an image to the Media Library from a URL.' ),
-	ab( 'flareo/plugin-install', 'plugins', 'permanent', 'not_allowed', 'Install a plugin', 'Installs and activates a plugin from WordPress.org.' ),
-	ab( 'flareo/menu-items-update', 'menus', 'edit', 'not_allowed', 'Edit a menu', 'Adds, moves or removes items in a navigation menu.' ),
-	ab( 'flareo/site-info', 'site', 'view', 'allowed', 'Site info', 'Reads the site’s name, address, language, theme and plugins.' ),
-	ab( 'flareo/knowledge-reindex', 'chatbot', 'permanent', 'not_allowed', 'Rebuild the chatbot’s knowledge', 'Rebuilds the chatbot’s search index with your provider key.' ),
-	ab( 'flareo/knowledge-list', 'chatbot', 'view', 'allowed', 'List knowledge entries', 'Lists the chatbot’s knowledge entries, active and draft.' ),
+	ab( 'flareo/posts-list', 'posts', 'view', 'List posts', 'Lists posts and pages, with filters by type, status and date.' ),
+	ab( 'flareo/post-get', 'posts', 'view', 'Read a post', 'Reads one post or page: title, content, status and fields.' ),
+	ab( 'flareo/post-create', 'posts', 'edit', 'Create a post', 'Create a post, page or other content type, as a draft or published, scheduled, pending or private.' ),
+	ab( 'flareo/post-update', 'posts', 'edit', 'Update a post', 'Edit content, or publish, schedule, unpublish or make it private.' ),
+	ab( 'flareo/post-trash', 'posts', 'edit', 'Move to the trash', 'Moves a post or page to the trash, where it can be restored.' ),
+	ab( 'flareo/post-delete', 'posts', 'permanent', 'Delete for good', 'Deletes a post or page and its revisions. This can’t be undone.' ),
+	ab( 'flareo/seo-meta-update', 'seo', 'edit', 'Update SEO fields', 'Sets a post’s SEO title and meta description.' ),
+	ab( 'flareo/woo-products-bulk-update', 'woo', 'edit', 'Edit products in bulk', 'Changes prices, stock or sale dates on many products at once.' ),
+	ab( 'flareo/media-upload', 'media', 'edit', 'Upload an image', 'Adds an image to the Media Library from a URL.' ),
+	ab( 'flareo/plugin-install', 'plugins', 'permanent', 'Install a plugin', 'Installs and activates a plugin from WordPress.org.' ),
+	ab( 'flareo/menu-items-update', 'menus', 'edit', 'Edit a menu', 'Adds, moves or removes items in a navigation menu.' ),
+	ab( 'flareo/site-info', 'site', 'view', 'Site info', 'Reads the site’s name, address, language, theme and plugins.' ),
+	ab( 'flareo/knowledge-reindex', 'chatbot', 'permanent', 'Rebuild the chatbot’s knowledge', 'Rebuilds the chatbot’s search index with your provider key.' ),
+	ab( 'flareo/knowledge-list', 'chatbot', 'view', 'List knowledge entries', 'Lists the chatbot’s knowledge entries, active and draft.' ),
 ];
 
 /* 1.1 PR 6: the setup wizard's GET/POST /admin/setup (WPD). ?modules=mcp|chatbot|none: what's on. */
@@ -331,10 +332,19 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 	}
 	if ( p === '/admin/mcp/apps' && method === 'GET' ) {
 		appPolls++;
-		if ( q.get( 'connect' ) === 'after' && appPolls === 3 ) mcpApps.push( { id: 'c0ffee00c0ffee00', user_id: 1, user: 'Rio Admin', client_name: 'Claude Code', verified: 'localhost', scope: [ 'flareo.read', 'flareo.write' ], created: nowSec(), last_used: nowSec(), expires: nowSec() + 86400 * 30 } );
+		if ( q.get( 'connect' ) === 'after' && appPolls === 3 ) mcpApps.push( { id: 'c0ffee00c0ffee00', user_id: 1, user: 'Rio Admin', client_name: 'Claude Code', verified: 'localhost', scope: [ 'read', 'edit' ], created: nowSec(), last_used: nowSec(), expires: nowSec() + 86400 * 30 } );
 		return mcpApps.map( ( a ) => ( { ...a } ) );
 	}
 	const app = p.match( /^\/admin\/mcp\/apps\/(\d+)\/([0-9a-f]{16})$/ );
+	// D22: change an app's access (Read, Edit or both); at least one.
+	if ( app && method === 'POST' ) {
+		const scope = ( Array.isArray( body.scope ) ? body.scope : [] ).filter( ( x: string ) => x === 'read' || x === 'edit' );
+		const a = mcpApps.find( ( x ) => x.id === app[ 2 ] && String( x.user_id ) === app[ 1 ] );
+		if ( ! a ) throw { code: 'not_found', message: 'That app isn’t connected.', data: { status: 404 } };
+		if ( ! scope.length ) throw { code: 'invalid_scope', message: 'Tick Read, Edit or both.', data: { status: 400 } };
+		a.scope = scope;
+		return { ...a };
+	}
 	if ( app && method === 'DELETE' ) {
 		mcpApps = mcpApps.filter( ( a ) => ! ( a.id === app[ 2 ] && String( a.user_id ) === app[ 1 ] ) );
 		return { revoked: true };
@@ -362,7 +372,10 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 		const items = base.filter( ( r ) => ! st || r.status === st );
 		const counts: Record< string, number > = { applied: 0, undone: 0 };
 		for ( const r of base ) if ( String( r.status ) in counts ) counts[ String( r.status ) ]++;
-		return { items: items.slice( ( page - 1 ) * per, page * per ), total: items.length, counts };
+		// D21: the server says whether each change can be undone (no access classes in the UI).
+		const cls = mcpState.tools as Record< string, string >;
+		const undoable = ( r: ( typeof items )[ number ] ) => r.status === 'applied' && String( r.ability ).startsWith( 'flareo/' ) && ! [ 'permanent', 'view' ].includes( cls[ String( r.ability ) ] ?? '' );
+		return { items: items.slice( ( page - 1 ) * per, page * per ).map( ( r ) => ( { ...r, undoable: undoable( r ) } ) ), total: items.length, counts };
 	}
 	const undo = p.match( /^\/admin\/mcp\/changes\/(\d+)\/undo$/ );
 	if ( undo && method === 'POST' ) {

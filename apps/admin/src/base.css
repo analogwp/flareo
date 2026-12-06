@@ -154,6 +154,9 @@
 .flareo-admin.flareo-admin .card__header--stacked { flex-direction: column; gap: 12px; }
 .flareo-admin.flareo-admin .card__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .flareo-admin.flareo-admin .card__header-actions { display: flex; gap: 8px; flex: none; margin-inline-start: auto; }
+/* A header toggle (MCP Server is on) never wraps its label: the description wraps instead; ≤ 600 px it goes under the title. */
+.flareo-admin.flareo-admin .card__header > .toggle { flex: none; margin-inline-start: auto; white-space: nowrap; }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .card__header:has(> .toggle) { flex-direction: column; gap: 10px; } .flareo-admin.flareo-admin .card__header > .toggle { margin-inline-start: 0; } }
 .flareo-admin.flareo-admin .card__icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--flareo-a-radius-icon); background: var(--flareo-a-soft); color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .card__icon--ink { background: var(--flareo-a-band); color: var(--flareo-a-brand); }
 .flareo-admin.flareo-admin .card__icon .icon { width: 18px; height: 18px; }

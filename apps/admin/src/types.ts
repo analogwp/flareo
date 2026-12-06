@@ -450,6 +450,8 @@ export interface McpChange {
 	after_data?: unknown;
 	/** D18: only these two exist (the PHP drops every other status). */
 	status: 'applied' | 'undone';
+	/** D21: the change can be undone from Flareo (an applied change of an ability with an undo, not another plugin's). */
+	undoable?: boolean;
 	note?: string;
 	created_at: string;
 	updated_at?: string;
@@ -477,9 +479,8 @@ export interface ContextAbility {
 	description: string;
 	/** posts · seo · woo · media · terms · settings · plugins · users · site · chatbot. */
 	area: string;
-	access: 'view' | 'edit' | 'permanent';
-	/** With Drafts only: runs, doesn't, or runs limited to drafts. */
-	drafts: 'allowed' | 'not_allowed' | 'drafts';
+	/** D22: a read ability (a Read connection can run it). */
+	readonly?: boolean;
 }
 
 export interface OthersState {
