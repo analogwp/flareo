@@ -15,14 +15,33 @@ use P21\Flareo\Plugin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Three screens: Settings, Knowledge and Conversations, all manage_options in 1.0 (audit L2). Assets load
- * only on these screens. React comes from WordPress (wp-element), never bundled.
+ * The menu (D10, D12): MCP Server (the top level), AI Chatbot (its settings tabs plus Knowledge and
+ * Conversations as `&tab=`), AI API Provider. Setup and the 1.0 slugs are hidden pages; the 1.0 ones
+ * redirect. All manage_options (audit L2). The chatbot app's assets load only on its page. React comes from
+ * WordPress (wp-element), never bundled. Every admin link is built by url() (CI checks it).
  */
 final class Admin_Page {
 
-	public const SLUG          = 'flareo';
+	/** The top level: MCP Server. Also Freemius's menu slug, where the opt-in screen lives. */
+	public const SLUG = 'flareo';
+
+	/** AI Chatbot: settings tabs (#chat-box, #agent, #human), &tab=knowledge, &tab=conversations. */
+	public const CHATBOT = 'flareo-chatbot';
+
+	/** AI API Provider (D8), the only page with keys. */
+	public const PROVIDERS = 'flareo-providers';
+
+	/** Setup (D12): hidden; "Run setup again" and empty states link to it. */
+	public const SETUP = 'flareo-setup';
+
+	/** 1.0: hidden, redirects to the AI Chatbot tab (links in sent emails). */
 	public const CONVERSATIONS = 'flareo-conversations';
-	public const KNOWLEDGE     = 'flareo-knowledge';
+
+	/** 1.0: hidden, redirects to the AI Chatbot tab. */
+	public const KNOWLEDGE = 'flareo-knowledge';
+
+	/** The AI Chatbot page's tabs that are screens of their own. */
+	public const TABS = array( 'knowledge', 'conversations' );
 
 	/**
 	 * Screen hook suffixes, set when the menu is added.
@@ -41,6 +60,41 @@ final class Admin_Page {
 	}
 
 	/**
+	 * An admin page's URL. The only place a Flareo page address is built (D10; a CI test greps for others).
+	 *
+	 * @param string               $page A slug of this class.
+	 * @param string               $tab  An AI Chatbot tab (knowledge|conversations), or ''.
+	 * @param array<string, mixed> $args More query args.
+	 */
+	public static function url( string $page = self::SLUG, string $tab = '', array $args = array() ): string {
+		return admin_url( self::path( $page, $tab, $args ) );
+	}
+
+	/**
+	 * The same, relative to wp-admin (what Freemius's menu settings take).
+	 *
+	 * @param string               $page A slug of this class.
+	 * @param string               $tab  An AI Chatbot tab, or ''.
+	 * @param array<string, mixed> $args More query args.
+	 */
+	public static function path( string $page = self::SLUG, string $tab = '', array $args = array() ): string {
+		$query = array( 'page' => $page );
+		if ( '' !== $tab ) {
+			$query['tab'] = $tab;
+		}
+		return add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $query + $args ) ), 'admin.php' );
+	}
+
+	/**
+	 * The plugin's page slugs, visible and hidden.
+	 *
+	 * @return list<string>
+	 */
+	public static function slugs(): array {
+		return array( self::SLUG, self::CHATBOT, self::PROVIDERS, self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS );
+	}
+
+	/**
 	 * The menu.
 	 */
 	public static function menu(): void {
@@ -50,26 +104,87 @@ final class Admin_Page {
 			__( 'Flareo AI', 'flareo' ),
 			'manage_options',
 			self::SLUG,
-			array( self::class, 'render' ),
+			array( self::class, 'render_mcp' ),
 			Bot_Icon::menu_icon(), // The Flareo AI mark, tinted by wp-admin.
 			81
 		);
-		self::$screens['settings'] = (string) add_submenu_page( self::SLUG, __( 'Flareo AI settings', 'flareo' ), __( 'Settings', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render' ) );
-		// D11: with the chatbot off, Knowledge and Conversations have no menu item; their old links still
-		// open (hidden pages) and show the off-state page.
-		$parent = Features::loaded( 'chatbot' ) ? self::SLUG : '';
-		// §7.6: between Settings and Conversations, as in the design mockup.
-		self::$screens['knowledge']     = (string) add_submenu_page( $parent, __( 'Knowledge', 'flareo' ), __( 'Knowledge', 'flareo' ), 'manage_options', self::KNOWLEDGE, array( self::class, 'render' ) );
-		self::$screens['conversations'] = (string) add_submenu_page( $parent, __( 'Conversations', 'flareo' ), __( 'Conversations', 'flareo' ), 'manage_options', self::CONVERSATIONS, array( self::class, 'render' ) );
+		add_submenu_page( self::SLUG, __( 'MCP Server', 'flareo' ), __( 'MCP Server', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
+		self::$screens['chatbot'] = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
+		add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
+		// Hidden pages (D10, D12): no menu item, the same capability. Each redirects before any output.
+		foreach ( array( self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
+			$hook = add_submenu_page( '', __( 'Flareo AI', 'flareo' ), '', 'manage_options', $hidden, '__return_null' );
+			if ( is_string( $hook ) ) {
+				add_action( 'load-' . $hook, array( self::class, 'redirect_hidden' ) );
+			}
+		}
 	}
 
 	/**
-	 * The plugin's page slugs.
-	 *
-	 * @return list<string>
+	 * Where a hidden page goes: Knowledge and Conversations to their AI Chatbot tab (other query args kept;
+	 * a conversation's #/<uuid> stays in the browser), Setup to the chatbot's setup until the wizard (D9).
 	 */
-	public static function slugs(): array {
-		return array( self::SLUG, self::KNOWLEDGE, self::CONVERSATIONS );
+	public static function redirect_hidden(): void {
+		wp_safe_redirect( self::hidden_target() );
+		exit;
+	}
+
+	/**
+	 * The hidden page's target, from the request.
+	 */
+	public static function hidden_target(): string {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- A redirect that keeps the query; no action.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$args = array();
+		foreach ( $_GET as $key => $value ) {
+			if ( is_string( $key ) && is_string( $value ) && ! in_array( $key, array( 'page', 'tab' ), true ) ) {
+				$args[ sanitize_key( $key ) ] = sanitize_text_field( wp_unslash( $value ) );
+			}
+		}
+		// phpcs:enable
+		return match ( $page ) {
+			self::KNOWLEDGE     => self::url( self::CHATBOT, 'knowledge', $args ),
+			self::CONVERSATIONS => self::url( self::CHATBOT, 'conversations', $args ),
+			default             => self::url( self::CHATBOT, '', $args ) . '#setup',
+		};
+	}
+
+	/**
+	 * MCP Server (the top level). Its screen arrives with the MCP module (PR 4); until then, the way to the
+	 * other pages. Also forwards the 1.0 Settings hashes (#chat-box, #agent, #human, #setup) from links in
+	 * sent emails and bookmarks: kept for at least 1.1 and 1.2 (remove no earlier than 1.3).
+	 */
+	public static function render_mcp(): void {
+		self::legacy_hash_forward();
+		if ( ! Features::loaded( 'mcp' ) ) {
+			self::render_off( 'mcp', __( 'MCP Server', 'flareo' ), self::SLUG );
+			return;
+		}
+		echo '<div class="wrap flareo-mcp"><h1>' . esc_html__( 'MCP Server', 'flareo' ) . '</h1>';
+		echo '<p>' . esc_html__( 'Connect your own AI app to this site. This screen arrives with the MCP module.', 'flareo' ) . '</p>';
+		echo '<p><a class="button" href="' . esc_url( self::url( self::CHATBOT ) ) . '">' . esc_html__( 'AI Chatbot', 'flareo' ) . '</a> ';
+		echo '<a class="button" href="' . esc_url( self::url( self::PROVIDERS ) ) . '">' . esc_html__( 'AI API Provider', 'flareo' ) . '</a></p></div>';
+	}
+
+	/**
+	 * The 1.0 hashes on page=flareo go to their AI Chatbot tab (or Setup), before anything else draws.
+	 */
+	private static function legacy_hash_forward(): void {
+		$script = sprintf(
+			'(function(){var h=location.hash,c=%1$s,s=%2$s;if(h==="#chat-box"||h==="#agent"||h==="#human"){location.replace(c+h);}else if(h==="#setup"){location.replace(s);}})();',
+			wp_json_encode( self::url( self::CHATBOT ), Plugin::INLINE_JSON ),
+			wp_json_encode( self::url( self::SETUP ), Plugin::INLINE_JSON )
+		);
+		wp_print_inline_script_tag( $script, array( 'id' => 'flareo-legacy-hash' ) );
+	}
+
+	/**
+	 * AI API Provider (D8). WAD's screen (PR 3) replaces this; until then keys stay on AI Chatbot.
+	 */
+	public static function render_providers(): void {
+		echo '<div class="wrap flareo-providers"><h1>' . esc_html__( 'AI API Provider', 'flareo' ) . '</h1>';
+		echo '<p>' . esc_html__( 'Your AI provider keys, in one place. Until this screen is ready, they stay on the AI Chatbot page.', 'flareo' ) . '</p>';
+		echo '<p><a class="button" href="' . esc_url( self::url( self::CHATBOT ) . '#agent' ) . '">' . esc_html__( 'AI Chatbot', 'flareo' ) . '</a></p></div>';
 	}
 
 	/**
@@ -100,16 +215,23 @@ final class Admin_Page {
 	}
 
 	/**
-	 * The app root.
+	 * The AI Chatbot page's screen, from its tab: settings|knowledge|conversations.
+	 */
+	public static function screen(): string {
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen to show; no action.
+		return in_array( $tab, self::TABS, true ) ? $tab : 'settings';
+	}
+
+	/**
+	 * The AI Chatbot app root.
 	 */
 	public static function render(): void {
-		$page   = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : self::SLUG; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen to show; no action.
-		$screen = self::CONVERSATIONS === $page ? 'conversations' : ( self::KNOWLEDGE === $page ? 'knowledge' : 'settings' );
+		$screen = self::screen();
 		if ( in_array( $screen, array( 'settings', 'knowledge' ), true ) && ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
 		}
 		if ( ! Features::loaded( 'chatbot' ) ) {
-			self::render_off( 'chatbot', __( 'AI Chatbot', 'flareo' ), $page );
+			self::render_off( 'chatbot', __( 'AI Chatbot', 'flareo' ), self::CHATBOT );
 			return;
 		}
 		// 0.2.5: the screen's frame as the app draws it (no "Loading…" text, no layout jump). Its data is in the
@@ -254,14 +376,15 @@ final class Admin_Page {
 	 * @param string $hook Screen hook suffix.
 	 */
 	public static function enqueue( $hook ): void {
-		if ( ! in_array( $hook, self::$screens, true ) || ! Features::loaded( 'chatbot' ) ) {
-			return; // The off-state page needs no assets.
+		if ( ( self::$screens['chatbot'] ?? '' ) !== $hook || ! Features::loaded( 'chatbot' ) ) {
+			return; // Only the AI Chatbot page runs the app; its off-state page needs no assets.
 		}
-		$js = P21_FLAREO_DIR . '/build/admin/admin.js';
+		$screen = self::screen();
+		$js     = P21_FLAREO_DIR . '/build/admin/admin.js';
 		if ( ! is_readable( $js ) ) {
 			return;
 		}
-		if ( ( self::$screens['settings'] ?? '' ) === $hook && current_user_can( 'upload_files' ) ) {
+		if ( 'settings' === $screen && current_user_can( 'upload_files' ) ) {
 			wp_enqueue_media(); // Settings → the bot → Avatar picks from the Media Library.
 		}
 		wp_enqueue_script(
@@ -276,7 +399,7 @@ final class Admin_Page {
 		wp_set_script_translations( 'flareo-admin', 'flareo', P21_FLAREO_DIR . '/languages' );
 		// 0.2.5: the screen's first requests are answered from the page (WordPress's own preloading, as the block
 		// editor does), so the app draws real content with no extra round trip, which boots WordPress again.
-		$preload = self::preload_paths( (string) array_search( $hook, self::$screens, true ) );
+		$preload = self::preload_paths( $screen );
 		if ( $preload ) {
 			wp_add_inline_script(
 				'wp-api-fetch',
@@ -296,7 +419,7 @@ final class Admin_Page {
 					'botIcon'    => Bot_Icon::header_icon(),
 					'botName'    => \P21\Flareo\Settings::bot_name(), // The AI's label in transcripts (no hard-coded name, 0.2.1).
 					'widgetI18n' => (object) \P21\Flareo\Widget_Strings::translated(), // The live preview's chat box strings (§19.3).
-					'notices'    => Notices::for_screen( (string) array_search( $hook, self::$screens, true ) ), // Shown in the content column, not by admin_notices (0.2.5).
+					'notices'    => Notices::for_screen( $screen ), // Shown in the content column, not by admin_notices (0.2.5).
 				),
 				Plugin::INLINE_JSON
 			) . ';',
@@ -315,7 +438,7 @@ final class Admin_Page {
 	 * @return list<string>
 	 */
 	public static function action_links( array $links ): array {
-		array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ), esc_html__( 'Settings', 'flareo' ) ) );
+		array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( self::url() ), esc_html__( 'Settings', 'flareo' ) ) );
 		return $links;
 	}
 }
