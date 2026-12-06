@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Flareo AI – Chatbot & Knowledge Base
+ * Plugin Name:       Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models
  * Plugin URI:        https://analogwp.com/flareo/
  * Description:       A chat box for your site: AI answers drawn only from your own content and knowledge base, with links, and a "talk to a person" path that emails your support address.
  * Version:           1.0.0
