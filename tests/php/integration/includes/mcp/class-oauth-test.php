@@ -306,6 +306,56 @@ final class OAuth_Test extends Integration_Test_Case {
 		$this->assertSame( 'Claude', $listed['client_name'] );
 	}
 
+	public function test_revoke_all_clears_each_users_cached_grants(): void {
+		$this->tokens();
+		$user = get_current_user_id();
+		$this->assertCount( 1, OAuth::grants( $user ) );
+		get_user_meta( $user ); // Cached.
+		$this->assertNotFalse( wp_cache_get( $user, 'user_meta' ) );
+		$this->assertSame( 1, OAuth::revoke_all() );
+		$this->assertFalse( wp_cache_get( $user, 'user_meta' ), 'per user, not a group flush (unsupported on some object caches)' );
+		$this->assertSame( array(), array_filter( array_keys( get_user_meta( $user ) ), static fn( $k ) => str_starts_with( (string) $k, OAuth::GRANT_META ) ) );
+	}
+
+	public function test_request_errors_are_shown_on_the_site_never_redirected(): void {
+		$client              = $this->client();
+		list( , $challenge ) = self::pkce();
+		wp_set_current_user( 0 );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_GET                      = array(
+			'client_id'             => $client,
+			'redirect_uri'          => self::REDIRECT,
+			'response_type'         => 'token', // Unsupported: an error the old code sent to the app's address.
+			'code_challenge'        => $challenge,
+			'code_challenge_method' => 'S256',
+		);
+		$redirected = '';
+		add_filter(
+			'wp_redirect',
+			static function ( $to ) use ( &$redirected ) {
+				$redirected = $to;
+				throw new \RuntimeException( 'redirect' );
+			}
+		);
+		add_filter(
+			'status_header',
+			static function ( $header, $code ) {
+				throw new \RuntimeException( 'page ' . $code );
+			},
+			10,
+			2
+		);
+		try {
+			Consent::handle();
+			$this->fail( 'handle() always stops' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'page 400', $e->getMessage(), 'an error page here, before login' );
+		} finally {
+			$_GET = array();
+		}
+		$this->assertSame( '', $redirected, 'never a redirect to a self-registered address (RFC 9700 §4.11.2)' );
+	}
+
 	public function test_expired_grants_are_deleted_daily(): void {
 		$this->tokens();
 		$grant             = OAuth::grants( get_current_user_id() )[0];

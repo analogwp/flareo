@@ -222,17 +222,18 @@ final class Rest_Controller {
 		$admin = current_user_can( Caps::APPROVE );
 		return new \WP_REST_Response(
 			array(
-				'url'      => OAuth::resource(),
-				'adapter'  => Mcp_Adapter::state() + array( 'install_slug' => Mcp_Adapter::SLUG ),
-				'https'    => 'https' === wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ),
-				'oauth'    => OAuth::at_origin(), // false: a site in a subdirectory connects with an Application Password.
-				'settings' => $admin ? Mcp_Options::all() : null,
-				'pending'  => $admin ? count( Approvals::pending() ) : null,
-				'can'      => array(
+				'url'       => OAuth::resource(),
+				'adapter'   => Mcp_Adapter::state() + array( 'install_slug' => Mcp_Adapter::SLUG ),
+				'https'     => 'https' === wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ),
+				'oauth'     => OAuth::at_origin(), // false: a site in a subdirectory connects with an Application Password.
+				'settings'  => $admin ? Mcp_Options::all() : null,
+				'pending'   => $admin ? count( Approvals::pending() ) : null,
+				'can'       => array(
 					'approve' => $admin,
 					'connect' => current_user_can( Caps::CONNECT ),
 				),
-				'tools'    => Tools::CLASSES,
+				'abilities' => Gateway::catalog(), // D14: what the four tools reach, by class.
+				'tools'     => Gateway::TOOLS,
 			)
 		);
 	}

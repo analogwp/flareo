@@ -32,6 +32,7 @@ test( 'Connect: the URL copies, the steps follow the app type, the CLI command n
 	await expect( page.locator( '.copy-field' ).getByRole( 'button', { name: 'Copied' } ) ).toBeVisible();
 	expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toBe( 'https://example.com/wp-json/flareo/mcp' );
 
+	await expect( page.locator( 'section.card', { has: page.locator( '#flareo-mcp-connect' ) } ) ).toContainText( 'The app gets 4 tools that reach every Flareo ability its access allows.' );
 	const group = page.getByRole( 'radiogroup', { name: 'Where you use AI' } );
 	await expect( page.locator( '.steps__item' ) ).toHaveCount( 3 );
 	await group.getByText( 'Claude Desktop or Cursor' ).click();
@@ -216,6 +217,8 @@ test( 'Change log: the details drawer shows the diff; undo, and the conflict mod
 	const drawer = page.getByRole( 'dialog', { name: 'Updated the post "Spring sale"' } );
 	await expect( drawer.locator( '.diff del' ) ).toHaveText( 'Old text.' );
 	await expect( drawer.locator( '.diff ins' ) ).toHaveText( 'New text.' );
+	// D14: the app reaches abilities through 4 MCP tools; the log names the ability.
+	await expect( drawer.locator( '.kv' ) ).toContainText( 'Abilityflareo/post-update' );
 	await drawer.getByRole( 'button', { name: 'Undo this change' } ).click();
 	const modal = page.getByRole( 'dialog', { name: 'Undo Claude\'s change?' } );
 	await expect( modal ).toContainText( 'by Sam Editor' );

@@ -243,7 +243,8 @@ const mcpState = {
 	settings: { default_server: false, bypass_approvals: false, retention_days: 90, rate_per_minute: 60 },
 	pending: 0,
 	can: { approve: true, connect: true },
-	tools: { 'flareo/post-read': 'view', 'flareo/post-update': 'edit', 'flareo/post-create': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
+	// D14: the abilities behind the 4 MCP tools, as Tools::CLASSES names them.
+	tools: { 'flareo/site-info': 'view', 'flareo/posts-list': 'view', 'flareo/post-get': 'view', 'flareo/post-create': 'edit', 'flareo/post-update': 'edit', 'flareo/post-find-replace': 'edit', 'flareo/post-trash': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
 };
 let mcpApps = q.get( 'apps' ) === '0' ? [] : [
 	{ id: 'a1b2c3d4e5f60718', user_id: 1, user: 'Rio Admin', client_name: 'Claude', verified: 'claude.ai', scope: [ 'flareo.read', 'flareo.write' ], created: nowSec() - 86400 * 12, last_used: nowSec() - 300, expires: nowSec() + 86400 * 30 },

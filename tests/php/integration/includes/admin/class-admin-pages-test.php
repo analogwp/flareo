@@ -187,6 +187,21 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 	/**
 	 * D10: no PHP file builds a Flareo admin address by hand; Admin_Page::url() is the one place.
 	 */
+	/**
+	 * Other plugins' notices (Freemius's opt-in) land above the app: wp-admin's common.js moves them after
+	 * .wp-header-end, else after the first h1, which is the brand inside the top bar (WAD, 390 px).
+	 */
+	public function test_notices_go_above_the_app_not_into_the_top_bar(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		Admin_Page::render_providers();
+		$_GET['tab'] = '';
+		Admin_Page::render();
+		unset( $_GET['tab'] );
+		$html = (string) ob_get_clean();
+		$this->assertSame( 2, substr_count( $html, '<div class="wrap"><hr class="wp-header-end"><' ), 'the marker first in each wrap, before any h1' );
+	}
+
 	public function test_no_page_address_outside_admin_page(): void {
 		$files = array( P21_FLAREO_FILE, P21_FLAREO_DIR . '/uninstall.php' );
 		$it    = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( P21_FLAREO_DIR . '/includes', \FilesystemIterator::SKIP_DOTS ) );

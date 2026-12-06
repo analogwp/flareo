@@ -83,6 +83,7 @@ final class Features {
 			'includes/mcp/class-consent.php',
 			'includes/mcp/class-approvals.php',
 			'includes/mcp/class-tools.php',
+			'includes/mcp/class-gateway.php',
 			'includes/mcp/class-server.php',
 			'includes/mcp/class-self-test.php',
 			'includes/mcp/class-rest-controller.php',
