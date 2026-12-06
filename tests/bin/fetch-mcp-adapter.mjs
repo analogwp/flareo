@@ -22,7 +22,8 @@ if ( ! wanted || ! /^(latest|\d+\.\d+\.\d+)$/.test( wanted ) ) {
 const cache = join( ROOT, 'tests/.cache' );
 const dir = join( cache, 'mcp-adapter' );
 const installed = () => readFileSync( join( dir, 'mcp-adapter.php' ), 'utf8' ).match( /^\s*\*\s*Version:\s*(\S+)/m )?.[ 1 ];
-if ( 'latest' !== wanted && existsSync( join( dir, 'mcp-adapter.php' ) ) && installed() === wanted ) {
+// Its own vendor/ too: a copy without it doesn't load (the adapter says its autoloader is missing).
+if ( 'latest' !== wanted && existsSync( join( dir, 'mcp-adapter.php' ) ) && existsSync( join( dir, 'vendor/autoload_packages.php' ) ) && installed() === wanted ) {
 	console.log( `MCP Adapter ${ wanted } is in tests/.cache/mcp-adapter.` );
 	process.exit( 0 );
 }
@@ -40,7 +41,7 @@ writeFileSync( zip, Buffer.from( await res.arrayBuffer() ) );
 rmSync( dir, { recursive: true, force: true } );
 const unzip = spawnSync( 'unzip', [ '-q', zip, '-d', cache ], { stdio: 'inherit' } );
 rmSync( zip, { force: true } );
-if ( 0 !== unzip.status || ! existsSync( join( dir, 'mcp-adapter.php' ) ) ) {
+if ( 0 !== unzip.status || ! existsSync( join( dir, 'mcp-adapter.php' ) ) || ! existsSync( join( dir, 'vendor/autoload_packages.php' ) ) ) {
 	console.error( 'Could not unpack the MCP Adapter.' );
 	process.exit( 1 );
 }
