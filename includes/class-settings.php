@@ -1330,4 +1330,24 @@ Instructions:
 			)
 		);
 	}
+
+	/**
+	 * Whether the OpenAI-compatible profile is complete: a base URL, a model (or Azure's deployment and API
+	 * version), and a key unless the preset runs without one.
+	 */
+	public static function compatible_ready(): bool {
+		$profile = (array) self::get( 'compatible' );
+		$preset  = AI\Registry::preset( (string) ( $profile['preset'] ?? '' ) );
+		if ( '' === (string) ( $profile['base_url'] ?? '' ) ) {
+			return false;
+		}
+		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
+			if ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) {
+				return false;
+			}
+		} elseif ( '' === (string) ( $profile['model'] ?? '' ) ) {
+			return false;
+		}
+		return ! ( ( $preset['needs_key'] ?? true ) && '' === self::api_key( 'compatible' ) );
+	}
 }

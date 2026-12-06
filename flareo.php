@@ -42,9 +42,11 @@ define( 'P21_FLAREO_DIR', __DIR__ );
 if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
 	require_once __DIR__ . '/vendor/autoload.php';
 }
-// Action Scheduler (Composer, GPL-3.0): background indexing (W1). Loads once, at the newest version any
-// active plugin bundles.
-if ( is_readable( __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php' ) ) {
+require_once __DIR__ . '/includes/class-hooks.php';
+require_once __DIR__ . '/includes/class-features.php';
+// Action Scheduler (Composer, GPL-3.0): the chatbot's background indexing (W1), so only while the chatbot
+// is on. Loads once, at the newest version any active plugin bundles.
+if ( \P21\Flareo\Features::enabled( 'chatbot' ) && is_readable( __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php' ) ) {
 	require_once __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
 }
 
@@ -98,7 +100,7 @@ if ( ! function_exists( 'p21_flareo_fs' ) && function_exists( 'fs_dynamic_init' 
 	do_action( 'p21_flareo_fs_loaded' );
 }
 
-require_once __DIR__ . '/includes/class-hooks.php';
+// Core (D11): always loaded. The modules' files are listed in Features::FILES and loaded by Features::boot().
 require_once __DIR__ . '/includes/class-config.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-settings.php';
@@ -107,58 +109,28 @@ require_once __DIR__ . '/includes/class-connectors.php';
 require_once __DIR__ . '/includes/ai/class-registry.php';
 require_once __DIR__ . '/includes/class-usage.php';
 require_once __DIR__ . '/includes/conversations/class-repository.php';
-require_once __DIR__ . '/includes/security/class-visitor-token.php';
-require_once __DIR__ . '/includes/security/class-cloudflare.php';
-require_once __DIR__ . '/includes/security/class-rate-limiter.php';
-require_once __DIR__ . '/includes/security/class-ask-slots.php';
-require_once __DIR__ . '/includes/security/class-turnstile.php';
-require_once __DIR__ . '/includes/knowledge/class-extractor.php';
-require_once __DIR__ . '/includes/knowledge/class-retriever.php';
-require_once __DIR__ . '/includes/knowledge/class-corpus-text.php';
-require_once __DIR__ . '/includes/knowledge/class-vectors.php';
-require_once __DIR__ . '/includes/knowledge/class-chunks.php';
-require_once __DIR__ . '/includes/knowledge/class-search.php';
-require_once __DIR__ . '/includes/knowledge/class-index.php';
-require_once __DIR__ . '/includes/knowledge/class-knowledge-base.php';
 require_once __DIR__ . '/includes/ai/interface-provider.php';
 require_once __DIR__ . '/includes/ai/interface-streaming-provider.php';
 require_once __DIR__ . '/includes/ai/class-prompt.php';
 require_once __DIR__ . '/includes/ai/class-answer.php';
 require_once __DIR__ . '/includes/ai/class-sse-parser.php';
-require_once __DIR__ . '/includes/ai/class-holdback.php';
 require_once __DIR__ . '/includes/ai/class-stream-transport.php';
 require_once __DIR__ . '/includes/ai/class-anthropic-provider.php';
 require_once __DIR__ . '/includes/ai/class-openai-provider.php';
 require_once __DIR__ . '/includes/ai/class-google-provider.php';
 require_once __DIR__ . '/includes/ai/class-mock-provider.php';
-require_once __DIR__ . '/includes/ai/class-link-filter.php';
-require_once __DIR__ . '/includes/ai/class-citations.php';
 require_once __DIR__ . '/includes/ai/interface-embedder.php';
 require_once __DIR__ . '/includes/ai/class-embeddings.php';
 require_once __DIR__ . '/includes/ai/class-openai-embedder.php';
 require_once __DIR__ . '/includes/ai/class-google-embedder.php';
 require_once __DIR__ . '/includes/ai/class-mock-embedder.php';
-require_once __DIR__ . '/includes/ai/class-answerer.php';
-require_once __DIR__ . '/includes/mail/class-transport.php';
-require_once __DIR__ . '/includes/mail/class-smtp-check.php';
-require_once __DIR__ . '/includes/mail/class-mailer.php';
-require_once __DIR__ . '/includes/team/class-team.php';
-require_once __DIR__ . '/includes/team/class-avatar-status.php';
-require_once __DIR__ . '/includes/team/class-avatars.php';
-require_once __DIR__ . '/includes/team/class-profile.php';
 require_once __DIR__ . '/includes/privacy/class-privacy.php';
-require_once __DIR__ . '/includes/rest/class-sse.php';
-require_once __DIR__ . '/includes/rest/class-visitor-controller.php';
-require_once __DIR__ . '/includes/rest/class-admin-controller.php';
-require_once __DIR__ . '/includes/rest/class-knowledge-controller.php';
 require_once __DIR__ . '/includes/rest/class-providers-controller.php';
+require_once __DIR__ . '/includes/admin/class-bot-icon.php';
 require_once __DIR__ . '/includes/admin/class-admin-page.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
-require_once __DIR__ . '/includes/admin/class-notices.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';
-require_once __DIR__ . '/includes/admin/class-bot-icon.php';
-require_once __DIR__ . '/includes/class-widget-strings.php';
-require_once __DIR__ . '/includes/class-widget.php';
+require_once __DIR__ . '/includes/admin/class-notices.php';
 require_once __DIR__ . '/includes/class-plugin.php';
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
@@ -169,3 +141,4 @@ register_activation_hook( __FILE__, array( \P21\Flareo\Plugin::class, 'activate'
 register_deactivation_hook( __FILE__, array( \P21\Flareo\Plugin::class, 'deactivate' ) );
 
 \P21\Flareo\Plugin::boot();
+\P21\Flareo\Features::boot();

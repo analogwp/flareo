@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Visitor_Controller {
 
-	public const NAMESPACE = 'p21-flareo/v1';
+	public const NAMESPACE = \P21\Flareo\Plugin::REST_NS;
 
 	/** Longest visitor message (§10). */
 	public const MAX_TEXT = 2000;

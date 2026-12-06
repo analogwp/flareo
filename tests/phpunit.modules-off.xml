@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- D11: the plugin loaded with the AI Chatbot off (FLAREO_TESTS_MODULES_OFF=chatbot). Run with `npm run test:int:off`:
+     first everything but the uninstall group, then the uninstall group alone, because it drops the tables. -->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="php/bootstrap-integration.php"
+	cacheResultFile=".results/modules-off.cache"
+	colors="true"
+	executionOrder="random"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
+	convertDeprecationsToExceptions="true"
+>
+	<testsuites>
+		<testsuite name="modules-off">
+			<directory suffix="-test.php">php/modules-off</directory>
+		</testsuite>
+	</testsuites>
+	<groups>
+		<exclude>
+			<group>uninstall</group>
+		</exclude>
+	</groups>
+	<logging>
+		<junit outputFile=".results/modules-off.xml"/>
+	</logging>
+</phpunit>

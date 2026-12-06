@@ -26,6 +26,12 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__ ) . '/vendor/yoast/p
 
 require_once $p21_flareo_tests_dir . '/includes/functions.php';
 
+// D11: `npm run test:int:off` loads the plugin with these modules off, through the plugin's own
+// emergency constant (tests/php/modules-off).
+if ( getenv( 'FLAREO_TESTS_MODULES_OFF' ) ) {
+	define( 'P21_FLAREO_DISABLE_MODULES', (string) getenv( 'FLAREO_TESTS_MODULES_OFF' ) );
+}
+
 tests_add_filter(
 	'muplugins_loaded',
 	static function (): void {

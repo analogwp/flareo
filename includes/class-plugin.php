@@ -10,19 +10,23 @@ declare( strict_types=1 );
 namespace P21\Flareo;
 
 use P21\Flareo\Admin\Admin_Page;
-use P21\Flareo\Mail\Transport;
-use P21\Flareo\Team\Avatars;
-use P21\Flareo\Team\Profile;
+use P21\Flareo\Modules\Chatbot;
 use P21\Flareo\Privacy\Privacy;
-use P21\Flareo\Rest\Admin_Controller;
-use P21\Flareo\Rest\Visitor_Controller;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires every part of the plugin to WordPress. Nothing here does work itself.
+ * Wires Core to WordPress (D11): settings, schema, the provider routes, privacy, the admin shell and the
+ * module switches. Each module (includes/modules/) adds its own hooks, only when it's on. Nothing here does
+ * work itself.
  */
 final class Plugin {
+
+	/** The REST namespace of every Flareo AI route. */
+	public const REST_NS = 'p21-flareo/v1';
+
+	/** The wp_json_encode() flags for JSON printed inside a <script>. */
+	public const INLINE_JSON = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
 	/** Capability: read transcripts (§9). */
 	public const CAP_VIEW = 'p21_flareo_view_logs';
@@ -37,7 +41,8 @@ final class Plugin {
 	public const CRON_PURGE = 'p21_flareo_purge';
 
 	/**
-	 * Add the hooks. Runs once, when the plugin file loads.
+	 * Add Core's hooks. Runs once, when the plugin file loads. The retention purge stays in Core: the
+	 * kept conversations are personal data, and the retention promise holds while the chatbot is off.
 	 */
 	public static function boot(): void {
 		add_action( 'plugins_loaded', array( Schema::class, 'maybe_upgrade' ) );
@@ -45,32 +50,21 @@ final class Plugin {
 		// On init, not plugins_loaded: spawn_cron() needs WP_CRON_LOCK_TIMEOUT, defined after plugins_loaded.
 		add_action( 'init', array( self::class, 'maybe_version_change' ), 20 );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
-		add_action( 'wp_enqueue_scripts', array( Widget::class, 'enqueue' ) );
-		add_action( 'init', array( Widget::class, 'register_embeds' ) ); // W8: shortcode and block.
 		add_action( self::CRON_PURGE, array( Privacy::class, 'purge' ) );
 		add_action( Privacy::CRON_MORE, array( Privacy::class, 'purge' ) );
 		add_action( 'init', array( self::class, 'ensure_purge_scheduled' ), 30 );
-		add_action( 'admin_notices', array( \P21\Flareo\Security\Turnstile::class, 'notices' ) );
 
-		Visitor_Controller::hooks();
-		Knowledge\Index::hooks();
-		Knowledge\Knowledge_Base::hooks();
-		Transport::hooks();
-		Avatars::hooks();
-		Profile::hooks();
 		Privacy::hooks();
+		Features::hooks();
 		Admin_Page::hooks();
 		Admin\Build_Check::hooks();
 		Admin\Notices::hooks();
 	}
 
 	/**
-	 * REST routes (§8).
+	 * Core's REST routes (§8): the providers. Each module registers its own.
 	 */
 	public static function register_routes(): void {
-		( new Visitor_Controller() )->register_routes();
-		( new Admin_Controller() )->register_routes();
-		( new Rest\Knowledge_Controller() )->register_routes();
 		( new Rest\Providers_Controller() )->register_routes();
 	}
 
@@ -95,8 +89,8 @@ final class Plugin {
 			return;
 		}
 		update_option( self::VERSION_OPTION, P21_FLAREO_VERSION, true );
-		if ( '' === $stored || version_compare( $stored, P21_FLAREO_VERSION, '<' ) ) {
-			Avatars::refresh_soon();
+		if ( ( '' === $stored || version_compare( $stored, P21_FLAREO_VERSION, '<' ) ) && class_exists( Chatbot::class ) ) {
+			Chatbot::version_changed();
 		}
 		self::clear_legacy_colours();
 	}
@@ -148,19 +142,21 @@ final class Plugin {
 		}
 		update_option( self::VERSION_OPTION, P21_FLAREO_VERSION, true );
 		self::clear_legacy_colours();
-		Avatars::refresh_soon(); // Copies for a team kept from before (deactivate → activate, or an upgrade by upload).
+		if ( class_exists( Chatbot::class ) ) {
+			Chatbot::version_changed(); // Copies for a team kept from before (deactivate → activate, or an upgrade by upload).
+		}
 	}
 
 	/**
-	 * Deactivation: stop the jobs. Data and capabilities stay (uninstall removes them).
+	 * Deactivation: stop the jobs. Data and capabilities stay (uninstall removes them). An off module's
+	 * jobs were already cleared when it was turned off.
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( self::CRON_PURGE );
 		wp_clear_scheduled_hook( Privacy::CRON_MORE );
-		wp_clear_scheduled_hook( 'p21_flareo_rebuild_corpus' ); // 0.2 corpus job.
-		Knowledge\Index::unschedule_all();
-		wp_clear_scheduled_hook( Avatars::CRON );
-		wp_clear_scheduled_hook( Avatars::CRON_SOON );
-		Admin\Optin::clear_states(); // An opt-in link from before must not work after a reactivation.
+		Features::stop_loaded();
+		if ( class_exists( Admin\Optin::class ) ) {
+			Admin\Optin::clear_states(); // An opt-in link from before must not work after a reactivation.
+		}
 	}
 }

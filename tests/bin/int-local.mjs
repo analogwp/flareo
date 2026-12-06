@@ -18,6 +18,7 @@
  * Nothing is written to the repository.
  *
  * `npm run test:int` (wp-env, Docker) stays the house way and what CI runs.
+ * --modules-off (npm run test:int:off:local) runs tests/php/modules-off with the AI Chatbot off (D11).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -79,7 +80,9 @@ define( 'WPLANG', '' );
 `
 );
 
-const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROOT, 'tests/phpunit.integration.xml' ), ...process.argv.slice( 2 ) ], {
+const modulesOff = process.argv.includes( '--modules-off' );
+const config = modulesOff ? 'tests/phpunit.modules-off.xml' : 'tests/phpunit.integration.xml';
+const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROOT, config ), ...process.argv.slice( 2 ).filter( ( a ) => a !== '--modules-off' ) ], {
 	cwd: ROOT,
 	stdio: 'inherit',
 	env: {
@@ -90,6 +93,7 @@ const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROO
 		FLAREO_TESTS_DB_PASSWORD: db.password ?? '',
 		FLAREO_TESTS_DB_HOST: db.host || 'localhost',
 		FLAREO_TESTS_DB_NAME: db.name,
+		...( modulesOff ? { FLAREO_TESTS_MODULES_OFF: 'chatbot' } : {} ),
 	},
 } );
 process.exit( r.status ?? 1 );
