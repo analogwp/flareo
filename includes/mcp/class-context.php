@@ -12,17 +12,10 @@ namespace P21\Flareo\Mcp;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The app behind the current request: an OAuth grant, an Application Password, or wp-admin itself (an
- * admin's undo or approval). An approved request runs as the app that asked (run_as()).
+ * The app behind the current request: an OAuth grant, an Application Password, WP-CLI, or wp-admin itself
+ * (an admin's undo).
  */
 final class Context {
-
-	/**
-	 * Set while an approved request runs, so it is logged as the app that asked.
-	 *
-	 * @var array{id: string, name: string}|null
-	 */
-	private static ?array $override = null;
 
 	/**
 	 * The calling app.
@@ -30,9 +23,6 @@ final class Context {
 	 * @return array{id: string, name: string, via: string}
 	 */
 	public static function client(): array {
-		if ( null !== self::$override ) {
-			return self::$override + array( 'via' => 'approval' );
-		}
 		$grant = OAuth::grant();
 		if ( null !== $grant ) {
 			return array(
@@ -63,32 +53,40 @@ final class Context {
 	}
 
 	/**
-	 * What the current request may do: the OAuth grant's scopes, or everything the user can do on the
-	 * other paths (an Application Password or WP-CLI already acts with the user's full rights).
+	 * Whether the request signed in a way the MCP route accepts (D18, default deny): a Flareo OAuth token, an
+	 * Application Password or WP-CLI. Anything else (a JWT or Basic Auth plugin, a bare cookie, a user set through
+	 * a filter) is refused with 401 (Server::can_connect()).
+	 */
+	public static function trusted(): bool {
+		return null !== OAuth::grant() || in_array( self::client()['via'], array( 'app-password', 'wp-cli' ), true );
+	}
+
+	/**
+	 * What the current request may do, from how it signed in (D18): a Flareo OAuth token gets exactly its granted
+	 * scopes; an Application Password View and Edit; WP-CLI everything (shell access is full trust); anything else
+	 * none. Permanent needs an administrator's tick on a grant.
 	 *
 	 * @return list<string>
 	 */
 	public static function scopes(): array {
 		$grant = OAuth::grant();
-		return null !== $grant ? array_values( (array) $grant['scope'] ) : OAuth::SCOPES;
+		if ( null !== $grant ) {
+			return array_values( (array) $grant['scope'] );
+		}
+		return self::scopes_for( self::client()['via'] );
 	}
 
 	/**
-	 * Run something as the app that asked (an approved request).
+	 * The scopes of a sign-in without an OAuth grant.
 	 *
-	 * @param array{id: string, name: string} $client The app.
-	 * @param callable                        $run    What to run.
-	 * @return mixed
+	 * @param string $via wp-cli|app-password|wp-admin (Context::client()).
+	 * @return list<string>
 	 */
-	public static function run_as( array $client, callable $run ) {
-		self::$override = array(
-			'id'   => $client['id'],
-			'name' => $client['name'],
-		);
-		try {
-			return $run();
-		} finally {
-			self::$override = null;
-		}
+	public static function scopes_for( string $via ): array {
+		return match ( $via ) {
+			'wp-cli'       => OAuth::SCOPES,
+			'app-password' => array( 'flareo.read', 'flareo.write' ),
+			default        => array(),
+		};
 	}
 }

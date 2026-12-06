@@ -1,7 +1,7 @@
 <?php
 /**
  * PR 4b-2: WooCommerce product abilities, with WooCommerce loaded (FLAREO_TESTS_WOO). One product's change
- * and its undo, the checks, and the bulk change: a dry run first, one approval for the batch, one undo.
+ * and its undo, the checks, and the bulk change: a dry run first, then the batch (Edit, D18), one undo.
  *
  * @package P21\Flareo\Tests
  */
@@ -10,9 +10,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Woo;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
-use P21\Flareo\Mcp\Mcp_Options;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Tools;
 use P21\Flareo\Mcp\Tools\Woo_Tools;
@@ -46,7 +44,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			'scope'       => OAuth::SCOPES,
 		);
 		OAuth::set_grant( $grant );
-		update_user_meta( $this->manager, OAuth::GRANT_META . $grant['id'], $grant + array( 'created' => time() ) ); // A connected app (approval checks it).
+		update_user_meta( $this->manager, OAuth::GRANT_META . $grant['id'], $grant + array( 'created' => time() ) ); // A connected app.
 		Tools::reset();
 	}
 
@@ -90,7 +88,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			$this->assertArrayHasKey( $name, Tools::defs() );
 			$this->assertSame( 'edit_products', Tools::defs()[ $name ]['cap'] );
 		}
-		$this->assertSame( 'permanent', Tools::defs()['flareo/woo-products-bulk-update']['class'] );
+		$this->assertSame( 'edit', Tools::defs()['flareo/woo-products-bulk-update']['class'], 'D18: undoable, so Edit' );
 		$this->assertNotNull( Tools::defs()['flareo/woo-products-bulk-update']['undo'], 'one undo for the batch' );
 	}
 
@@ -218,7 +216,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 		$this->assertTrue( Tools::drafts_allow( 'flareo/woo-products-list', array() ) );
 	}
 
-	public function test_bulk_dry_run_then_one_approval_then_one_undo(): void {
+	public function test_bulk_dry_run_then_the_batch_then_one_undo(): void {
 		$a     = self::product();
 		$b     = self::product(
 			array(
@@ -255,26 +253,19 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( '', wc_get_product( $a->get_id() )->get_sale_price(), 'nothing saved' );
 		$this->assertSame( 0, Changes::query( array() )['total'], 'nothing logged' );
 
-		$held = self::ability(
+		$done = self::ability(
 			'flareo/woo-products-bulk-update',
 			array(
 				'items'   => $items,
 				'dry_run' => false,
 			)
 		);
-		$this->assertSame( 'waiting_for_approval', $held['status'] ?? null, 'one request waits for approval' );
-		$this->assertSame( '', wc_get_product( $a->get_id() )->get_sale_price() );
-		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'];
-		$this->assertCount( 1, $pending );
-		$this->assertSame( 'Change 2 products (sale_price)', $pending[0]['summary'] );
-
-		OAuth::set_grant( null );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$done = Approvals::approve( (int) $pending[0]['id'] );
-		$this->assertNotWPError( $done );
+		$this->assertSame( array( $a->get_id(), $b->get_id() ), $done['changed'], 'D18: saved at once' );
 		$this->assertSame( '8', wc_get_product( $a->get_id() )->get_sale_price() );
 		$this->assertSame( '15', wc_get_product( $b->get_id() )->get_sale_price() );
-		$row = Changes::get( (int) $pending[0]['id'] );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$this->assertSame( 1, Changes::query( array() )['total'], 'one row for the batch' );
+		$this->assertSame( 'Change 2 products (sale_price)', $row['summary'] );
 		$this->assertSame( Changes::APPLIED, $row['status'] );
 		$this->assertCount( 2, $row['before_data']['items'] );
 
@@ -306,7 +297,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			)
 		);
 		$this->assertSame( 'bad_value', $err->get_error_code() );
-		$this->assertSame( 0, Changes::query( array() )['total'], 'nothing held' );
+		$this->assertSame( 0, Changes::query( array() )['total'], 'nothing saved or logged' );
 		$this->assertSame(
 			'bad_value',
 			self::ability(
@@ -327,8 +318,6 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			'the same product twice'
 		);
 
-		Mcp_Options::update( array( 'bypass_approvals' => true ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$out = self::ability(
 			'flareo/woo-products-bulk-update',
 			array(
@@ -336,7 +325,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 				'dry_run' => false,
 			)
 		);
-		$this->assertSame( array( $a->get_id() ), $out['changed'], 'approvals bypassed by the site\'s setting' );
+		$this->assertSame( array( $a->get_id() ), $out['changed'] );
 		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
 		$p   = wc_get_product( $a->get_id() );
 		$p->set_name( 'Later' );
@@ -346,27 +335,12 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 	}
 
 	/**
-	 * Approve the one pending request as an administrator.
-	 *
-	 * @return array<string, mixed> The row after.
-	 */
-	private static function approve_pending(): array {
-		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'];
-		OAuth::set_grant( null );
-		$asker = get_current_user_id();
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		Approvals::approve( (int) $pending[0]['id'] );
-		wp_set_current_user( $asker );
-		return Changes::get( (int) $pending[0]['id'] );
-	}
-
-	/**
-	 * Hold a batch (as the shop manager).
+	 * Run a batch for real (as the shop manager).
 	 *
 	 * @param list<array<string, mixed>> $items Items.
 	 * @return array<string, mixed>|\WP_Error
 	 */
-	private static function hold( array $items ) {
+	private static function run_batch( array $items ) {
 		return self::ability(
 			'flareo/woo-products-bulk-update',
 			array(
@@ -374,6 +348,15 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 				'dry_run' => false,
 			)
 		);
+	}
+
+	/**
+	 * The newest change row.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function last(): array {
+		return Changes::query( array( 'per_page' => 1 ) )['items'][0];
 	}
 
 	public function test_a_batch_of_50_with_long_descriptions_keeps_only_what_changed_and_undoes(): void {
@@ -384,11 +367,10 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 				'regular_price' => '12',
 			);
 		}
-		$this->assertSame( 'waiting_for_approval', self::hold( $items )['status'] );
-		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'][0];
-		$this->assertSame( array( '10', '12' ), $pending['before_data']['items'][0]['changes']['regular_price'], 'the approver sees from → to per product' );
-		$row = self::approve_pending();
+		$this->assertCount( Woo_Tools::BULK_MAX, self::run_batch( $items )['changed'] );
+		$row = self::last();
 		$this->assertSame( Changes::APPLIED, $row['status'] );
+		$this->assertSame( '10', $row['before_data']['items'][0]['regular_price'] );
 		$this->assertArrayNotHasKey( '_too_large', $row['before_data'] );
 		$this->assertArrayNotHasKey( 'description', $row['before_data']['items'][0], 'only what changed (and what goes with it)' );
 		$this->assertSame( '12', wc_get_product( $items[49]['id'] )->get_regular_price() );
@@ -397,7 +379,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( '10', wc_get_product( $items[49]['id'] )->get_regular_price() );
 	}
 
-	public function test_an_approved_batch_that_saves_nothing_fails_and_a_partial_one_says_so(): void {
+	public function test_a_batch_that_saves_nothing_is_an_error_and_a_partial_one_says_so(): void {
 		$a    = self::product();
 		$b    = self::product();
 		$fail = array();
@@ -420,34 +402,19 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			),
 		);
 		$fail  = array( $a->get_id(), $b->get_id() );
-		self::hold( $items );
-		$row = self::approve_pending();
-		$this->assertSame( Changes::FAILED, $row['status'], 'nothing saved: failed, not applied' );
-		$this->assertStringContainsString( 'Saving is blocked.', $row['note'] );
+		$err   = self::run_batch( $items );
+		$this->assertSame( 'save_failed', $err->get_error_code(), 'nothing saved: an error' );
+		$this->assertStringContainsString( 'Saving is blocked.', $err->get_error_message() );
+		$this->assertSame( 0, Changes::query( array() )['total'], 'and nothing logged' );
 
 		$fail = array( $b->get_id() );
-		self::hold( $items );
-		$row = self::approve_pending();
+		$out  = self::run_batch( $items );
+		$this->assertSame( array( $a->get_id() ), $out['changed'] );
+		$row = self::last();
 		$this->assertSame( Changes::APPLIED, $row['status'] );
 		$this->assertStringContainsString( '1 not saved: #' . $b->get_id(), $row['note'] );
 		$this->assertSame( 'A2', wc_get_product( $a->get_id() )->get_name() );
 		$this->assertCount( 1, $row['before_data']['items'], 'undo covers only what was saved' );
-	}
-
-	public function test_a_product_changed_between_hold_and_approval_is_checked_again(): void {
-		$a = self::product();
-		self::hold(
-			array(
-				array(
-					'id'  => $a->get_id(),
-					'sku' => 'NEW-1',
-				),
-			)
-		);
-		self::product( array( 'sku' => 'NEW-1' ) ); // Someone took the SKU meanwhile.
-		$row = self::approve_pending();
-		$this->assertSame( Changes::FAILED, $row['status'] );
-		$this->assertSame( '', wc_get_product( $a->get_id() )->get_sku() );
 	}
 
 	public function test_a_batch_with_a_product_the_user_cannot_edit_is_refused_whole(): void {
@@ -473,7 +440,7 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 			),
 		);
 		$this->assertStringContainsString( 'can\'t edit this product', self::ability( 'flareo/woo-products-bulk-preview', array( 'items' => $items ) )['items'][1]['error'] );
-		$this->assertSame( 'bad_value', self::hold( $items )->get_error_code() );
+		$this->assertSame( 'bad_value', self::run_batch( $items )->get_error_code() );
 		$this->assertSame( 'Mug', wc_get_product( $mine->get_id() )->get_name() );
 		$this->assertSame( array( $mine->get_id() ), array_column( self::ability( 'flareo/woo-products-list' )['items'], 'id' ), 'the list (and its total) holds only what they can edit' );
 		remove_role( 'product_writer' );

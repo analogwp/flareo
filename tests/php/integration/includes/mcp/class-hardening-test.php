@@ -1,7 +1,6 @@
 <?php
 /**
- * #82 review follow-ups: the too-large marker keeps what undo needs, approvals are claimed before they run,
- * the abilities' own permission checks look at the app's access, the .htaccess block goes above WordPress's.
+ * #82 review follow-ups: the too-large marker keeps what undo needs, the abilities' own permission checks look at the app's access, the .htaccess block goes above WordPress's.
  *
  * @package P21\Flareo\Tests
  */
@@ -10,7 +9,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Self_Test;
@@ -22,7 +20,6 @@ use P21\Flareo\Tests\Support\Integration_Test_Case;
  * Hardening.
  *
  * @covers \P21\Flareo\Mcp\Changes
- * @covers \P21\Flareo\Mcp\Approvals
  * @covers \P21\Flareo\Mcp\Tools
  * @covers \P21\Flareo\Mcp\Self_Test
  */
@@ -62,31 +59,6 @@ final class Mcp_Hardening_Test extends Integration_Test_Case {
 		$this->assertSame( $text, $row['after_data']['content'], 'kept in full' );
 	}
 
-	public function test_an_approval_is_claimed_before_it_runs(): void {
-		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
-		wp_set_current_user( $editor );
-		$grant = array(
-			'id'          => '0123456789abcdef',
-			'client_name' => 'Claude',
-			'scope'       => OAuth::SCOPES,
-		);
-		OAuth::set_grant( $grant );
-		update_user_meta( $editor, OAuth::GRANT_META . $grant['id'], $grant );
-		$post = self::factory()->post->create( array( 'post_author' => $editor ) );
-		$held = Tools::post_delete( array( 'id' => $post ) );
-		OAuth::set_grant( null );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-
-		global $wpdb;
-		$wpdb->update( Schema::changes(), array( 'status' => Changes::RUNNING ), array( 'id' => $held['approval_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Another click got there first.
-		$this->assertSame( 'not_pending', Approvals::approve( $held['approval_id'] )->get_error_code() );
-		$this->assertNotNull( get_post( $post ), 'it ran once at most' );
-
-		$wpdb->update( Schema::changes(), array( 'status' => Changes::PENDING ), array( 'id' => $held['approval_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$this->assertSame( Changes::APPLIED, Approvals::approve( $held['approval_id'] )['status'] );
-		$this->assertNull( get_post( $post ) );
-	}
-
 	public function test_the_abilities_own_checks_look_at_the_apps_access(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		OAuth::set_grant(
@@ -99,7 +71,8 @@ final class Mcp_Hardening_Test extends Integration_Test_Case {
 		$this->assertTrue( Tools::can_view() );
 		$this->assertFalse( Tools::can_edit(), 'fails closed, not only in the gateway' );
 		OAuth::set_grant( null );
-		$this->assertTrue( Tools::can_edit(), 'no app (wp-admin, an approval run): the user\'s own rights' );
+		$this->assertFalse( Tools::can_view(), 'D18, default deny: no OAuth grant, Application Password or WP-CLI, no access' );
+		$this->assertFalse( Tools::can_edit() );
 	}
 
 	public function test_the_htaccess_block_goes_above_wordpress(): void {
@@ -117,19 +90,40 @@ final class Mcp_Hardening_Test extends Integration_Test_Case {
 		$this->assertFalse( Self_Test::needs_block( "SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n" . $wp ), 'someone else passes it on already' );
 	}
 
-	public function test_a_run_that_never_finished_is_failed_after_an_hour(): void {
-		$id = Changes::add(
+	/**
+	 * D18: a site that ran a 1.1 development build (schema 7) loses the decider column and the held rows on
+	 * upgrade; applied and undone changes stay.
+	 */
+	public function test_schema_8_drops_held_changes_from_a_development_build(): void {
+		global $wpdb;
+		$table = Schema::changes();
+		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN decided_by bigint(20) unsigned NOT NULL DEFAULT 0" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		$kept = Changes::add(
 			array(
-				'ability' => 'flareo/post-delete',
-				'summary' => 'x',
-				'status'  => Changes::PENDING,
+				'ability' => 'flareo/post-create',
+				'summary' => 'kept',
 			)
 		);
-		Changes::transition( $id, Changes::PENDING, Changes::RUNNING );
-		global $wpdb;
-		$wpdb->update( Schema::changes(), array( 'updated_at' => gmdate( 'Y-m-d H:i:s', time() - 2 * HOUR_IN_SECONDS ) ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		Changes::expire();
-		$this->assertSame( Changes::FAILED, Changes::get( $id )['status'] );
+		$held = Changes::add(
+			array(
+				'ability' => 'flareo/post-delete',
+				'summary' => 'held',
+				'status'  => 'pending',
+			)
+		);
+		update_option( Schema::OPTION, 7 );
+		Schema::maybe_upgrade();
+		$this->assertSame( Schema::VERSION, (int) get_option( Schema::OPTION ) );
+		$this->assertNull( $wpdb->get_var( "SHOW COLUMNS FROM {$table} LIKE 'decided_by'" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertNotNull( Changes::get( $kept ) );
+		$this->assertNull( Changes::get( $held ) );
+		Schema::install();
+		$this->assertNotNull( Changes::get( $kept ), 'a second run changes nothing' );
+		// The ALTERs committed this test's transaction, so the rollback can't clean up: do it and commit.
+		$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		delete_option( Schema::LOCK_OPTION );
+		update_option( Schema::OPTION, Schema::VERSION );
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function test_undo_refuses_a_before_too_large_to_keep(): void {

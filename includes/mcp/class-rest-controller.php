@@ -1,7 +1,7 @@
 <?php
 /**
- * The MCP Server screen's REST API (WAD's UI, design §1–4): state, settings, connected apps, approvals,
- * change log, undo, self-test.
+ * The MCP Server screen's REST API (WAD's UI, design §1–4): state, settings, connected apps, change log,
+ * undo, self-test.
  *
  * @package P21\Flareo
  */
@@ -15,7 +15,7 @@ use P21\Flareo\Plugin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Everything under /p21-flareo/v1/admin/mcp. Administrators (p21_flareo_mcp_approve) see and answer
+ * Everything under /p21-flareo/v1/admin/mcp. Administrators (p21_flareo_mcp_manage) see and manage
  * everything; other users who may connect apps (p21_flareo_mcp_connect) see their own apps and changes.
  * Cookie auth with the REST nonce, as every Flareo admin route.
  */
@@ -33,7 +33,7 @@ final class Rest_Controller {
 	 */
 	public static function routes(): void {
 		$ns      = Plugin::REST_NS;
-		$approve = static fn(): bool => current_user_can( Caps::APPROVE );
+		$manage  = static fn(): bool => current_user_can( Caps::MANAGE );
 		$connect = static fn(): bool => current_user_can( Caps::CONNECT );
 		$id      = array(
 			'type'     => 'integer',
@@ -55,15 +55,14 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( self::class, 'save_settings' ),
-				'permission_callback' => $approve,
+				'permission_callback' => $manage,
 				'args'                => array(
-					'default_server'   => array( 'type' => 'boolean' ),
-					'bypass_approvals' => array( 'type' => 'boolean' ),
-					'retention_days'   => array(
+					'default_server'  => array( 'type' => 'boolean' ),
+					'retention_days'  => array(
 						'type' => 'integer',
 						'enum' => Mcp_Options::RETENTION,
 					),
-					'rate_per_minute'  => array(
+					'rate_per_minute' => array(
 						'type'    => 'integer',
 						'minimum' => 1,
 						'maximum' => 600,
@@ -78,12 +77,12 @@ final class Rest_Controller {
 				array(
 					'methods'             => 'GET',
 					'callback'            => static fn(): \WP_REST_Response => new \WP_REST_Response( Others::state() ),
-					'permission_callback' => $approve,
+					'permission_callback' => $manage,
 				),
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( self::class, 'save_others' ),
-					'permission_callback' => $approve,
+					'permission_callback' => $manage,
 					'args'                => array(
 						'enabled' => array( 'type' => 'boolean' ),
 						'sources' => array(
@@ -109,7 +108,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'DELETE',
 				'callback'            => array( self::class, 'revoke' ),
-				'permission_callback' => static fn( \WP_REST_Request $r ): bool => current_user_can( Caps::APPROVE ) || ( current_user_can( Caps::CONNECT ) && get_current_user_id() === (int) $r['user'] ),
+				'permission_callback' => static fn( \WP_REST_Request $r ): bool => current_user_can( Caps::MANAGE ) || ( current_user_can( Caps::CONNECT ) && get_current_user_id() === (int) $r['user'] ),
 			)
 		);
 		register_rest_route(
@@ -118,33 +117,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( self::class, 'revoke_all' ),
-				'permission_callback' => $approve,
-			)
-		);
-		register_rest_route(
-			$ns,
-			'/admin/mcp/approvals',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( self::class, 'approvals' ),
-				'permission_callback' => $approve,
-			)
-		);
-		register_rest_route(
-			$ns,
-			'/admin/mcp/approvals/(?P<id>\d+)',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( self::class, 'answer' ),
-				'permission_callback' => $approve,
-				'args'                => array(
-					'id'       => $id,
-					'decision' => array(
-						'type'     => 'string',
-						'enum'     => array( 'approve', 'decline' ),
-						'required' => true,
-					),
-				),
+				'permission_callback' => $manage,
 			)
 		);
 		register_rest_route(
@@ -215,7 +188,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => static fn(): \WP_REST_Response => new \WP_REST_Response( Self_Test::run() ),
-				'permission_callback' => $approve,
+				'permission_callback' => $manage,
 			)
 		);
 		register_rest_route(
@@ -224,7 +197,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( self::class, 'fix' ),
-				'permission_callback' => $approve,
+				'permission_callback' => $manage,
 			)
 		);
 		register_rest_route(
@@ -242,7 +215,7 @@ final class Rest_Controller {
 	 * GET /admin/mcp: what the screen draws first.
 	 */
 	public static function state(): \WP_REST_Response {
-		$admin = current_user_can( Caps::APPROVE );
+		$admin = current_user_can( Caps::MANAGE );
 		return new \WP_REST_Response(
 			array(
 				'url'       => OAuth::resource(),
@@ -250,9 +223,8 @@ final class Rest_Controller {
 				'https'     => 'https' === wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ),
 				'oauth'     => OAuth::at_origin(), // false: a site in a subdirectory connects with an Application Password.
 				'settings'  => $admin ? Mcp_Options::all() : null,
-				'pending'   => $admin ? count( Approvals::pending() ) : null,
 				'can'       => array(
-					'approve' => $admin,
+					'manage'  => $admin,
 					'connect' => current_user_can( Caps::CONNECT ),
 				),
 				'abilities' => Gateway::catalog(), // D14: what the four tools reach, by class.
@@ -294,7 +266,7 @@ final class Rest_Controller {
 	 * GET /admin/mcp/apps: everyone's for an administrator, else the user's own.
 	 */
 	public static function apps(): \WP_REST_Response {
-		return new \WP_REST_Response( OAuth::grants( current_user_can( Caps::APPROVE ) ? 0 : get_current_user_id() ) );
+		return new \WP_REST_Response( OAuth::grants( current_user_can( Caps::MANAGE ) ? 0 : get_current_user_id() ) );
 	}
 
 	/**
@@ -318,31 +290,13 @@ final class Rest_Controller {
 	}
 
 	/**
-	 * GET /admin/mcp/approvals.
-	 */
-	public static function approvals(): \WP_REST_Response {
-		return new \WP_REST_Response( Approvals::pending() );
-	}
-
-	/**
-	 * POST /admin/mcp/approvals/{id}.
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public static function answer( \WP_REST_Request $request ) {
-		$result = 'approve' === $request['decision'] ? Approvals::approve( (int) $request['id'] ) : Approvals::decline( (int) $request['id'] );
-		return is_wp_error( $result ) ? $result : new \WP_REST_Response( $result );
-	}
-
-	/**
 	 * GET /admin/mcp/changes: an administrator's filters apply to everyone; others see only their own.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public static function changes( \WP_REST_Request $request ): \WP_REST_Response {
 		$filter = array_intersect_key( $request->get_params(), array_flip( array( 'status', 'client', 'user', 'from', 'to', 'search', 'page', 'per_page' ) ) );
-		if ( ! current_user_can( Caps::APPROVE ) ) {
+		if ( ! current_user_can( Caps::MANAGE ) ) {
 			$filter['user'] = get_current_user_id();
 		}
 		return new \WP_REST_Response( Changes::query( $filter ) );
@@ -356,7 +310,7 @@ final class Rest_Controller {
 	 */
 	public static function undo( \WP_REST_Request $request ) {
 		$row = Changes::get( (int) $request['id'] );
-		if ( null === $row || ( ! current_user_can( Caps::APPROVE ) && get_current_user_id() !== $row['user_id'] ) ) {
+		if ( null === $row || ( ! current_user_can( Caps::MANAGE ) && get_current_user_id() !== $row['user_id'] ) ) {
 			return new \WP_Error( 'not_found', __( 'No such change.', 'flareo' ), array( 'status' => 404 ) );
 		}
 		$result = Tools::undo( (int) $request['id'], (bool) $request['force'] );

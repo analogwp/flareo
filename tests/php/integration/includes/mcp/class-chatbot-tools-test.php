@@ -1,7 +1,7 @@
 <?php
 /**
  * PR 5: the AI Chatbot's abilities with both modules on. Knowledge entries (with undo), delete and reindex
- * held for approval, the bot's texts (only the allowed ones; instructions queue a rebuild), conversations.
+ * (Permanent: run at once, logged, no undo), the bot's texts (only the allowed ones; instructions queue a rebuild), conversations.
  * tests/php/modules-off and tests/php/mcp-off check that they don't exist with either module off.
  *
  * @package P21\Flareo\Tests
@@ -14,7 +14,6 @@ namespace P21\Flareo\Tests\Integration;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Knowledge\Index;
 use P21\Flareo\Knowledge\Knowledge_Base;
-use P21\Flareo\Mcp\Approvals;
 use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Tools;
@@ -140,20 +139,20 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		$this->assertTrue( Tools::drafts_allow( 'flareo/conversations-list', array() ) );
 	}
 
-	public function test_delete_and_reindex_wait_for_approval(): void {
-		$id   = Knowledge_Base::create( 'Old', 'Text', true );
-		$held = self::ability( 'flareo/knowledge-delete', array( 'id' => $id ) );
-		$this->assertSame( 'waiting_for_approval', $held['status'] );
-		$this->assertNotNull( Knowledge_Base::find( $id ) );
-		$this->assertSame( 'waiting_for_approval', self::ability( 'flareo/knowledge-reindex' )['status'] );
-		$this->assertFalse( get_option( Index::REBUILD_OPTION ), 'nothing queued yet' );
-
-		OAuth::set_grant( null );
-		foreach ( Changes::query( array( 'status' => Changes::PENDING ) )['items'] as $row ) {
-			$this->assertSame( Changes::APPLIED, Approvals::approve( (int) $row['id'] )['status'], $row['ability'] );
-		}
+	public function test_delete_and_reindex_run_at_once_logged_without_undo(): void {
+		$id = Knowledge_Base::create( 'Old', 'Text', true );
+		$this->assertTrue( self::ability( 'flareo/knowledge-delete', array( 'id' => $id ) )['deleted'] );
 		$this->assertNull( Knowledge_Base::find( $id ) );
+		$row = self::last();
+		$this->assertSame( 'flareo/knowledge-delete', $row['ability'] );
+		$this->assertSame( 'Old', $row['before_data']['title'], 'the log keeps what went' );
+		$this->assertSame( 'not_undoable', Tools::undo( (int) $row['id'] )->get_error_code() );
+
+		$this->assertTrue( self::ability( 'flareo/knowledge-reindex' )['queued'] );
 		$this->assertIsArray( get_option( Index::REBUILD_OPTION ), 'the rebuild is queued (Action Scheduler runs it)' );
+		$this->assertSame( 'flareo/knowledge-reindex', self::last()['ability'] );
+		$this->assertSame( 'permanent', Tools::defs()['flareo/knowledge-delete']['class'] );
+		$this->assertSame( 'permanent', Tools::defs()['flareo/knowledge-reindex']['class'] );
 	}
 
 	public function test_bot_settings_only_the_allowed_ones_with_undo(): void {
@@ -232,18 +231,16 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( '', Chatbot_Tools::mask_email( '' ) );
 	}
 
-	public function test_the_admin_right_is_checked_again_on_approval_and_undo(): void {
+	public function test_the_admin_right_is_checked_again_on_each_call_and_undo(): void {
 		$id = Knowledge_Base::create( 'Old', 'Text', true );
-		self::ability( 'flareo/knowledge-delete', array( 'id' => $id ) );
-		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'][0];
-		$this->assertSame( 'Old', $pending['before_data']['title'], 'the approver sees what goes' );
-		get_userdata( $this->admin )->set_role( 'editor' ); // Demoted after asking.
-		OAuth::set_grant( null );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( Changes::FAILED, Approvals::approve( (int) $pending['id'] )['status'] );
+		get_userdata( $this->admin )->set_role( 'editor' ); // Demoted while connected.
+		wp_set_current_user( 0 ); // Same id again would keep the cached user and its old role.
+		wp_set_current_user( $this->admin );
+		$this->assertSame( 'forbidden', self::ability( 'flareo/knowledge-delete', array( 'id' => $id ) )->get_error_code() );
 		$this->assertNotNull( Knowledge_Base::find( $id ), 'not deleted' );
 
 		get_userdata( $this->admin )->set_role( 'administrator' );
+		wp_set_current_user( 0 );
 		wp_set_current_user( $this->admin );
 		self::ability(
 			'flareo/bot-settings-update',

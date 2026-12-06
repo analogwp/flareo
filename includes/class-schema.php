@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
 	/** Bump when the CREATE TABLE statements change. */
-	public const VERSION = 7; // 6: usage.estimated (D3). 7: changes (MCP change log).
+	public const VERSION = 8; // 6: usage.estimated (D3). 7: changes (MCP change log). 8: change log without held changes (D18).
 
 	/**
 	 * Option holding the installed schema version. Not `p21_flareo_db_version`: Flareo 0.5.0, the confetti
@@ -67,7 +67,7 @@ final class Schema {
 	}
 
 	/**
-	 * MCP change log and pending approvals (D1). Core, like the other tables: the module may be off.
+	 * MCP change log (D1). Core, like the other tables: the module may be off.
 	 */
 	public static function changes(): string {
 		global $wpdb;
@@ -247,7 +247,6 @@ CREATE TABLE {$changes} (
   after_data longtext NULL,
   status varchar(10) NOT NULL DEFAULT 'applied',
   note varchar(255) NOT NULL DEFAULT '',
-  decided_by bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
@@ -260,9 +259,25 @@ CREATE TABLE {$changes} (
 		// FULLTEXT (W2) apart from dbDelta: a server without InnoDB FULLTEXT (MySQL < 5.6) still gets
 		// the table, and search falls back to BM25 in PHP (Search::keyword).
 		self::add_fulltext();
+		self::drop_held_changes();
 		update_option( self::NEEDS_INDEX_OPTION, 1, false );
 
 		update_option( self::OPTION, self::VERSION, true );
+	}
+
+	/**
+	 * D18: 1.1 development builds (schema 7) kept held changes (waiting for an admin) in the change log. dbDelta never drops
+	 * a column, so the decider column goes here, with any row that isn't an applied or undone change.
+	 * Released versions never had them: this runs only on sites that ran those builds.
+	 */
+	private static function drop_held_changes(): void {
+		global $wpdb;
+		$table = self::changes();
+		if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM ' . $table . ' LIKE %s', 'decided_by' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table name.
+			return;
+		}
+		$wpdb->query( "DELETE FROM {$table} WHERE status NOT IN ( 'applied', 'undone' )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table, fixed values.
+		$wpdb->query( "ALTER TABLE {$table} DROP COLUMN decided_by" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- The plugin's own table.
 	}
 
 	/**

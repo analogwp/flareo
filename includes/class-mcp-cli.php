@@ -10,7 +10,6 @@ declare( strict_types=1 );
 
 namespace P21\Flareo;
 
-use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Mcp_Adapter;
 use P21\Flareo\Mcp\OAuth;
 use P21\Flareo\Mcp\Gateway;
@@ -51,7 +50,6 @@ final class Mcp_Cli {
 			'endpoint'   => $on ? OAuth::resource() : '',
 			'adapter'    => $adapter['status'] . ( '' !== $adapter['version'] ? ' ' . $adapter['version'] : '' ),
 			'apps'       => $on ? count( OAuth::grants() ) : 0,
-			'pending'    => $on ? Changes::counts()[ Changes::PENDING ] : 0,
 			'abilities'  => $on ? count( Gateway::catalog() ) : 0,
 		);
 		if ( 'json' === ( $assoc_args['format'] ?? 'table' ) ) {

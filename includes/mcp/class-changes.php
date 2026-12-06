@@ -1,6 +1,6 @@
 <?php
 /**
- * The change log and the approvals queue (PLAN-MCP D3, design §3–4): one table, one row per write.
+ * The change log (PLAN-MCP D3, design §4): one table, one row per write.
  *
  * @package P21\Flareo
  */
@@ -14,28 +14,19 @@ use P21\Flareo\Schema;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Rows: applied (a write that ran), pending (a permanent change waiting for an admin), declined, expired,
- * failed (approved but it couldn't run), undone. Bodies are masked before they are stored.
+ * Rows: applied (a write that ran), undone. Bodies are masked before they are stored.
  */
 final class Changes {
 
-	public const APPLIED  = 'applied';
-	public const PENDING  = 'pending';
-	public const DECLINED = 'declined';
-	public const EXPIRED  = 'expired';
-	public const FAILED   = 'failed';
-	public const UNDONE   = 'undone';
-	public const RUNNING  = 'running'; // An approved request while it runs (claimed, so a second click can't run it too).
+	public const APPLIED = 'applied';
+	public const UNDONE  = 'undone';
 
-	public const STATUSES = array( self::APPLIED, self::PENDING, self::DECLINED, self::EXPIRED, self::FAILED, self::UNDONE, self::RUNNING );
-
-	/** A pending request is declined after this long (design §3, 1 h). */
-	public const PENDING_TTL = HOUR_IN_SECONDS;
+	public const STATUSES = array( self::APPLIED, self::UNDONE );
 
 	/** Bodies larger than this are stored as a marker; undo then uses WordPress revisions (PLAN-MCP §8). */
 	public const BODY_MAX = 262144;
 
-	/** The daily cron: expire, prune. */
+	/** The daily cron: prune. */
 	public const CRON = 'p21_flareo_mcp_changes_daily';
 
 	/**
@@ -130,7 +121,7 @@ final class Changes {
 		foreach ( array( 'args', 'before_data', 'after_data' ) as $field ) {
 			$row[ $field ] = null === $row[ $field ] ? null : json_decode( (string) $row[ $field ], true );
 		}
-		foreach ( array( 'id', 'user_id', 'object_id', 'decided_by' ) as $field ) {
+		foreach ( array( 'id', 'user_id', 'object_id' ) as $field ) {
 			$row[ $field ] = (int) $row[ $field ];
 		}
 		// For the admin screen: who, and what (a deleted post keeps the title it had).
@@ -145,7 +136,7 @@ final class Changes {
 	}
 
 	/**
-	 * Move a row to a new status, only from the expected one (no double approval).
+	 * Move a row to a new status, only from the expected one (no double undo).
 	 *
 	 * @param int                  $id    Row ID.
 	 * @param string               $from  Expected status.
@@ -157,7 +148,6 @@ final class Changes {
 		$set = array(
 			'status'     => $to,
 			'updated_at' => current_time( 'mysql', true ),
-			'decided_by' => get_current_user_id(),
 		);
 		if ( isset( $extra['note'] ) ) {
 			$set['note'] = mb_substr( (string) $extra['note'], 0, 255 );
@@ -179,17 +169,6 @@ final class Changes {
 				'status' => $from,
 			)
 		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table; the status in WHERE makes it a compare-and-set.
-	}
-
-	/**
-	 * Record who answered a request (an approved one runs as the asker, so transition() saw them).
-	 *
-	 * @param int $id      Row ID.
-	 * @param int $user_id The administrator.
-	 */
-	public static function set_decider( int $id, int $user_id ): void {
-		global $wpdb;
-		$wpdb->update( Schema::changes(), array( 'decided_by' => $user_id ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 	}
 
 	/**
@@ -265,52 +244,16 @@ final class Changes {
 	}
 
 	/**
-	 * Decline every pending request (MCP Server turned off, D11), each logged with the reason.
-	 *
-	 * @param string $note Why.
-	 * @return int How many.
-	 */
-	public static function decline_pending( string $note ): int {
-		global $wpdb;
-		$table = Schema::changes();
-		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s", self::DECLINED, $note, current_time( 'mysql', true ), self::PENDING ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	}
-
-	/**
-	 * Decline one app's pending requests (it was disconnected), each logged with the reason.
-	 *
-	 * @param string $client_id The app (grant) ID.
-	 * @param string $note      Why.
-	 * @return int How many.
-	 */
-	public static function decline_for_client( string $client_id, string $note ): int {
-		global $wpdb;
-		$table = Schema::changes();
-		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s AND client_id = %s", self::DECLINED, $note, current_time( 'mysql', true ), self::PENDING, $client_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	}
-
-	/**
-	 * Pending requests past PENDING_TTL become expired (nothing ran).
-	 */
-	public static function expire(): int {
-		global $wpdb;
-		$table = Schema::changes();
-		// An approval that never finished (a fatal error mid-run) leaves its row running: failed after an hour.
-		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s WHERE status = %s AND updated_at < %s", self::FAILED, 'Stopped before it finished.', self::RUNNING, gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s AND created_at < %s", self::EXPIRED, 'No answer within 1 hour.', current_time( 'mysql', true ), self::PENDING, gmdate( 'Y-m-d H:i:s', time() - self::PENDING_TTL ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	}
-
-	/**
-	 * Retention: rows older than the setting, then all but the newest MAX_ROWS. Pending rows are kept.
+	 * Retention: rows older than the setting, then all but the newest MAX_ROWS.
 	 */
 	public static function prune(): void {
 		global $wpdb;
 		$table = Schema::changes();
 		$days  = (int) Mcp_Options::get( 'retention_days' );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE status <> %s AND created_at < %s", self::PENDING, gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 		$cut = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} ORDER BY id DESC LIMIT 1 OFFSET %d", Mcp_Options::MAX_ROWS ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 		if ( $cut > 0 ) {
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id <= %d AND status <> %s", $cut, self::PENDING ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id <= %d", $cut ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 		}
 	}
 
@@ -318,7 +261,6 @@ final class Changes {
 	 * The daily job.
 	 */
 	public static function daily(): void {
-		self::expire();
 		self::prune();
 	}
 }

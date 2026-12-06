@@ -2,7 +2,7 @@
 /**
  * WooCommerce product abilities (PR 4b-2), only while WooCommerce runs: list, get, change one product, and
  * change many at once. A bulk change is previewed first (what each product would become, nothing saved); run
- * for real it waits for one approval for the whole batch, and one undo puts the batch back.
+ * for real it is one change-log row, and one undo puts the batch back.
  *
  * Stores nothing of its own: it saves through WC_Product, so WooCommerce's own hooks, lookups and caches run.
  * The change log keeps, per product, only the fields a change touched and the ones WooCommerce changes with
@@ -27,7 +27,7 @@ final class Woo_Tools extends Group {
 	/** The fields an app can change. */
 	public const FIELDS = array( 'name', 'sku', 'regular_price', 'sale_price', 'manage_stock', 'stock_quantity', 'stock_status', 'short_description', 'description' );
 
-	/** Products in one bulk change (one approval covers them all; the stored request stays small). */
+	/** Products in one bulk change (one change-log row; the logged before and after stay small). */
 	public const BULK_MAX = 50;
 
 	/** Product types whose price is set on the product itself (a variable product's is on its variations). */
@@ -146,9 +146,9 @@ final class Woo_Tools extends Group {
 			'flareo/woo-products-bulk-update'  => self::needs(
 				'edit_products',
 				Tools::def(
-					'permanent',
+					'edit',
 					__( 'Change many products', 'flareo' ),
-					'Change up to ' . self::BULK_MAX . ' products at once; each item is an id plus the fields to change (as flareo/woo-product-update). Preview first with flareo/woo-products-bulk-preview (or dry_run, default true here). With dry_run false the whole batch waits for one approval on the site; a batch with any error is refused whole; one undo puts it all back.',
+					'Change up to ' . self::BULK_MAX . ' products at once; each item is an id plus the fields to change (as flareo/woo-product-update). Preview first with flareo/woo-products-bulk-preview (or dry_run, default true here). With dry_run false the batch is saved at once; a batch with any error is refused whole; one undo puts it all back.',
 					array(
 						'items'   => $items,
 						'dry_run' => array(
@@ -589,7 +589,7 @@ final class Woo_Tools extends Group {
 	}
 
 	/**
-	 * The plan as the app (and the approval card) sees it.
+	 * The plan as the app sees it.
 	 *
 	 * @param list<array<string, mixed>> $plan Plan.
 	 * @return list<array<string, mixed>>
@@ -632,12 +632,12 @@ final class Woo_Tools extends Group {
 			'items'    => self::visible( $plan ),
 			'changing' => $changing,
 			'ready'    => $ready,
-			'next'     => $ready ? 'Show these changes to the user. To make them, call flareo/woo-products-bulk-update with the same items and dry_run false: the batch then waits for approval on the site.' : 'Fix the errors (or give changes) and preview again.',
+			'next'     => $ready ? 'Show these changes to the user. To make them, call flareo/woo-products-bulk-update with the same items and dry_run false. One undo puts the whole batch back.' : 'Fix the errors (or give changes) and preview again.',
 		);
 	}
 
 	/**
-	 * Bulk update: a dry run, or (held for one approval) the batch.
+	 * Bulk update: a dry run, or the batch (one change-log row, one undo).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -662,36 +662,10 @@ final class Woo_Tools extends Group {
 		$fields = array_keys( array_merge( ...array_map( static fn( array $p ): array => $p['changes'], $changing ) ) );
 		/* translators: 1: number of products, 2: field names. */
 		$summary = sprintf( _n( 'Change %1$d product (%2$s)', 'Change %1$d products (%2$s)', count( $changing ), 'flareo' ), count( $changing ), implode( ', ', $fields ) );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/woo-products-bulk-update',
-				'object_type' => 'product',
-				'object_id'   => 0,
-				'summary'     => $summary,
-				'args'        => array(
-					'items'   => $items,
-					'dry_run' => false,
-				),
-				// What the approver sees: each product's changes (the run re-plans from the stored items).
-				'before'      => array(
-					'items' => array_map(
-						static fn( array $p ): array => array(
-							'id'      => $p['id'],
-							'name'    => $p['name'],
-							'changes' => array_map( static fn( array $c ): array => array( $c['from'], $c['to'] ), $p['changes'] ),
-						),
-						$changing
-					),
-				),
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
-		$before = array();
-		$after  = array();
-		$done   = array();
-		$failed = array();
+		$before  = array();
+		$after   = array();
+		$done    = array();
+		$failed  = array();
 		foreach ( $changing as $p ) {
 			$keys  = array_keys( $p['values'] );
 			$was   = self::snapshot( $p['product'], $keys );
@@ -709,7 +683,7 @@ final class Woo_Tools extends Group {
 		}
 		$note = array() === $failed ? '' : implode( '; ', array_map( static fn( array $f ): string => '#' . $f['id'] . ': ' . $f['error'], $failed ) );
 		if ( array() === $done ) {
-			// Nothing saved: an error, so an approved request is marked failed (with why), not applied.
+			// Nothing saved: an error, and nothing is logged.
 			return new \WP_Error( 'save_failed', __( 'No product could be saved: ', 'flareo' ) . $note, array( 'failed' => $failed ) );
 		}
 		Tools::log(

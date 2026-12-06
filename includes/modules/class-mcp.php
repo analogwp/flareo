@@ -1,7 +1,7 @@
 <?php
 /**
- * The MCP Server module (D11, PR 4): OAuth, the endpoint on the MCP Adapter, tools, approvals, the change
- * log and its crons. Core keeps the adapter's default server off whatever this module's state.
+ * The MCP Server module (D11, PR 4): OAuth, the endpoint on the MCP Adapter, tools, the change log and
+ * its crons. Core keeps the adapter's default server off whatever this module's state.
  *
  * @package P21\Flareo
  */
@@ -40,7 +40,7 @@ final class Mcp {
 	}
 
 	/**
-	 * The daily jobs: expire unanswered approvals, apply the change-log retention, drop expired grants.
+	 * The daily jobs: apply the change-log retention, drop expired grants.
 	 */
 	public static function schedule(): void {
 		foreach ( self::crons() as $hook ) {
@@ -51,11 +51,9 @@ final class Mcp {
 	}
 
 	/**
-	 * Turned off (D11): every pending approval is declined and logged, so a held change never runs later
-	 * by surprise; the jobs stop. Connected apps and the change log are kept.
+	 * Turned off (D11): the jobs stop. Connected apps and the change log are kept.
 	 */
 	public static function stop(): void {
-		Changes::decline_pending( __( 'Declined: MCP Server turned off', 'flareo' ) );
 		foreach ( self::crons() as $hook ) {
 			wp_clear_scheduled_hook( $hook );
 		}

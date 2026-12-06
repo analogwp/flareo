@@ -26,16 +26,15 @@ final class Mcp_Options {
 	public const MAX_ROWS = 10000;
 
 	public const DEFAULTS = array(
-		'default_server'   => false, // D1 amended: the adapter's own server stays off unless the admin allows it.
-		'bypass_approvals' => false, // D3: permanent changes wait for an admin; still logged when on.
-		'retention_days'   => 90,
-		'rate_per_minute'  => 60, // Per connected app.
+		'default_server'  => false, // D1 amended: the adapter's own server stays off unless the admin allows it.
+		'retention_days'  => 90,
+		'rate_per_minute' => 60, // Per connected app.
 	);
 
 	/**
 	 * Every setting, stored over the defaults.
 	 *
-	 * @return array{default_server: bool, bypass_approvals: bool, retention_days: int, rate_per_minute: int}
+	 * @return array{default_server: bool, retention_days: int, rate_per_minute: int}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );

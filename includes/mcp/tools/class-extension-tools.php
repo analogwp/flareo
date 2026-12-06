@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin and theme abilities: list; activate and deactivate a plugin, switch the theme (undoable); install
- * from WordPress.org and update (permanent: approval first). Never Flareo AI or the MCP Adapter themselves.
+ * from WordPress.org and update (Permanent access). Never Flareo AI or the MCP Adapter themselves.
  *
  * @package P21\Flareo
  */
@@ -46,7 +46,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Activate a plugin', 'flareo' ),
-					'Activate an installed plugin: its code runs from then on, and its activation step runs once. Waits for an administrator\'s approval. Undo deactivates it (what its activation did stays).',
+					'Activate an installed plugin: its code runs from then on, and its activation step runs once. Undo deactivates it (what its activation did stays).',
 					$plugin,
 					array( 'plugin' ),
 					array( self::class, 'activate' ),
@@ -58,7 +58,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Deactivate a plugin', 'flareo' ),
-					'Deactivate a plugin; its deactivation step runs (most keep their data). Waits for an administrator\'s approval. Undo activates it again. Flareo AI, the MCP Adapter and plugins others depend on can\'t be deactivated this way.',
+					'Deactivate a plugin; its deactivation step runs (most keep their data). Undo activates it again. Flareo AI, the MCP Adapter and plugins others depend on can\'t be deactivated this way.',
 					$plugin,
 					array( 'plugin' ),
 					array( self::class, 'deactivate' ),
@@ -70,7 +70,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Install a plugin', 'flareo' ),
-					'Install a plugin from the WordPress.org directory (not activated). Waits for an administrator\'s approval.',
+					'Install a plugin from the WordPress.org directory (not activated).',
 					$slug,
 					array( 'slug' ),
 					array( self::class, 'install_plugin' )
@@ -81,7 +81,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Update a plugin', 'flareo' ),
-					'Update an installed plugin to its latest version. Waits for an administrator\'s approval.',
+					'Update an installed plugin to its latest version.',
 					$plugin,
 					array( 'plugin' ),
 					array( self::class, 'update_plugin' )
@@ -103,7 +103,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Switch the theme', 'flareo' ),
-					'Switch to an installed theme. Waits for an administrator\'s approval. Undo switches back.',
+					'Switch to an installed theme. Undo switches back.',
 					$theme,
 					array( 'theme' ),
 					array( self::class, 'switch_theme' ),
@@ -115,7 +115,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Install a theme', 'flareo' ),
-					'Install a theme from the WordPress.org directory (not activated). Waits for an administrator\'s approval.',
+					'Install a theme from the WordPress.org directory (not activated).',
 					$slug,
 					array( 'slug' ),
 					array( self::class, 'install_theme' )
@@ -126,7 +126,7 @@ final class Extension_Tools extends Group {
 				Tools::def(
 					'permanent',
 					__( 'Update a theme', 'flareo' ),
-					'Update an installed theme to its latest version. Waits for an administrator\'s approval.',
+					'Update an installed theme to its latest version.',
 					$theme,
 					array( 'theme' ),
 					array( self::class, 'update_theme' )
@@ -252,11 +252,7 @@ final class Extension_Tools extends Group {
 		}
 		/* translators: %s: a plugin name. */
 		$summary = sprintf( __( 'Activate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
-		$held    = Tools::hold( self::held_row( 'flareo/plugin-activate', 'plugin', $summary, array( 'plugin' => $file ) ) );
-		if ( null !== $held ) {
-			return $held;
-		}
-		$done = activate_plugin( $file, '', false, false ); // Not silent: its activation step runs (tables, roles, rewrite rules).
+		$done    = activate_plugin( $file, '', false, false ); // Not silent: its activation step runs (tables, roles, rewrite rules).
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
@@ -318,10 +314,6 @@ final class Extension_Tools extends Group {
 		}
 		/* translators: %s: a plugin name. */
 		$summary = sprintf( __( 'Deactivate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
-		$held    = Tools::hold( self::held_row( 'flareo/plugin-deactivate', 'plugin', $summary, array( 'plugin' => $file ) ) );
-		if ( null !== $held ) {
-			return $held;
-		}
 		deactivate_plugins( $file, false, false );
 		Tools::log(
 			array(
@@ -347,16 +339,12 @@ final class Extension_Tools extends Group {
 	}
 
 	/**
-	 * Hold a permanent plugin or theme change, or say why it can't run.
+	 * Why an install or update can't run (file changes off, or the user lacks the capability), or null.
 	 *
-	 * @param string               $ability Ability.
-	 * @param string               $cap     Capability.
-	 * @param string               $summary Summary.
-	 * @param array<string, mixed> $input   Input.
-	 * @param string               $type    plugin or theme.
-	 * @return array<string, mixed>|\WP_Error|null Null: go on.
+	 * @param string $cap Capability.
+	 * @return \WP_Error|null Null: go on.
 	 */
-	private static function gate( string $ability, string $cap, string $summary, array $input, string $type ) {
+	private static function gate( string $cap ) {
 		$mods = self::file_mods(); // First: with file changes off, WordPress also takes the capability away.
 		if ( is_wp_error( $mods ) ) {
 			return $mods;
@@ -364,26 +352,7 @@ final class Extension_Tools extends Group {
 		if ( ! current_user_can( $cap ) ) {
 			return self::forbidden( __( 'install or update plugins and themes', 'flareo' ) );
 		}
-		return Tools::hold( self::held_row( $ability, $type, $summary, $input ) );
-	}
-
-	/**
-	 * A held request's row.
-	 *
-	 * @param string               $ability Ability.
-	 * @param string               $type    plugin or theme.
-	 * @param string               $summary Summary.
-	 * @param array<string, mixed> $input   Input.
-	 * @return array<string, mixed>
-	 */
-	private static function held_row( string $ability, string $type, string $summary, array $input ): array {
-		return array(
-			'ability'     => $ability,
-			'object_type' => $type,
-			'object_id'   => 0,
-			'summary'     => $summary,
-			'args'        => $input,
-		);
+		return null;
 	}
 
 	/**
@@ -401,7 +370,7 @@ final class Extension_Tools extends Group {
 	}
 
 	/**
-	 * Run an upgrader quietly and give its result.
+	 * Run an upgrader quietly (no output, no buffer left open) and give its result.
 	 *
 	 * @param callable $run ( WP_Upgrader_Skin $skin ) => mixed.
 	 * @return true|\WP_Error
@@ -409,8 +378,18 @@ final class Extension_Tools extends Group {
 	private static function upgrade( callable $run ) {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		self::admin_includes();
-		$skin   = new \WP_Ajax_Upgrader_Skin();
-		$result = $run( $skin );
+		$skin  = new \WP_Ajax_Upgrader_Skin();
+		$level = ob_get_level();
+		// Nothing an upgrader prints may reach the MCP reply, and a buffer it leaves open (as a failed
+		// download can) is closed here.
+		ob_start();
+		try {
+			$result = $run( $skin );
+		} finally {
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+		}
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -431,9 +410,9 @@ final class Extension_Tools extends Group {
 		$slug  = sanitize_key( (string) $input['slug'] );
 		/* translators: %s: a plugin slug. */
 		$summary = sprintf( __( 'Install the plugin %s from WordPress.org', 'flareo' ), $slug );
-		$held    = self::gate( 'flareo/plugin-install', 'install_plugins', $summary, $input, 'plugin' );
-		if ( null !== $held ) {
-			return $held;
+		$stop    = self::gate( 'install_plugins' );
+		if ( null !== $stop ) {
+			return $stop;
 		}
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 		$api = plugins_api(
@@ -499,9 +478,9 @@ final class Extension_Tools extends Group {
 		$before = (string) get_plugins()[ $file ]['Version'];
 		/* translators: %s: a plugin name. */
 		$summary = sprintf( __( 'Update the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
-		$held    = self::gate( 'flareo/plugin-update', 'update_plugins', $summary, $input, 'plugin' );
-		if ( null !== $held ) {
-			return $held;
+		$stop    = self::gate( 'update_plugins' );
+		if ( null !== $stop ) {
+			return $stop;
 		}
 		wp_update_plugins();
 		$done = self::upgrade( static fn( $skin ) => ( new \Plugin_Upgrader( $skin ) )->upgrade( $file ) );
@@ -575,10 +554,6 @@ final class Extension_Tools extends Group {
 		}
 		/* translators: %s: a theme name. */
 		$summary = sprintf( __( 'Switch the theme to %s', 'flareo' ), (string) $theme->get( 'Name' ) );
-		$held    = Tools::hold( self::held_row( 'flareo/theme-activate', 'theme', $summary, array( 'theme' => $theme->get_stylesheet() ) ) );
-		if ( null !== $held ) {
-			return $held;
-		}
 		switch_theme( $theme->get_stylesheet() );
 		Tools::log(
 			array(
@@ -604,9 +579,9 @@ final class Extension_Tools extends Group {
 		$slug  = sanitize_key( (string) $input['slug'] );
 		/* translators: %s: a theme slug. */
 		$summary = sprintf( __( 'Install the theme %s from WordPress.org', 'flareo' ), $slug );
-		$held    = self::gate( 'flareo/theme-install', 'install_themes', $summary, $input, 'theme' );
-		if ( null !== $held ) {
-			return $held;
+		$stop    = self::gate( 'install_themes' );
+		if ( null !== $stop ) {
+			return $stop;
 		}
 		$api = themes_api(
 			'theme_information',
@@ -669,9 +644,9 @@ final class Extension_Tools extends Group {
 		$before = (string) $theme->get( 'Version' );
 		/* translators: %s: a theme name. */
 		$summary = sprintf( __( 'Update the theme %s', 'flareo' ), (string) $theme->get( 'Name' ) );
-		$held    = self::gate( 'flareo/theme-update', 'update_themes', $summary, $input, 'theme' );
-		if ( null !== $held ) {
-			return $held;
+		$stop    = self::gate( 'update_themes' );
+		if ( null !== $stop ) {
+			return $stop;
 		}
 		wp_update_themes();
 		$done = self::upgrade( static fn( $skin ) => ( new \Theme_Upgrader( $skin ) )->upgrade( $slug ) );

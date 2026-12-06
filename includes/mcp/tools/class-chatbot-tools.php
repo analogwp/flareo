@@ -43,8 +43,8 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * The chatbot's admin right, checked again in every callback and undo: an approved request runs later, and
-	 * undo is open to the change's own user, so discovery's check alone isn't enough.
+	 * The chatbot's admin right, checked again in every callback and undo: undo is open to the change's own
+	 * user, so discovery's check alone isn't enough.
 	 */
 	private static function guard(): ?\WP_Error {
 		return current_user_can( 'manage_options' ) ? null : self::forbidden( __( 'manage the chatbot', 'flareo' ) );
@@ -122,7 +122,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/knowledge-delete'       => Tools::def(
 				'permanent',
 				__( 'Delete a knowledge entry', 'flareo' ),
-				'Delete a knowledge entry for good. Waits for an administrator\'s approval on the site.',
+				'Delete a knowledge entry for good.',
 				array( 'id' => self::id( 'Entry ID.' ) ),
 				array( 'id' ),
 				array( self::class, 'knowledge_delete' )
@@ -138,7 +138,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/knowledge-reindex'      => Tools::def(
 				'permanent',
 				__( 'Rebuild the chatbot index', 'flareo' ),
-				'Rebuild the chatbot\'s index of the site\'s pages and knowledge in the background (it may call the embeddings provider, which can cost money). Waits for an administrator\'s approval on the site. Changed posts are reindexed on their own; this is for after big changes.',
+				'Rebuild the chatbot\'s index of the site\'s pages and knowledge in the background (it may call the embeddings provider, which can cost money). Changed posts are reindexed on their own; this is for after big changes.',
 				array(),
 				array(),
 				array( self::class, 'reindex' )
@@ -390,7 +390,7 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * Delete an entry (held for approval).
+	 * Delete an entry (needs Permanent access).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -406,28 +406,8 @@ final class Chatbot_Tools extends Group {
 		}
 		/* translators: %s: an entry title. */
 		$summary = sprintf( __( 'Delete knowledge entry “%s”', 'flareo' ), $post->post_title );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/knowledge-delete',
-				'object_type' => Knowledge_Base::POST_TYPE,
-				'object_id'   => $post->ID,
-				'summary'     => $summary,
-				'args'        => array( 'id' => $post->ID ),
-				// What the approver sees.
-				'before'      => array_diff_key(
-					Knowledge_Base::to_array( $post, false ),
-					array(
-						'source'      => 0,
-						'imported_at' => 0,
-					)
-				),
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
-		$before = self::entry_state( $post->ID );
-		$done   = Knowledge_Base::delete( $post->ID );
+		$before  = self::entry_state( $post->ID );
+		$done    = Knowledge_Base::delete( $post->ID );
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
@@ -462,7 +442,7 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * Queue a rebuild (held for approval). It runs in Action Scheduler, never in this request.
+	 * Queue a rebuild (needs Permanent access). It runs in Action Scheduler, never in this request.
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -473,18 +453,6 @@ final class Chatbot_Tools extends Group {
 			return $no;
 		}
 		$summary = __( 'Rebuild the chatbot index', 'flareo' );
-		$held    = Tools::hold(
-			array(
-				'ability'     => 'flareo/knowledge-reindex',
-				'object_type' => 'index',
-				'object_id'   => 0,
-				'summary'     => $summary,
-				'args'        => array(),
-			)
-		);
-		if ( null !== $held ) {
-			return $held;
-		}
 		Index::queue_rebuild();
 		Tools::log(
 			array(

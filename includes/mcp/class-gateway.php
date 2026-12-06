@@ -62,7 +62,7 @@ final class Gateway {
 		return 'Flareo AI on this WordPress site. Call get-started first: it says what this connection may do. '
 			. 'Then discover-abilities (search, category) to find an ability, get-ability-info for its input schema, '
 			. 'and execute-ability with { ability, input } to run it. Every change is logged and most can be undone '
-			. 'by an administrator; permanent changes wait for an administrator to approve them in wp-admin.';
+			. 'by an administrator. Changes that can\'t be undone run only if this app was given Permanent access.';
 	}
 
 	/**
@@ -78,7 +78,7 @@ final class Gateway {
 		$defs    = array(
 			'flareo/get-started'        => array(
 				__( 'Get started', 'flareo' ),
-				'Start here. What this site is, who you act as, what this connection may do (read, write, permanent), how approvals and undo work, and what to call next.',
+				'Start here. What this site is, who you act as, what this connection may do (read, write, permanent), how undo works, and what to call next.',
 				array(),
 				array(),
 				'get_started',
@@ -130,7 +130,7 @@ final class Gateway {
 			),
 			'flareo/execute-ability'    => array(
 				__( 'Execute ability', 'flareo' ),
-				'Run one ability: { "ability": "flareo/post-create", "input": { ... } }. Only abilities that discover-abilities lists for this connection run. A permanent change returns waiting_for_approval with a link; nothing changes until an administrator approves it.',
+				'Run one ability: { "ability": "flareo/post-create", "input": { ... } }. Only abilities that discover-abilities lists for this connection run. A permanent change runs at once when this connection has Permanent access, and is refused with needs_permanent_access when it hasn\'t.',
 				array(
 					'ability' => array(
 						'type'        => 'string',
@@ -212,12 +212,13 @@ final class Gateway {
 		}
 		$class = $catalog[ $name ];
 		if ( ! in_array( Tools::SCOPE[ $class ], Context::scopes(), true ) ) {
-			return new \WP_Error(
-				'insufficient_scope',
-				'edit' === $class
-					? __( 'This connection may only read. Reconnect and allow Edit to use this ability.', 'flareo' )
-					: __( 'This connection can\'t make permanent changes. Reconnect and allow Permanent to use this ability.', 'flareo' )
-			);
+			// D18: Permanent access is the only gate on what can't be undone.
+			if ( 'permanent' !== $class ) {
+				return new \WP_Error( 'insufficient_scope', __( 'This connection may only read. Reconnect and allow Edit to use this ability.', 'flareo' ) );
+			}
+			return null === OAuth::grant()
+				? new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which only an app connected through OAuth with Permanent ticked has (an Application Password never has it). Use an undoable option instead (for example, move to the trash), or connect this app through OAuth with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) )
+				: new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which this app doesn\'t have. Use an undoable option instead (for example, move to the trash), or ask a site administrator to reconnect this app with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		if ( true !== $ability->check_permissions( null === $input || array() === $input ? null : $input ) ) {
 			return new \WP_Error( 'not_allowed', __( 'Your account on this site can\'t use this ability.', 'flareo' ) );
@@ -259,9 +260,9 @@ final class Gateway {
 				'You act as this user: you can only do what their role allows on this site.',
 				'Every change is written to the site\'s change log, with this app\'s name.',
 				'Write abilities change content at once; an administrator can undo them from the change log.',
-				'Destructive abilities never run at once: they return waiting_for_approval and a link. Tell the user an administrator must approve it in wp-admin within 1 hour. Do not retry.',
+				'Permanent abilities can\'t be undone. They run only with Permanent access; without it they return needs_permanent_access. Then offer an undoable option (such as moving to the trash) or tell the user an administrator can reconnect this app with Permanent ticked. Do not retry.',
 				'Hidden values (shown as a placeholder) can\'t be written back.',
-				'Abilities from other plugins (not flareo/…) that change anything always wait for an administrator\'s approval, and can\'t be undone from Flareo.',
+				'Abilities from other plugins (not flareo/…) that change anything need Permanent access: Flareo can\'t undo them.',
 				'With drafts_only true, writes work only on drafts and new media uploads; anything live is refused.',
 			),
 			'next'         => in_array( 'write', $access, true )
@@ -354,7 +355,7 @@ final class Gateway {
 
 	/**
 	 * Execute an ability, behind every gate: the catalog, the app's access, the user's role, no masked values.
-	 * The ability itself checks each object, logs the change and holds permanent ones for approval.
+	 * The ability itself checks each object and logs the change.
 	 *
 	 * @param array<string, mixed> $input ability, input.
 	 * @return mixed|\WP_Error
@@ -376,7 +377,7 @@ final class Gateway {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
 		}
 		if ( $other ) {
-			return Others::execute( $name, $args ); // Reads run; writes wait for an administrator, every time.
+			return Others::execute( $name, $args ); // Reads under View; writes only reach here with Permanent access.
 		}
 		return wp_get_ability( $name )->execute( $args );
 	}

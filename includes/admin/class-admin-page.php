@@ -54,7 +54,7 @@ final class Admin_Page {
 	private static array $screens = array();
 
 	/** The MCP Server page's tabs (?tab=); no tab is Connect. */
-	public const MCP_TABS = array( 'connect', 'approvals', 'changes' );
+	public const MCP_TABS = array( 'connect', 'changes' );
 
 	/**
 	 * Hooks.
@@ -162,7 +162,7 @@ final class Admin_Page {
 	}
 
 	/**
-	 * The MCP Server page's tab, from ?tab=: connect|approvals|changes.
+	 * The MCP Server page's tab, from ?tab=: connect|changes.
 	 */
 	public static function mcp_tab(): string {
 		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which tab to show; no action.
@@ -170,8 +170,7 @@ final class Admin_Page {
 	}
 
 	/**
-	 * MCP Server (the top level): the app's MCP screen, its tab from ?tab= (Approvals links carry
-	 * #request-{id}). Also forwards the 1.0 Settings hashes (#chat-box, #agent, #human, #setup) from links in
+	 * MCP Server (the top level): the app's MCP screen, its tab from ?tab=. Also forwards the 1.0 Settings hashes (#chat-box, #agent, #human, #setup) from links in
 	 * sent emails and bookmarks: kept for at least 1.1 and 1.2 (remove no earlier than 1.3).
 	 */
 	public static function render_mcp(): void {
@@ -411,9 +410,8 @@ final class Admin_Page {
 			return '<div class="flareo-admin">' . $header . $body . '</div>'; // No page tabs.
 		} elseif ( 'mcp' === $screen ) {
 			$tabs = array(
-				'connect'   => __( 'Connect', 'flareo' ),
-				'approvals' => __( 'Approvals', 'flareo' ),
-				'changes'   => __( 'Change log', 'flareo' ),
+				'connect' => __( 'Connect', 'flareo' ),
+				'changes' => __( 'Change log', 'flareo' ),
 			);
 			$tab  = isset( $tabs[ $tab ] ) ? $tab : 'connect';
 			$nav  = '';
@@ -421,7 +419,7 @@ final class Admin_Page {
 				$nav .= '<span class="tabs__tab' . ( $id === $tab ? ' tabs__tab--current' : '' ) . '">' . esc_html( $label ) . '</span>';
 			}
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
-				. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. Every change is logged; permanent ones wait for your approval.', 'flareo' ) )
+				. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. Every change is logged, and nothing that can\'t be undone runs unless you gave that app Permanent access.', 'flareo' ) )
 				. '<div class="card__body">' . $rows( 6, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
 			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
 		} else {
@@ -502,12 +500,11 @@ final class Admin_Page {
 				$paths = array(
 					'/p21-flareo/v1/admin/mcp',
 					match ( $tab ) {
-						'approvals' => '/p21-flareo/v1/admin/mcp/approvals',
-						'changes'   => '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=',
-						default     => '/p21-flareo/v1/admin/mcp/apps',
+						'changes' => '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=',
+						default   => '/p21-flareo/v1/admin/mcp/apps',
 					},
 				);
-				if ( ! in_array( $tab, array( 'approvals', 'changes' ), true ) ) {
+				if ( 'changes' !== $tab ) {
 					$paths[] = '/p21-flareo/v1/admin/mcp/others'; // Connect's Safety card (#90).
 				}
 				return $paths;

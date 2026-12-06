@@ -1,7 +1,7 @@
-// 1.1 (PR 4a; DSGN mcp-spec, onboarding-spec §6): MCP Server. Three page tabs in the band (real links): Connect ·
-// Approvals · Change log. Connect: the Server card (URL + copy, "Check the server", turn off), the MCP Adapter card
+// 1.1 (PR 4a; DSGN mcp-spec, onboarding-spec §6): MCP Server. Two page tabs in the band (real links): Connect ·
+// Change log (D18 dropped Approvals). Connect: the Server card (URL + copy, "Check the server", turn off), the MCP Adapter card
 // until the adapter is active, the steps per app type, connected apps with Revoke, and the Safety card.
-// Approvals: each request names what happens. Change log: views, filters in the URL, undo with the conflict modal.
+// Change log: views, filters in the URL, undo with the conflict modal.
 import { expect, test, type Page } from '@playwright/test';
 
 const open = async ( p: Page, query = '' ) => {
@@ -11,16 +11,20 @@ const open = async ( p: Page, query = '' ) => {
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
 const posted = async ( p: Page, end: string ) => ( await calls( p ) ).filter( ( c ) => c.method !== 'GET' && c.path.split( '?' )[ 0 ].endsWith( end ) );
 
-test( 'the band nav: Connect · Approvals with its count · Change log, as real links @mobile', async ( { page } ) => {
+test( 'the band nav: Connect · Change log, as real links; no Approvals tab or count (D18) @mobile', async ( { page } ) => {
 	await open( page );
 	const nav = page.getByRole( 'navigation', { name: 'MCP Server' } );
-	await expect( nav.getByRole( 'link' ) ).toHaveText( [ 'Connect', /^Approvals\s*2/, 'Change log' ] );
+	await expect( nav.getByRole( 'link' ) ).toHaveText( [ 'Connect', 'Change log' ] );
 	await expect( nav.getByRole( 'link', { name: 'Connect' } ) ).toHaveAttribute( 'aria-current', 'page' );
-	await expect( nav.getByRole( 'link', { name: /Approvals/ } ) ).toHaveAttribute( 'href', /page=flareo&tab=approvals$/ );
 	await expect( nav.getByRole( 'link', { name: 'Change log' } ) ).toHaveAttribute( 'href', /page=flareo&tab=changes$/ );
-	await expect( nav.locator( '.tabs__count' ) ).toContainText( '(2 waiting)' );
+	await expect( nav.locator( '.tabs__count' ) ).toHaveCount( 0 );
 	// The first paint asks for nothing the page didn't preload.
 	expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
+	// An old &tab=approvals link opens Connect.
+	await open( page, '&tab=approvals' );
+	await expect( nav.getByRole( 'link', { name: 'Connect' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	await expect( page.locator( '#flareo-mcp-url' ) ).toBeVisible();
+	await expect( page.locator( '.flareo-admin' ) ).not.toContainText( /approval/i );
 } );
 
 test( 'Connect: the URL copies, the steps follow the app type, the CLI command names Flareo\'s server', async ( { page, context, browserName } ) => {
@@ -56,11 +60,11 @@ test( 'Check the server: good, then a fixable fallback', async ( { page } ) => {
 	expect( await posted( page, '/admin/mcp/self-test/fix' ) ).toHaveLength( 1 );
 } );
 
-test( 'turning MCP Server off asks first and names the waiting requests', async ( { page } ) => {
+test( 'turning MCP Server off asks first', async ( { page } ) => {
 	await open( page );
 	await page.getByText( 'MCP Server is on' ).click();
 	const dialog = page.getByRole( 'dialog', { name: 'Turn off MCP Server?' } );
-	await expect( dialog ).toContainText( '2 requests waiting for approval will be declined.' );
+	await expect( dialog ).toHaveText( /Every connected app loses access right away\. Connections and the change log are kept\./ );
 	await dialog.getByRole( 'button', { name: 'Cancel' } ).click();
 	await expect( dialog ).toHaveCount( 0 );
 	expect( await posted( page, '/features' ) ).toEqual( [] );
@@ -87,14 +91,11 @@ test( 'no apps yet: the empty state', async ( { page } ) => {
 	await expect( page.getByRole( 'heading', { name: 'No apps connected yet' } ) ).toBeVisible();
 } );
 
-test( 'Safety: bypass approvals needs a confirm; retention and rate save together', async ( { page } ) => {
+test( 'Safety: no Bypass approvals (D18); retention and rate save together', async ( { page } ) => {
 	await open( page );
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
-	await safety.getByText( 'Bypass approvals' ).click();
-	const dialog = page.getByRole( 'dialog', { name: 'Run permanent changes without asking?' } );
-	await dialog.getByRole( 'button', { name: 'Cancel' } ).click();
-	expect( await posted( page, '/admin/mcp/settings' ) ).toEqual( [] );
-	await expect( safety.getByRole( 'checkbox', { name: /Bypass approvals/ } ) ).not.toBeChecked();
+	await expect( safety.getByRole( 'checkbox', { name: /Bypass/ } ) ).toHaveCount( 0 );
+	await expect( safety ).toContainText( 'Reading needs View; changes need Permanent access, because Flareo AI can’t undo them' );
 
 	await safety.locator( '#flareo-mcp-retention' ).selectOption( '365' );
 	await safety.locator( '#flareo-mcp-rate' ).fill( '120' );
@@ -103,7 +104,7 @@ test( 'Safety: bypass approvals needs a confirm; retention and rate save togethe
 	await expect( safety.getByRole( 'button', { name: 'Save changes' } ) ).toHaveCount( 0 );
 
 	await safety.getByText( 'Also allow MCP Adapter\'s default server' ).click();
-	await expect( safety.locator( '.notice--warning' ) ).toContainText( 'The default server is on.' );
+	await expect( safety.locator( '.notice--warning' ) ).toContainText( 'The default server is on. Apps that use it skip Flareo AI\'s access levels and change log.' );
 } );
 
 test( 'http:// and a subfolder install each say what works instead', async ( { page } ) => {
@@ -144,18 +145,6 @@ test( 'Safety: turning other plugins off hides the list and keeps the choices; e
 
 	await open( page, '&others=0' );
 	await expect( safety.locator( '.plugin-list__empty' ) ).toHaveText( 'No other plugin on this site shares abilities yet. New ones show up here.' );
-} );
-
-test( 'Approvals: another plugin\'s request names the plugin and says it can\'t be undone here', async ( { page } ) => {
-	await open( page, '&tab=approvals&others=rows' );
-	const card = page.locator( '#request-52' );
-	await expect( card.locator( '.approval__head .badge' ) ).toHaveText( 'From Acme Forms' );
-	await expect( card.locator( '.kv' ) ).toContainText( 'PluginAcme Forms' );
-	await expect( card.locator( '.kv' ) ).toContainText( 'Abilityacme-forms/entry-delete' );
-	await expect( card ).toContainText( 'Acme Forms makes this change, not Flareo AI. It’s logged, but it can’t be undone here.' );
-	await card.getByRole( 'button', { name: 'Approve and run' } ).click();
-	await expect( card.locator( '.notice--success' ) ).toContainText( 'Approved.' );
-	expect( ( await posted( page, '/admin/mcp/approvals/52' ) )[ 0 ].data ).toEqual( { decision: 'approve' } );
 } );
 
 test( 'Change log: another plugin\'s change has no Undo', async ( { page } ) => {
@@ -212,48 +201,19 @@ test( 'adapter states: inactive, old, no installs, no permission, newer', async 
 	await expect( page.locator( '.adapter-note' ) ).toHaveCount( 0 );
 } );
 
-/* ------------------------------------------------------------------ Approvals */
-
-test( 'Approvals: the button names the action; approving answers in place and lowers the count @mobile', async ( { page } ) => {
-	await open( page, '&tab=approvals' );
-	const nav = page.getByRole( 'navigation', { name: 'MCP Server' } );
-	await expect( nav.getByRole( 'link', { name: /Approvals/ } ) ).toHaveAttribute( 'aria-current', 'page' );
-	const card = page.locator( '#request-50' );
-	await expect( card.getByRole( 'heading', { name: 'Delete the post "Winter sale"' } ) ).toBeVisible();
-	await expect( card ).toContainText( 'This can\'t be undone.' );
-	await card.getByRole( 'button', { name: 'Approve and delete' } ).click();
-	await expect( card.locator( '.notice--success' ) ).toContainText( 'Approved. Claude was told.' );
-	await expect( card.getByRole( 'button', { name: 'Approve and delete' } ) ).toBeHidden();
-	await expect( nav.locator( '.tabs__count' ) ).toContainText( '1' );
-	expect( ( await posted( page, '/admin/mcp/approvals/50' ) )[ 0 ].data ).toEqual( { decision: 'approve' } );
-} );
-
-test( 'Approvals: decline, an already-answered request, the link from the app, and the empty state', async ( { page } ) => {
-	await open( page, '&tab=approvals&approve=gone' );
-	await page.locator( '#request-51' ).getByRole( 'button', { name: 'Decline' } ).click();
-	await expect( page.locator( '#request-51' ) ).toContainText( 'This request was already answered or expired' );
-
-	await page.goto( '/?screen=mcp&tab=approvals#request-51' );
-	await expect( page.locator( '#request-51' ) ).toBeFocused();
-
-	await open( page, '&tab=approvals&approvals=0' );
-	await expect( page.getByRole( 'heading', { name: 'Nothing waiting for approval' } ) ).toBeVisible();
-	await expect( page.getByRole( 'navigation', { name: 'MCP Server' } ).locator( '.tabs__count' ) ).toHaveCount( 0 );
-} );
-
 /* ------------------------------------------------------------------ Change log */
 
 test( 'Change log: views with counts, filters in the URL, undo only where it can @mobile', async ( { page } ) => {
 	await open( page, '&tab=changes' );
 	const views = page.getByRole( 'list', { name: 'Filter by status' } );
-	await expect( views.getByRole( 'link' ) ).toHaveText( [ 'All (4)', 'Applied (2)', 'Undone (1)', 'Declined (1)' ] );
+	await expect( views.getByRole( 'link' ) ).toHaveText( [ 'All (4)', 'Applied (3)', 'Undone (1)' ] );
 	const rows = page.locator( '.list-table tbody tr' );
 	await expect( rows ).toHaveCount( 4 );
 	await expect( rows.nth( 2 ) ).toContainText( 'Undone' );
 	await expect( rows.nth( 3 ) ).toContainText( 'Permanent: can\'t undo' );
 
 	await views.getByRole( 'link', { name: /Applied/ } ).click();
-	await expect( rows ).toHaveCount( 2 );
+	await expect( rows ).toHaveCount( 3 );
 	await expect( page ).toHaveURL( /status=applied/ );
 	await page.locator( '#flareo-log-search' ).fill( 'hello' );
 	await page.getByRole( 'button', { name: 'Search', exact: true } ).click();
@@ -290,7 +250,7 @@ test( 'Change log: nothing yet', async ( { page } ) => {
 
 test( 'no sideways scroll at 390 px on each tab @mobile', async ( { page } ) => {
 	await page.setViewportSize( { width: 390, height: 844 } );
-	for ( const tab of [ '', '&tab=approvals', '&tab=changes', '&adapter=absent' ] ) {
+	for ( const tab of [ '', '&tab=changes', '&adapter=absent' ] ) {
 		await open( page, tab );
 		await page.waitForLoadState( 'networkidle' );
 		const over = await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );

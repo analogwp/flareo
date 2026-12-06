@@ -1,8 +1,8 @@
 <?php
 /**
  * Other plugins' abilities through Flareo's four tools (PR 4b-2). The site owner turns them on or off as a
- * whole and per plugin (by ability namespace). Read-only ones run under View; every other one is held for an
- * administrator's approval each time, whatever the bypass setting, and is refused under "Drafts only".
+ * whole and per plugin (by ability namespace). Read-only ones run under View; every other one needs Permanent
+ * access (Flareo can't undo it, D18) and is refused under "Drafts only".
  *
  * @package P21\Flareo
  */
@@ -29,6 +29,13 @@ final class Others {
 	 * @var array<string, string>|null
 	 */
 	private static ?array $all = null;
+
+	/**
+	 * Name => what it says it does (read, write, destructive), for the checklist.
+	 *
+	 * @var array<string, string>
+	 */
+	private static array $kinds = array();
 
 	/**
 	 * Hooks (Server::boot()).
@@ -88,8 +95,9 @@ final class Others {
 	}
 
 	/**
-	 * Every other plugin's ability on the site, name => class: readonly → view, destructive → permanent,
-	 * anything else → edit. An ability that opts out of MCP (meta mcp.public false) is left out.
+	 * Every other plugin's ability on the site, name => class: readonly → view, anything else → permanent
+	 * (Flareo can't undo another plugin's change). An ability that opts out of MCP (meta mcp.public false) is
+	 * left out.
 	 *
 	 * @return array<string, string>
 	 */
@@ -97,7 +105,8 @@ final class Others {
 		if ( null !== self::$all ) {
 			return self::$all;
 		}
-		$out = array();
+		$out         = array();
+		self::$kinds = array();
 		foreach ( function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : array() as $ability ) {
 			$name = (string) $ability->get_name();
 			if ( in_array( self::source( $name ), self::NEVER, true ) ) {
@@ -108,8 +117,9 @@ final class Others {
 				continue;
 			}
 			$notes = (array) ( $meta['annotations'] ?? array() );
-			// Destructive wins over readonly: an ability that says both is held, never run at once.
-			$out[ $name ] = true === ( $notes['destructive'] ?? null ) ? 'permanent' : ( true === ( $notes['readonly'] ?? null ) ? 'view' : 'edit' );
+			// Destructive wins over readonly: an ability that says both needs Permanent.
+			self::$kinds[ $name ] = true === ( $notes['destructive'] ?? null ) ? 'destructive' : ( true === ( $notes['readonly'] ?? null ) ? 'read' : 'write' );
+			$out[ $name ]         = 'read' === self::$kinds[ $name ] ? 'view' : 'permanent';
 		}
 		ksort( $out );
 		self::$all = $out;
@@ -162,7 +172,8 @@ final class Others {
 	}
 
 	/**
-	 * Run one through the gateway (its gates already passed): a read runs now, anything else is held.
+	 * Run one through the gateway (its gates already passed: a write only with Permanent access). A write is
+	 * logged; it can't be undone from Flareo.
 	 *
 	 * @param string               $name Ability name.
 	 * @param array<string, mixed> $args Input.
@@ -172,39 +183,6 @@ final class Others {
 		if ( 'view' === self::all()[ $name ] ) {
 			$result = wp_get_ability( $name )->execute( self::input( $name, $args ) );
 			return is_wp_error( $result ) ? $result : Mask::value( $result );
-		}
-		$ability = wp_get_ability( $name );
-		return Approvals::hold(
-			array(
-				'ability'     => $name,
-				'object_type' => 'ability',
-				'object_id'   => 0,
-				/* translators: 1: an ability label, 2: its name. */
-				'summary'     => sprintf( __( 'Run “%1$s” (%2$s)', 'flareo' ), (string) $ability->get_label(), $name ),
-				'args'        => $args,
-				'before'      => array(
-					'plugin'       => self::source( $name ),
-					'plugin_label' => self::names()[ self::source( $name ) ] ?? self::source( $name ),
-					'kind'         => 'permanent' === self::all()[ $name ] ? 'destructive' : 'write',
-				),
-			)
-		);
-	}
-
-	/**
-	 * Run an approved request (Tools::run_approved()), as the user who asked; the ability checks its own
-	 * permissions again. Logged in place of the pending row; it can't be undone from Flareo.
-	 *
-	 * @param string               $name Ability name.
-	 * @param array<string, mixed> $args Input.
-	 * @return mixed|\WP_Error
-	 */
-	public static function run( string $name, array $args ) {
-		if ( ! self::is_other( $name ) || 'view' === self::all()[ $name ] ) {
-			return new \WP_Error( 'unknown_ability', __( 'This request can no longer run.', 'flareo' ) );
-		}
-		if ( Mask::carries_placeholder( $args ) || isset( $args['_too_large'] ) ) {
-			return new \WP_Error( 'cannot_run', __( 'The stored request is incomplete (a hidden or cut value), so it can\'t run.', 'flareo' ) );
 		}
 		$ability = wp_get_ability( $name );
 		$result  = $ability->execute( self::input( $name, $args ) );
@@ -262,11 +240,7 @@ final class Others {
 				);
 			}
 			$ability = wp_get_ability( $name );
-			$kind    = array(
-				'view'      => 'read',
-				'edit'      => 'write',
-				'permanent' => 'destructive',
-			)[ $class ];
+			$kind    = self::$kinds[ $name ] ?? ( 'view' === $class ? 'read' : 'write' );
 			++$sources[ $ns ]['counts'][ $kind ];
 			$sources[ $ns ]['abilities'][] = array(
 				'name'        => $name,
