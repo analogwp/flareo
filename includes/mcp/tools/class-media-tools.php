@@ -95,7 +95,8 @@ final class Media_Tools extends Group {
 					array(),
 					array( self::class, 'upload' ),
 					self::undoer( 'undo' ),
-					'__return_true' // Drafts need images: new uploads are allowed under Drafts only.
+					// Drafts need images: new uploads are allowed under Drafts only, attached to nothing or to a draft.
+					static fn( $input ): bool => empty( ( (array) $input )['post'] ) || Tools::draft_post( array( 'id' => ( (array) $input )['post'] ) )
 				)
 			),
 			'flareo/media-update' => self::needs(
@@ -251,6 +252,12 @@ final class Media_Tools extends Group {
 		if ( $parent && ! current_user_can( 'edit_post', $parent ) ) {
 			return self::forbidden( __( 'attach files to that post', 'flareo' ) );
 		}
+		if ( is_multisite() ) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+		}
+		if ( is_multisite() && upload_is_user_over_quota( false ) ) {
+			return new \WP_Error( 'over_quota', __( 'This site has used its upload space.', 'flareo' ), array( 'status' => 413 ) );
+		}
 		$tmp = self::fetch( $input );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
@@ -313,8 +320,10 @@ final class Media_Tools extends Group {
 				return new \WP_Error( 'file_type', __( 'Give a filename with an allowed extension (jpg, png, gif, webp, avif, pdf, mp3, m4a, mp4, mov).', 'flareo' ), array( 'status' => 400 ) );
 			}
 			$data = (string) $input['data'];
-			if ( strlen( $data ) > (int) ceil( self::BASE64_MAX * 4 / 3 ) + 4 ) {
-				return new \WP_Error( 'too_large', __( 'Base64 uploads are limited to 8 MB. Give a URL for larger files.', 'flareo' ), array( 'status' => 413 ) );
+			$max  = min( self::BASE64_MAX, (int) wp_max_upload_size() );
+			if ( strlen( $data ) > (int) ceil( $max * 4 / 3 ) + 4 ) {
+				/* translators: %s: a size such as 8 MB. */
+				return new \WP_Error( 'too_large', sprintf( __( 'Base64 uploads are limited to %s here. Give a URL for larger files.', 'flareo' ), size_format( $max ) ), array( 'status' => 413 ) );
 			}
 			$bytes = base64_decode( preg_replace( '/^data:[^,]*,/', '', $data ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- The app sends the file as base64.
 			if ( false === $bytes || '' === $bytes ) {
@@ -457,6 +466,30 @@ final class Media_Tools extends Group {
 	}
 
 	/**
+	 * Whether a post uses the file now: as its featured image, or in its content.
+	 *
+	 * @param \WP_Post $attachment Attachment.
+	 */
+	private static function used( \WP_Post $attachment ): bool {
+		$query = array(
+			'post_type'              => 'any',
+			'post_status'            => 'any',
+			'fields'                 => 'ids',
+			'posts_per_page'         => 1,
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+		if ( get_posts( $query + array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'value' => (string) $attachment->ID ) ) ) ) ) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query, WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- One row, only on undo.
+			return true;
+		}
+		// Its path in uploads without the extension ("2026/12/dot"): the file and its resized copies ("dot-300x200.png").
+		$file = (string) get_post_meta( $attachment->ID, '_wp_attached_file', true );
+		$stem = '' !== $file ? preg_replace( '/\.[^.\/]+$/', '', $file ) : '';
+		return '' !== $stem && (bool) get_posts( $query + array( 's' => '"' . $stem . '"', 'post__not_in' => array( $attachment->ID ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+	}
+
+	/**
 	 * Undo an upload (delete it again) or an update (put the fields back).
 	 *
 	 * @param array<string, mixed> $row   The change row.
@@ -475,6 +508,9 @@ final class Media_Tools extends Group {
 		if ( 'flareo/media-upload' === $row['ability'] ) {
 			if ( ! current_user_can( 'delete_post', $post->ID ) ) {
 				return self::forbidden( __( 'delete this media item', 'flareo' ) );
+			}
+			if ( ! $force && self::used( $post ) ) {
+				return new \WP_Error( 'conflict', __( 'A post uses this file now. Undo anyway to delete it.', 'flareo' ), array( 'status' => 409 ) );
 			}
 			return wp_delete_attachment( $post->ID, true ) ? true : new \WP_Error( 'failed', __( 'Couldn\'t undo: WordPress refused the change.', 'flareo' ), array( 'status' => 500 ) );
 		}

@@ -119,7 +119,7 @@ final class Consent {
 			if ( isset( $source[ $k ] ) && is_string( $source[ $k ] ) ) {
 				$raw = wp_unslash( $source[ $k ] );
 				if ( 'state' === $k ) {
-					$q[ $k ] = substr( $raw, 0, 500 ); // Returned exactly as sent (RFC 6749 §4.1.2); escaped wherever it is printed.
+					$q[ $k ] = mb_strcut( $raw, 0, 500, 'UTF-8' ); // Returned exactly as sent (RFC 6749 §4.1.2), never cut inside a character; escaped wherever it is printed.
 				} else {
 					$q[ $k ] = in_array( $k, array( 'redirect_uri', 'client_id' ), true ) ? trim( $raw ) : sanitize_text_field( $raw );
 				}
