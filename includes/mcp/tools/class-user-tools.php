@@ -388,7 +388,8 @@ final class User_Tools extends Group {
 		if ( null === $user ) {
 			return self::not_found( __( 'user', 'flareo' ) );
 		}
-		if ( get_current_user_id() === $id && ( array_key_exists( 'email', $input ) || '' !== (string) ( $input['password'] ?? '' ) ) ) {
+		$own_email = array_key_exists( 'email', $input ) && 0 !== strcasecmp( trim( (string) $input['email'] ), (string) wp_get_current_user()->user_email );
+		if ( get_current_user_id() === $id && ( $own_email || '' !== (string) ( $input['password'] ?? '' ) ) ) {
 			// ARCH D31: an app never changes the connected account's own sign-in details.
 			return new \WP_Error( 'own_account', __( 'Change your own email or password in your profile.', 'flareo' ), array( 'status' => 403 ) );
 		}

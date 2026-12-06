@@ -206,7 +206,7 @@ final class Privacy {
 			return array();
 		}
 		$user = get_user_by( 'email', $email );
-		$like = '%' . $wpdb->esc_like( '"email":"' . $email . '"' ) . '%';
+		$like = '%' . $wpdb->esc_like( '"email":' . wp_json_encode( $email, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '%'; // Encoded as the change log stores it.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
 				"SELECT id, ability, summary, before_data, after_data, created_at FROM {$table} WHERE object_type = 'user' AND ( object_id = %d OR LOWER( before_data ) LIKE %s OR LOWER( after_data ) LIKE %s ) ORDER BY id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.

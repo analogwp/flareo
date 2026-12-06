@@ -447,7 +447,8 @@ final class Users_Meta_Tools_Test extends Integration_Test_Case {
 			$r = self::ability( 'flareo/user-update', array( 'id' => $this->admin ) + $change );
 			$this->assertSame( 'own_account', $r->get_error_code(), (string) wp_json_encode( array_keys( $change ) ) );
 		}
-		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $this->admin, 'first_name' => 'Ada' ) ), 'other own fields are fine' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $this->admin, 'first_name' => 'Ada' ) ), 'other own fields are fine' );
+		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $this->admin, 'email' => strtoupper( get_userdata( $this->admin )->user_email ), 'first_name' => 'Ada' ) ), 'the same email is no change' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$other = self::factory()->user->create( array( 'role' => 'author' ) );
 		$this->assertIsArray( self::ability( 'flareo/user-update', array( 'id' => $other, 'email' => 'other-new@example.org' ) ), 'another user\'s email, under edit_user' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
