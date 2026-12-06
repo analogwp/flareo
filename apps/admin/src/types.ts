@@ -378,3 +378,88 @@ export interface KnowledgeImportResult {
 	id?: number;
 	reason?: 'extension' | 'size' | 'encoding' | 'empty' | string;
 }
+
+/* 1.1 (PR 4a): MCP Server, from WPD's /admin/mcp routes. */
+
+/** Mcp_Adapter::state(): the MCP Adapter plugin from WordPress.org that MCP Server runs on. */
+export interface AdapterState {
+	/** absent (not installed) · inactive · old (endpoint off until updated) · ok · newer (works; a soft note). */
+	status: 'absent' | 'inactive' | 'old' | 'ok' | 'newer';
+	version: string;
+	tested: string;
+	can_install: boolean;
+	can_activate: boolean;
+	/** False when DISALLOW_FILE_MODS (or a filter) turns plugin installs off on this site. */
+	file_mods?: boolean;
+	update_url: string;
+	/** The wp.org slug; 'mcp-adapter' when not sent. */
+	install_slug?: string;
+}
+
+export interface McpSettings {
+	default_server: boolean;
+	bypass_approvals: boolean;
+	retention_days: number;
+	rate_per_minute: number;
+}
+
+export interface McpState {
+	url: string;
+	adapter: AdapterState;
+	https: boolean;
+	/** False in a subfolder install: web apps can't sign in (OAuth discovery lives at the domain root). */
+	oauth: boolean;
+	settings?: McpSettings;
+	pending?: number;
+	can: { approve: boolean; connect: boolean };
+	/** Ability name → view | edit | permanent. */
+	tools?: Record< string, 'view' | 'edit' | 'permanent' >;
+}
+
+export interface McpApp {
+	id: string;
+	user_id: number;
+	user: string;
+	client_name: string;
+	/** The redirect host the app proved, shown in plain text under its name. */
+	verified?: string;
+	scope: string[];
+	created: number;
+	last_used: number;
+	expires?: number;
+}
+
+export interface McpChange {
+	id: number;
+	user_id: number;
+	user: string;
+	client_id: string;
+	client_name: string;
+	ability: string;
+	object_type: string;
+	object_id: number;
+	object_title: string;
+	object_url: string;
+	summary: string;
+	args?: unknown;
+	before_data?: unknown;
+	after_data?: unknown;
+	status: 'applied' | 'pending' | 'declined' | 'expired' | 'failed' | 'undone';
+	note?: string;
+	decided_by?: number;
+	created_at: string;
+	updated_at?: string;
+}
+
+export interface McpChanges {
+	items: McpChange[];
+	total: number;
+	counts?: Record< string, number >;
+}
+
+export interface SelfTest {
+	status: 'good' | 'fallback' | 'blocked' | 'unreachable' | 'off';
+	checks?: Record< string, unknown >;
+	fix?: string;
+	htaccess_fixable?: boolean;
+}

@@ -5,7 +5,7 @@
 import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SPRITE, type IconName } from './icons';
 import { chatbotUrl, post, type ChatbotTab } from './api';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function Icon( { name, size = 'sm' }: { name: IconName; size?: 'sm' | 'md' | 'lg' } ) {
 	return (
@@ -32,7 +32,16 @@ const CHATBOT_TABS: { id: ChatbotTab; label: string }[] = [
 	{ id: 'conversations', label: __( 'Conversations', 'flareo' ) },
 ];
 
-export function ChatbotNav( { current }: { current: ChatbotTab } ) {
+/** A feature page's own tabs in the band (DSGN pagenav-spec): real links, each a page load with its own preload. */
+export interface PageTab {
+	id: string;
+	label: string;
+	href: string;
+	/** A count after the label (MCP Server → Approvals); 0 or none shows nothing. */
+	count?: number;
+}
+
+export function PageNav( { label, current, tabs }: { label: string; current: string; tabs: PageTab[] } ) {
 	// On a narrow screen the row scrolls sideways (it never wraps): bring the current tab into view, moving only
 	// the row, never the page.
 	const ref = useRef< HTMLElement >( null );
@@ -45,18 +54,29 @@ export function ChatbotNav( { current }: { current: ChatbotTab } ) {
 		if ( t.left < n.left || t.right > n.right ) nav.scrollLeft += t.left < n.left ? t.left - n.left - 28 : t.right - n.right + 28;
 	}, [ current ] );
 	return (
-		<nav ref={ ref } className="tabs tabs--nav plugin__pagenav" aria-label={ __( 'AI Chatbot', 'flareo' ) }>
-			{ CHATBOT_TABS.map( ( t ) => (
-				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ chatbotUrl( t.id ) } aria-current={ t.id === current ? 'page' : undefined }>
+		<nav ref={ ref } className="tabs tabs--nav plugin__pagenav" aria-label={ label }>
+			{ tabs.map( ( t ) => (
+				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ t.href } aria-current={ t.id === current ? 'page' : undefined }>
 					{ t.label }
+					{ !! t.count && (
+						<span className="tabs__count">
+							{ t.count > 99 ? '99+' : t.count }
+							<span className="screen-reader-text">{ /* translators: %s: number of requests. */ sprintf( __( '(%s waiting)', 'flareo' ), String( t.count ) ) }</span>
+						</span>
+					) }
 				</a>
 			) ) }
 		</nav>
 	);
 }
 
+export function ChatbotNav( { current }: { current: ChatbotTab } ) {
+	return <PageNav label={ __( 'AI Chatbot', 'flareo' ) } current={ current } tabs={ CHATBOT_TABS.map( ( t ) => ( { ...t, href: chatbotUrl( t.id ) } ) ) } />;
+}
+
 /** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar, and on the AI Chatbot page its tabs. */
-export function Shell( { children, topbar = true, tab }: { children: ReactNode; topbar?: boolean; tab?: ChatbotTab } ) {
+/** `nav`: another page's own tabs (MCP Server); `tab` draws the AI Chatbot's. */
+export function Shell( { children, topbar = true, tab, nav }: { children: ReactNode; topbar?: boolean; tab?: ChatbotTab; nav?: ReactNode } ) {
 	const [ theme, setTheme ] = useState< '' | 'dark' >( readTheme );
 	// Give the page the same light/dark signal a site's switcher gives (<html data-theme>), so the live preview
 	// chat box on "Follow the page" follows the admin's own mode. wp-admin's styles don't use this attribute.
@@ -115,6 +135,7 @@ export function Shell( { children, topbar = true, tab }: { children: ReactNode; 
 				</header>
 			) }
 			{ topbar && tab && <ChatbotNav current={ tab } /> }
+			{ topbar && ! tab && nav }
 			{ children }
 		</div>
 	);

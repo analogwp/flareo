@@ -222,6 +222,112 @@ function usageReport( from: string, to: string ) {
 	};
 }
 
+/* 1.1 (PR 4a): MCP Server, as WPD's /admin/mcp routes answer. Scenarios:
+ * ?adapter=absent|inactive|old|newer|nofilemods|noperm · ?install=fail · ?apps=0 · ?approvals=0 · ?changes=0
+ * ?undo=conflict · ?selftest=fallback|unreachable · ?http=1 · ?subfolder=1 · ?approve=gone */
+const nowSec = () => Math.floor( Date.now() / 1000 );
+const utc = ( agoMin: number ) => new Date( Date.now() - agoMin * 60e3 ).toISOString().slice( 0, 19 ).replace( 'T', ' ' );
+const ADAPTER: Record< string, Record< string, unknown > > = {
+	absent: { status: 'absent', version: '' },
+	inactive: { status: 'inactive', version: '0.7.2' },
+	old: { status: 'old', version: '0.6.1' },
+	newer: { status: 'newer', version: '0.8.0' },
+	nofilemods: { status: 'absent', version: '', can_install: false, file_mods: false },
+	noperm: { status: 'absent', version: '', can_install: false, can_activate: false },
+};
+const mcpState = {
+	url: 'https://example.com/wp-json/flareo/mcp',
+	adapter: { status: 'ok', version: '0.7.2', tested: '0.7.2', can_install: true, can_activate: true, file_mods: true, update_url: '/wp-admin/update-core.php', ...( ADAPTER[ q.get( 'adapter' ) || '' ] || {} ) },
+	https: q.get( 'http' ) !== '1',
+	oauth: q.get( 'subfolder' ) !== '1',
+	settings: { default_server: false, bypass_approvals: false, retention_days: 90, rate_per_minute: 60 },
+	pending: 0,
+	can: { approve: true, connect: true },
+	tools: { 'flareo/post-read': 'view', 'flareo/post-update': 'edit', 'flareo/post-create': 'edit', 'flareo/post-delete': 'permanent' } as Record< string, string >,
+};
+let mcpApps = q.get( 'apps' ) === '0' ? [] : [
+	{ id: 'a1b2c3d4e5f60718', user_id: 1, user: 'Rio Admin', client_name: 'Claude', verified: 'claude.ai', scope: [ 'flareo.read', 'flareo.write' ], created: nowSec() - 86400 * 12, last_used: nowSec() - 300, expires: nowSec() + 86400 * 30 },
+	{ id: '0f1e2d3c4b5a6978', user_id: 2, user: 'Sam Editor', client_name: 'Cursor', verified: '', scope: [ 'flareo.read' ], created: nowSec() - 86400 * 3, last_used: 0, expires: nowSec() + 86400 * 30 },
+];
+const change = ( id: number, o: Record< string, unknown > ) => ( { id, user_id: 1, user: 'Rio Admin', client_id: 'a1b2c3d4e5f60718', client_name: 'Claude', ability: 'flareo/post-update', object_type: 'post', object_id: 10 + id, object_title: 'Spring sale', object_url: '/wp-admin/post.php?post=' + ( 10 + id ) + '&action=edit', summary: 'Updated the post "Spring sale"', args: { id: 10 + id }, before_data: { title: 'Spring sale', content: 'Old text.', status: 'publish' }, after_data: { title: 'Spring sale', content: 'New text.', status: 'publish' }, status: 'applied', note: '', created_at: utc( id * 7 ), updated_at: utc( id * 7 ), ...o } );
+let mcpChanges = q.get( 'changes' ) === '0' ? [] : [
+	change( 1, {} ),
+	change( 2, { ability: 'flareo/post-create', summary: 'Created the draft "Hello again"', object_title: 'Hello again', before_data: null, after_data: { title: 'Hello again', status: 'draft' } } ),
+	change( 3, { status: 'undone', summary: 'Updated the post "About us"', object_title: 'About us' } ),
+	change( 4, { ability: 'flareo/post-delete', status: 'declined', summary: 'Delete the post "Old news"', object_title: 'Old news', client_id: '0f1e2d3c4b5a6978', client_name: 'Cursor', user: 'Sam Editor' } ),
+];
+let mcpPending = q.get( 'approvals' ) === '0' ? [] : [
+	change( 50, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the post "Winter sale"', object_title: 'Winter sale', created_at: utc( 5 ), before_data: { title: 'Winter sale', status: 'publish' }, after_data: null } ),
+	change( 51, { ability: 'flareo/post-delete', status: 'pending', summary: 'Delete the page "Old pricing"', object_title: 'Old pricing', created_at: utc( 20 ), client_name: 'Cursor', client_id: '0f1e2d3c4b5a6978', user: 'Sam Editor' } ),
+];
+mcpState.pending = mcpPending.length;
+
+function mcpRoute( p: string, method: string, url: URL, body: Record< string, unknown > ): unknown {
+	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( { ...mcpState, pending: mcpPending.length } ) );
+	if ( p === '/admin/mcp/settings' && method === 'POST' ) {
+		Object.assign( mcpState.settings, body );
+		return { ...mcpState.settings };
+	}
+	if ( p === '/admin/mcp/apps' && method === 'GET' ) return mcpApps.map( ( a ) => ( { ...a } ) );
+	const app = p.match( /^\/admin\/mcp\/apps\/(\d+)\/([0-9a-f]{16})$/ );
+	if ( app && method === 'DELETE' ) {
+		mcpApps = mcpApps.filter( ( a ) => ! ( a.id === app[ 2 ] && String( a.user_id ) === app[ 1 ] ) );
+		return { revoked: true };
+	}
+	if ( p === '/admin/mcp/apps/revoke-all' && method === 'POST' ) {
+		const revoked = mcpApps.length;
+		mcpApps = [];
+		return { revoked };
+	}
+	if ( p === '/admin/mcp/approvals' && method === 'GET' ) return mcpPending.map( ( r ) => ( { ...r } ) );
+	const appr = p.match( /^\/admin\/mcp\/approvals\/(\d+)$/ );
+	if ( appr && method === 'POST' ) {
+		const row = mcpPending.find( ( r ) => r.id === Number( appr[ 1 ] ) );
+		if ( ! row || q.get( 'approve' ) === 'gone' ) throw { code: 'not_pending', message: 'This request was already answered.', data: { status: 409 } };
+		mcpPending = mcpPending.filter( ( r ) => r !== row );
+		mcpChanges.unshift( { ...row, status: body.decision === 'approve' ? 'applied' : 'declined' } );
+		return { status: body.decision === 'approve' ? 'applied' : 'declined' };
+	}
+	if ( p === '/admin/mcp/changes' && method === 'GET' ) {
+		const st = url.searchParams.get( 'status' ) || '';
+		const client = url.searchParams.get( 'client' ) || '';
+		const search = ( url.searchParams.get( 'search' ) || '' ).toLowerCase();
+		const page = Number( url.searchParams.get( 'page' ) ) || 1;
+		const per = Number( url.searchParams.get( 'per_page' ) ) || 20;
+		const base = mcpChanges.filter( ( r ) => ( ! client || r.client_id === client ) && ( ! search || String( r.summary ).toLowerCase().includes( search ) ) );
+		const items = base.filter( ( r ) => ! st || r.status === st );
+		const counts: Record< string, number > = { applied: 0, undone: 0, declined: 0 };
+		for ( const r of base ) if ( String( r.status ) in counts ) counts[ String( r.status ) ]++;
+		return { items: items.slice( ( page - 1 ) * per, page * per ), total: items.length, counts };
+	}
+	const undo = p.match( /^\/admin\/mcp\/changes\/(\d+)\/undo$/ );
+	if ( undo && method === 'POST' ) {
+		const row = mcpChanges.find( ( r ) => r.id === Number( undo[ 1 ] ) );
+		if ( ! row ) throw fail( 410, 'gone', 'This change is gone.' );
+		if ( q.get( 'undo' ) === 'conflict' && ! body.force ) throw { code: 'conflict', message: 'The post was edited again.', data: { status: 409, edited_by: 'Sam Editor', edited_at: new Date( Date.now() - 600e3 ).toISOString() } };
+		row.status = 'undone';
+		return { status: 'undone' };
+	}
+	if ( p === '/admin/mcp/self-test' && method === 'POST' ) {
+		const r = q.get( 'selftest' );
+		if ( r === 'fallback' ) return { status: 'fallback', checks: {}, fix: 'Web apps may fail to sign in. Add one line to .htaccess, or use an Application Password.', htaccess_fixable: true };
+		if ( r === 'unreachable' ) return { status: 'unreachable', checks: {}, fix: 'Your host may block requests from the site to itself.', htaccess_fixable: false };
+		return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
+	}
+	if ( p === '/admin/mcp/self-test/fix' && method === 'POST' ) return { status: 'good', checks: {}, fix: '', htaccess_fixable: false };
+	if ( p === '/features' && method === 'POST' ) return { module: body.module, on: !! body.on };
+	// WordPress core's plugin installer (behind install_plugins + activate_plugins); never a Flareo route.
+	if ( p === '/wp/v2/plugins' && method === 'POST' ) {
+		if ( q.get( 'install' ) === 'fail' ) throw fail( 500, 'folder_exists', 'Destination folder already exists.' );
+		return { plugin: 'mcp-adapter/mcp-adapter', status: body.status };
+	}
+	if ( p === '/wp/v2/plugins/mcp-adapter/mcp-adapter' && method === 'POST' ) {
+		if ( q.get( 'install' ) === 'fail' ) throw fail( 500, 'plugin_error', 'Plugin could not be activated.' );
+		return { plugin: 'mcp-adapter/mcp-adapter', status: 'active' };
+	}
+	return undefined;
+}
+
 const failedOnce = new Set< string >();
 
 export async function mockApiFetch( { path = '', method = 'GET', data, headers }: { path?: string; method?: string; data?: unknown; headers?: Record< string, string > } ): Promise< unknown > {
@@ -244,6 +350,10 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	const body = ( data || {} ) as Record< string, unknown >;
 
 	if ( p === '/admin/settings' && method === 'GET' ) return JSON.parse( JSON.stringify( settingsState ) );
+	if ( p.startsWith( '/admin/mcp' ) || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
+		const r = mcpRoute( p, method, url, body );
+		if ( r !== undefined ) return r;
+	}
 	const dismissed = p.match( /^\/admin\/notices\/([a-z0-9-]+)\/dismiss$/ );
 	if ( dismissed && method === 'POST' ) return { dismissed: true };
 	if ( p === '/admin/settings' && method === 'POST' ) {
