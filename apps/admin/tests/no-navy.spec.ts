@@ -11,6 +11,8 @@ const ROOT = join( dirname( fileURLToPath( import.meta.url ) ), '../../..' );
 // The retired palette: the 1.0/1.1 navy family (band, inks, links, fills, borders) and its rgb() forms.
 const NAVY = /#(0D1230|121939|141B3C|182046|1D2652|1F2A5C|222B5A|232C5E|29315C|2A3470|343F80|3949AB|565C78|7983B8|7C8199|AEB4D3|B7C0FF|C9CDE6|DFDBF2|ECE9F7|EEF0FA)\b|rgba?\(\s*(20,?\s*27,?\s*60|13,?\s*18,?\s*48)\b/i;
 const ALLOWED = [ 'apps/admin/src/contrast.ts' ];
+// A line may name a retired colour only to match old saved data (D33 clears the 1.0 widget defaults).
+const ALLOW_LINE = /no-navy-ok:/;
 const walk = ( dir: string ): string[] =>
 	readdirSync( dir ).flatMap( ( f ) => {
 		const p = join( dir, f );
@@ -26,7 +28,7 @@ test( 'D29: no navy in apps/admin/src, includes or assets', () => {
 		.flatMap( ( f ) =>
 			readFileSync( join( ROOT, f ), 'utf8' )
 				.split( '\n' )
-				.map( ( line, i ) => ( NAVY.test( line ) ? `${ f }:${ i + 1 }: ${ line.trim().slice( 0, 90 ) }` : '' ) )
+				.map( ( line, i ) => ( NAVY.test( line ) && ! ALLOW_LINE.test( line ) ? `${ f }:${ i + 1 }: ${ line.trim().slice( 0, 90 ) }` : '' ) )
 				.filter( Boolean )
 		);
 	expect( hits ).toEqual( [] );

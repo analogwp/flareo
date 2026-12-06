@@ -22,11 +22,54 @@ final class Settings {
 
 	public const OPTION = 'p21_flareo_settings';
 
+	/**
+	 * D33 (migration 4): clear saved widget colours that equal their 1.0 default. Idempotent: a second run
+	 * finds nothing to clear (and the rev stops it anyway).
+	 */
+	public static function migrate_d33_colours(): void {
+		$stored = get_option( self::OPTION, false );
+		if ( ! is_array( $stored ) ) {
+			return;
+		}
+		$panel = false;
+		$was   = $stored;
+		foreach ( self::OLD_COLOURS as $field => $old ) {
+			if ( isset( $stored[ $field ] ) && is_string( $stored[ $field ] ) && 0 === strcasecmp( $stored[ $field ], $old ) ) {
+				$stored[ $field ] = '';
+				$panel            = $panel || ! in_array( $field, array( 'color_light', 'color_dark' ), true ); // The brand default is unchanged.
+			}
+		}
+		if ( $stored !== $was ) {
+			update_option( self::OPTION, $stored, true );
+			self::flush();
+		}
+		if ( $panel ) {
+			add_option( self::D33_COLOURS, '1', '', false );
+		}
+	}
+
 	/** The settings migrations run on this site (maybe_migrate()). */
 	public const REV_OPTION = 'p21_flareo_settings_rev';
 
 	/** Bump with each new settings migration. */
-	public const REV = 3;
+	public const REV = 4;
+
+	/**
+	 * Migration 4 (D33, 1.1): the widget's 1.0 colour defaults ("Soft", navy). A saved colour byte-equal to
+	 * its field's 1.0 default (case-insensitive) is cleared, so it takes the Warm ink default; any other saved
+	 * colour is the owner's and stays.
+	 */
+	private const OLD_COLOURS = array(
+		'color_bg_light'   => '#ffffff',
+		'color_text_light' => '#141b3c', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_bg_dark'    => '#182046', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_text_dark'  => '#eef0fa', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_light'      => '#ffc531',
+		'color_dark'       => '#ffc531',
+	);
+
+	/** D33: set when migration 4 cleared a panel colour (the upgrade notice says the colours changed). */
+	public const D33_COLOURS = 'p21_flareo_d33_colours';
 
 	/** Migration 1 (R4): the offsets' new defaults, for a stored old default of 24. */
 	private const NEW_OFFSETS = array(
@@ -402,6 +445,9 @@ final class Settings {
 			}
 			AI\Providers::migrate_d30();
 			self::flush();
+		}
+		if ( $rev < 4 ) {
+			self::migrate_d33_colours();
 		}
 		update_option( self::REV_OPTION, self::REV, true );
 	}

@@ -490,7 +490,8 @@ final class User_Tools extends Group {
 		$input = (array) $input;
 		$id    = (int) $input['id'];
 		$cap   = is_multisite() ? 'remove_user' : 'delete_user';
-		if ( ! current_user_can( $cap, $id ) ) {
+		// Core lets a site admin remove a super admin from their site (remove_user → remove_users); an AI app may not.
+		if ( ! current_user_can( $cap, $id ) || ( is_multisite() && is_super_admin( $id ) && ! is_super_admin() ) ) {
 			return self::forbidden( __( 'delete this user', 'flareo' ) );
 		}
 		$user = self::fresh( $id );

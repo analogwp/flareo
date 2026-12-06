@@ -404,6 +404,11 @@ export function AppNotices() {
 						<span className="app-notice__text">
 							{ n.title && <strong>{ n.title } </strong> }
 							{ withCode( n.text ) }
+							{ n.details?.map( ( d ) => (
+								<span key={ d } className="app-notice__detail">
+									{ d }
+								</span>
+							) ) }
 						</span>
 						<span className="app-notice__actions">
 							{ n.action && (
