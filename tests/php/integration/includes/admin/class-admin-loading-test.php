@@ -174,4 +174,18 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$this->assertStringNotContainsString( 'plugin__pagenav', Admin_Page::skeleton( 'plugin-settings' ), 'D15 Settings has no page tabs' );
 		$this->assertStringContainsString( 'This screen couldn&#039;t load.', Admin_Page::failed_notice() );
 	}
+
+	/**
+	 * D24: Context → Abilities loads in the app's layout (nav · table · aside); no stale access copy.
+	 */
+	public function test_the_abilities_frame_has_the_nav_table_and_aside(): void {
+		$html = Admin_Page::skeleton( 'context', 'abilities' );
+		$this->assertStringContainsString( '<div class="ab-layout"><div class="ab-nav" aria-hidden="true">', $html );
+		$this->assertStringContainsString( '<section class="card ab-main">', $html );
+		$this->assertStringContainsString( '<aside class="ab-aside" aria-hidden="true">', $html );
+		$this->assertStringContainsString( 'aria-label="Loading abilities"', $html );
+		$this->assertStringContainsString( 'tabs__tab--current">Abilities<', $html );
+		$this->assertStringNotContainsStringIgnoringCase( 'access', $html, 'D21: no access per ability' );
+		$this->assertStringNotContainsString( 'ab-layout', Admin_Page::skeleton( 'context', 'skills' ) );
+	}
 }
