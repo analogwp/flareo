@@ -93,7 +93,7 @@ test( 'a failed save stays dirty; the danger toast sits 16 px or more above the 
 	await saveBtn( page ).click();
 	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save. Your changes are still here, so try again.' } );
 	await expect( t ).toBeVisible();
-	await expect( t.locator( '.toast__detail' ) ).toHaveCount( 0 ); // the title only (SMM 18 §16)
+	await expect( t.locator( '.toast__detail' ) ).toHaveCount( 0 ); // a server error: the title only (SMM 18 §16)
 	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 	await expect( saveBtn( page ) ).toHaveAttribute( 'aria-disabled', 'false' );
 	const b = ( await bar( page ).boundingBox() )!;
@@ -211,4 +211,14 @@ test( 'panel open at 700 (no room): a danger toast closes the panel; focus stays
 	await expect( page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } ) ).toBeVisible();
 	await expect( page.locator( 'body > flareo-chat' ) ).not.toHaveAttribute( 'data-open', /.*/ );
 	await expect( saveBtn( page ) ).toBeFocused();
+} );
+
+// WPD #127: a refusal (4xx) keeps the server's reason under the title, so the owner knows what to fix.
+test( 'a refused save (4xx) shows the server\'s reason under the title', async ( { page } ) => {
+	await page.goto( '/?screen=settings&settings=refuse#chat-box' );
+	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
+	await saveBtn( page ).click();
+	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } );
+	await expect( t.locator( '.toast__detail' ) ).toHaveText( 'Add a key for this provider first.' );
+	await expect( status( page ) ).toHaveText( 'Unsaved changes' );
 } );

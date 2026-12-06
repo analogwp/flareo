@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminPage, chatbotUrl, errorText, get, post } from './api';
+import { adminPage, chatbotUrl, errorText, get, post, type ApiError } from './api';
 import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
 import type { IconName } from './icons';
@@ -101,9 +101,12 @@ export function SettingsScreen() {
 			setData( next );
 			setDraft( {} ); // D34: the bar says "All changes saved"; no toast.
 			return true;
-		} catch {
-			// D34: the bar stays dirty; the toast sits above it until dismissed.
-			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ) } ); // SMM 18 §16: title only (DSGN)
+		} catch ( e ) {
+			// D34: the bar stays dirty; the toast sits above it until dismissed. A refusal (4xx) says what to fix, as the
+			// server words it (provider not ready, test the keys first…); a network or server error is the title only.
+			const err = e as ApiError;
+			const status = err?.data?.status ?? 0;
+			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ), ...( status >= 400 && status < 500 && err.message ? { detail: err.message } : {} ) } );
 			return false;
 		} finally {
 			setBusy( false );
