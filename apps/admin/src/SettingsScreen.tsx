@@ -6,7 +6,7 @@ import { SetupScreen } from './SetupScreen';
 import type { IconName } from './icons';
 import type { CheckStep, Settings, SettingsResponse, TeamMember } from './types';
 import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
-import { ConnectionRows } from './Providers';
+import { ProviderPicker } from './Providers';
 import { IndexPanel, SearchRows } from './IndexStatus';
 import { UsageRows } from './Usage';
 import { PlacementGroup } from './Placement';
@@ -20,8 +20,9 @@ const AI_STATUS: Record< string, string > = {
 	'': __( 'Answering from your content.', 'flareo' ),
 	ai_off: __( 'AI answers are switched off.', 'flareo' ),
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'flareo' ),
+	no_provider: __( 'No AI provider is chosen (Chatbot → Connection).', 'flareo' ),
 	no_sources: __( 'Add an active knowledge base entry (Flareo AI → Knowledge) or choose a post type (Settings → Chatbot → Knowledge).', 'flareo' ),
-	no_key: __( 'The AI provider has no API key (Settings → Chatbot → Connection).', 'flareo' ),
+	no_key: __( 'The AI provider has no API key (AI API Provider).', 'flareo' ),
 };
 
 type Tab = 'chat-box' | 'agent' | 'human';
@@ -136,7 +137,7 @@ export function SettingsScreen() {
 							</div>
 							<nav className="tabs tabs--card tabs--nav tabs--sticky" aria-label={ __( 'Settings sections', 'flareo' ) }>
 								{ TABS.map( ( t ) => (
-									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'page' : undefined }>
+									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'true' : undefined }>
 										<Icon name={ t.icon } />
 										{ t.label }
 									</a>
@@ -282,9 +283,6 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 						checked={ !! s.powered_by }
 						onChange={ ( v ) => set( 'powered_by', v ) }
 					/>
-				</Row>
-				<Row label={ __( 'On delete', 'flareo' ) }>
-					<Toggle label={ __( 'Delete chats and settings', 'flareo' ) } hint={ __( 'When the plugin is deleted. This cannot be undone.', 'flareo' ) } checked={ s.delete_on_uninstall } onChange={ ( v ) => set( 'delete_on_uninstall', v ) } />
 				</Row>
 			</Group>
 
@@ -466,7 +464,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 			<InstructionsGroup data={ data } draft={ draft } s={ s } set={ set } realAi={ realAi } setRealAi={ setRealAi } />
 
 			<Group title={ __( 'Connection', 'flareo' ) }>
-				<ConnectionRows data={ data } s={ s } set={ set } draft={ draft } dirty={ dirty } streamTest={ <StreamTest /> } />
+				<ProviderPicker data={ data } s={ s } set={ set } streamTest={ <StreamTest /> } />
 			</Group>
 
 			<Group title={ __( 'Knowledge', 'flareo' ) }>
@@ -507,7 +505,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 				<Row label={ __( 'Pricing page', 'flareo' ) } htmlFor="flareo-pricing" hint={ __( 'The chatbot links it for pricing and billing questions and offers a person. Empty: it always offers a person.', 'flareo' ) }>
 					<input id="flareo-pricing" className="field__input" type="url" placeholder="https://" value={ s.pricing_url } onChange={ ( e ) => set( 'pricing_url', e.target.value ) } />
 				</Row>
-				<UsageRows s={ s } set={ set } saved={ data } />
+				<UsageRows saved={ data } />
 			</Group>
 
 		</Sections>

@@ -237,9 +237,31 @@ final class Providers {
 	}
 
 	/**
-	 * Whether a provider can be called: a key (or, for compatible, a complete profile; mock on local sites).
+	 * Whether a provider is set up on AI API Provider, without a model (the model is each feature's
+	 * choice, D8 §2): what a ProviderPicker offers. For compatible: the address, Azure's deployment and
+	 * API version, and a key unless the preset needs none. For the others the same as ready().
 	 *
 	 * @param string $id Provider id.
+	 */
+	public static function configured( string $id ): bool {
+		if ( 'compatible' !== $id ) {
+			return self::ready( $id );
+		}
+		$profile = (array) Settings::get( 'compatible' );
+		if ( '' === (string) ( $profile['base_url'] ?? '' ) ) {
+			return false;
+		}
+		if ( 'azure' === ( $profile['preset'] ?? '' ) && ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) ) {
+			return false;
+		}
+		$preset = Registry::preset( (string) ( $profile['preset'] ?? '' ) );
+		return ! ( ( $preset['needs_key'] ?? true ) && '' === self::key( 'compatible' ) );
+	}
+
+	/**
+	 * Whether a provider can be called now (a key, and for compatible a complete connection with a model).
+	 *
+	 * @param string $id Provider ID.
 	 */
 	public static function ready( string $id ): bool {
 		if ( 'mock' === $id ) {

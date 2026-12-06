@@ -99,6 +99,16 @@ if ( q.get( 'keys' ) === 'compat-saved' ) {
 }
 if ( q.get( 'provider' ) ) st.provider = q.get( 'provider' );
 if ( q.get( 'usage' ) === 'budget' ) st.budget_month_usd = 5;
+// 1.1 (PR 3): ?keys=anthropic: a saved Anthropic key the chatbot uses; ?chatbot=off: the chatbot module is off (used_by
+// lists it greyed); ?provider=none: no provider chosen (cleared); ?plugin=fail: /admin/plugin answers a 500.
+if ( q.get( 'keys' ) === 'anthropic' ) {
+	st.anthropic_key = { set: true, source: 'settings', last4: 'k3y9' };
+	st.provider = 'anthropic';
+}
+if ( q.get( 'provider' ) === 'none' ) st.provider = '';
+if ( q.get( 'mock' ) === '0' ) st.mock_allowed = false;
+const chatbotOn = q.get( 'chatbot' ) !== 'off';
+const pluginState = { delete_on_uninstall: !! st.delete_on_uninstall, budget_month_usd: Number( st.budget_month_usd ) || 0, spent_month_usd: q.get( 'usage' ) === 'budget' ? 4.6 : 3.12, modules: { chatbot: chatbotOn, mcp: true } };
 const INDEX_PRESETS: Record< string, object > = {
 	building: { mode: 'keyword', reason: 'embedding_in_progress', chunks: 1840, embedded: 460, queue: { pending: 3, running: true, rebuilt: 20 } },
 	keyword: { mode: 'keyword', reason: 'no_embed_provider', embedded: 0, embed_model: '', dims: 0 },
@@ -136,14 +146,37 @@ const compatibleReady = () => {
 	const keyOk = st.compatible_key.set || ( preset && ! preset.needs_key );
 	return c.preset === 'azure' ? !! ( c.base_url && c.deployment && c.api_version && keyOk ) : !! ( c.base_url && c.model && keyOk );
 };
+/** The compatible connection is complete without a model (the model is the feature's choice, D8 §2). */
+const compatibleConfigured = () => {
+	const c = st.compatible;
+	const preset = PRESETS.find( ( x ) => x.id === c.preset );
+	const keyOk = st.compatible_key.set || ( preset && ! preset.needs_key );
+	return c.preset === 'azure' ? !! ( c.base_url && c.deployment && c.api_version && keyOk ) : !! ( c.base_url && keyOk );
+};
+/** Providers::used_by() (D8 §7): the chatbot's answers and its search index, from its own settings. */
+const usedBy = ( id: string ) => {
+	const out: { feature: string; use: string; model: string; on: boolean }[] = [];
+	if ( st.provider === id ) out.push( { feature: 'chatbot', use: 'answers', model: id === 'compatible' ? st.compatible.model : st[ id + '_model' ], on: chatbotOn } );
+	const embed = st.embed_provider || st.provider;
+	if ( embed === id && [ 'openai', 'google', 'compatible' ].includes( id ) ) out.push( { feature: 'chatbot', use: 'search', model: id === 'openai' ? 'text-embedding-3-small' : id === 'google' ? 'gemini-embedding-001' : st.compatible.embed_model || '', on: chatbotOn } );
+	return out;
+};
 const providersList = () => ( {
 	providers: [
 		{ id: 'anthropic', label: 'Anthropic', can: { stream: true, embed: false }, key: st.anthropic_key, models: REGISTRY.anthropic },
 		{ id: 'openai', label: 'OpenAI', can: { stream: true, embed: true }, key: st.openai_key, models: REGISTRY.openai },
 		{ id: 'google', label: 'Google', can: { stream: true, embed: true }, key: st.google_key, models: REGISTRY.google },
-		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady() },
-	],
+		{ id: 'compatible', label: 'OpenAI-compatible', can: { stream: true, embed: true }, key: st.compatible_key, models: liveCompatible, presets: PRESETS, ready: compatibleReady(), configured: compatibleConfigured(), connection: { preset: st.compatible.preset, base_url: st.compatible.base_url, api_version: st.compatible.api_version ?? '', deployment: st.compatible.deployment ?? '' } },
+	].map( ( p ) => ( { ...p, used_by: usedBy( p.id ), ...( p.id === 'compatible' ? {} : { ready: !! p.key.set, configured: !! p.key.set } ) } ) ),
 } );
+const providerItem = ( id: string ) => providersList().providers.find( ( p ) => p.id === id );
+const hostOfUrl = ( u = '' ) => {
+	try {
+		return new URL( u ).hostname.toLowerCase();
+	} catch {
+		return '';
+	}
+};
 /** The rebuild "runs": every status GET moves it on by a quarter. */
 const advanceIndex = () => {
 	const ix = settingsState.index;
@@ -221,20 +254,66 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			if ( t.length > 4000 ) throw fail( 400, 'invalid_setting', 'The instructions can be at most 4,000 characters.', 'instructions' );
 			settingsState.settings.instructions = t.trim() === '' || t.trim() === INSTRUCTIONS_DEFAULT.trim() ? '' : t;
 		}
-		if ( body.compatible && typeof body.compatible === 'object' ) {
-			const c = body.compatible as Record< string, string >;
-			if ( c.base_url && ! /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test( c.base_url ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'compatible' );
-			const known = PRESETS.find( ( x ) => x.id === c.preset );
-			body.compatible = { ...st.compatible, ...( known && known.base_url && ! ( 'base_url' in c ) ? { base_url: known.base_url } : {} ), ...c };
-		}
-		for ( const id of [ 'anthropic', 'openai', 'google', 'compatible' ] ) {
-			const v = body[ id + '_key' ];
-			if ( typeof v === 'string' ) st[ id + '_key' ] = v ? { set: true, source: 'settings', last4: v.slice( -4 ) } : { set: false, source: 'none', last4: '' };
-		}
-		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
+		// 1.1 (WPD, PR 3): keys and the compatible connection save only through /admin/providers/{id}: a 400
+		// moved_to_providers names the first one sent. The chatbot's own model and embedding model still save here.
+		const moved = [ 'anthropic_key', 'openai_key', 'google_key', 'compatible_key' ].find( ( k ) => k in body ) ?? ( body.compatible && typeof body.compatible === 'object' ? [ 'preset', 'base_url', 'api_version', 'deployment' ].map( ( f ) => `compatible.${ f }` ).find( ( f ) => f.slice( 11 ) in ( body.compatible as object ) ) : undefined );
+		if ( moved ) throw fail( 400, 'moved_to_providers', 'Keys and connections are saved on AI API Provider.', moved );
+		// A provider that isn't set up can't be chosen; saving the current value again is never refused.
+		const notReady = ( id: unknown ) => typeof id === 'string' && [ 'anthropic', 'openai', 'google', 'compatible' ].includes( id ) && ! ( id === 'compatible' ? compatibleConfigured() : st[ id + '_key' ].set );
+		if ( 'provider' in body && body.provider !== st.provider && notReady( body.provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'provider' );
+		if ( 'embed_provider' in body && body.embed_provider !== st.embed_provider && notReady( body.embed_provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'embed_provider' );
+		// Merge into the stored profile without touching the request (the test log keeps a reference to it).
+		if ( body.compatible && typeof body.compatible === 'object' ) st.compatible = { ...st.compatible, ...( body.compatible as object ) };
+		if ( typeof body.budget_month_usd === 'number' ) pluginState.budget_month_usd = body.budget_month_usd;
+		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = body.delete_on_uninstall;
+		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && k !== 'compatible' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
 		return JSON.parse( JSON.stringify( settingsState ) );
 	}
 	if ( p === '/admin/providers' && method === 'GET' ) return providersList();
+	// 1.1 (PR 3): save a key and/or the compatible connection; an empty key removes it (Providers::remove_key rules).
+	const saveProv = p.match( /^\/admin\/providers\/(anthropic|openai|google|compatible)$/ );
+	if ( saveProv && method === 'POST' ) {
+		const id = saveProv[ 1 ];
+		const conn = Object.fromEntries( [ 'preset', 'base_url', 'api_version', 'deployment' ].filter( ( f ) => typeof body[ f ] === 'string' ).map( ( f ) => [ f, String( body[ f ] ).trim() ] ) );
+		if ( id === 'compatible' && Object.keys( conn ).length ) {
+			if ( conn.base_url && ! /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test( conn.base_url ) ) throw fail( 400, 'invalid_setting', 'The base URL must be https (http only for this server, such as Ollama).', 'base_url' );
+			// D13: a saved key never follows the base URL to a new host.
+			if ( 'base_url' in conn && st.compatible_key.source === 'settings' && hostOfUrl( conn.base_url ) !== hostOfUrl( st.compatible.base_url ) && typeof body.key !== 'string' ) st.compatible_key = { set: false, source: 'none', last4: '' };
+			st.compatible = { ...st.compatible, ...conn };
+		}
+		if ( typeof body.key === 'string' ) {
+			const key = body.key.trim();
+			if ( key ) {
+				if ( q.get( 'save' ) === 'fail' ) throw fail( 400, 'invalid_setting', 'That does not look like an API key.', 'key' );
+				st[ id + '_key' ] = { set: true, source: 'settings', last4: key.slice( -4 ) };
+			} else if ( st[ id + '_key' ].source === 'settings' ) {
+				const users = usedBy( id );
+				const on = users.filter( ( u ) => u.on );
+				if ( on.length ) throw { ...fail( 409, 'provider_in_use', 'A feature that is on uses this provider. Choose another provider there first.' ), data: { status: 409, used_by: on } };
+				if ( users.length && ! body.confirm ) throw { ...fail( 409, 'confirm_clear', 'Turned-off features use this provider. Their provider choice will be cleared.' ), data: { status: 409, used_by: users } };
+				for ( const u of users ) {
+					if ( u.use === 'search' ) st.embed_provider = 'none';
+					else st.provider = '';
+				}
+				st[ id + '_key' ] = { set: false, source: 'none', last4: '' };
+			}
+		}
+		return providerItem( id );
+	}
+	if ( p === '/admin/plugin' && method === 'GET' ) {
+		if ( q.get( 'plugin' ) === 'fail' ) throw fail( 500, 'internal_server_error', 'There has been a critical error on this website.' );
+		return { ...pluginState };
+	}
+	if ( p === '/admin/plugin' && method === 'POST' ) {
+		if ( 'budget_month_usd' in body ) {
+			const b = Number( body.budget_month_usd );
+			if ( ! Number.isFinite( b ) || b < 0 ) throw fail( 400, 'invalid_setting', 'The monthly budget is a number of US dollars, 0 for no cap.', 'budget_month_usd' );
+			pluginState.budget_month_usd = Math.round( b * 100 ) / 100;
+			st.budget_month_usd = pluginState.budget_month_usd;
+		}
+		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = st.delete_on_uninstall = body.delete_on_uninstall;
+		return { ...pluginState };
+	}
 	const prov = p.match( /^\/admin\/providers\/(anthropic|openai|google|compatible)\/(test|models\/refresh)$/ );
 	if ( prov && method === 'POST' ) {
 		const [ , id, action ] = prov;

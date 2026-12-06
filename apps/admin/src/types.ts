@@ -134,6 +134,27 @@ export interface ProviderInfo {
 	presets?: { id: string; label: string; base_url: string; needs_key: boolean }[];
 	/** compatible only: base URL, model (or Azure deployment + api_version) and a key unless the preset runs here. */
 	ready?: boolean;
+	/** 1.1 (D8 §7): the features that point at this provider; an off module's choice is listed with on: false. */
+	used_by?: ProviderUse[];
+	/** 1.1: what a ProviderPicker offers. Compatible: the connection is complete without a model (the model is the
+	 *  feature's choice). Older servers omit it; the picker then falls back on ready / a key. */
+	configured?: boolean;
+	/** compatible only (1.1): the saved connection, never the key. */
+	connection?: Omit< CompatibleProfile, 'model' | 'embed_model' >;
+}
+export interface ProviderUse {
+	feature: 'chatbot' | 'assistant' | string;
+	use: 'answers' | 'search' | string;
+	model: string;
+	on: boolean;
+}
+/** 1.1, GET/POST /admin/plugin (Core): the site-wide settings on the AI API Provider page. */
+export interface PluginData {
+	delete_on_uninstall: boolean;
+	budget_month_usd: number;
+	/** This month's estimated spend, USD; null when the server can't say. */
+	spent_month_usd: number | null;
+	modules?: Partial< Record< 'chatbot' | 'mcp', boolean > >;
 }
 export interface ProviderModel {
 	id: string;

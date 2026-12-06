@@ -121,16 +121,18 @@ final class Providers_Controller {
 		foreach ( Registry::CHAT as $id ) {
 			$entry = Registry::provider( $id );
 			$item  = array(
-				'id'      => $id,
-				'label'   => $entry['label'],
-				'can'     => $entry['can'],
-				'key'     => Settings::key_status( $id ),
-				'models'  => self::models( $id ),
-				'used_by' => Providers::used_by( $id ), // D8 §7.
-				'ready'   => Providers::ready( $id ), // What a ProviderPicker offers: callable now.
+				'id'         => $id,
+				'label'      => $entry['label'],
+				'can'        => $entry['can'],
+				'key'        => Settings::key_status( $id ),
+				'models'     => self::models( $id ),
+				'used_by'    => Providers::used_by( $id ), // D8 §7.
+				'ready'      => Providers::ready( $id ), // Callable now (the Test button).
+				'configured' => Providers::configured( $id ), // What a ProviderPicker offers: the model is the feature's choice.
 			);
 			if ( 'compatible' === $id ) {
-				$item['presets'] = array_map(
+				$item['connection'] = array_intersect_key( array_map( 'strval', (array) Settings::get( 'compatible' ) ), array_flip( Providers::CONNECTION ) ); // Never the key.
+				$item['presets']    = array_map(
 					static fn( array $p ): array => array_diff_key( $p, array( 'stream_usage' => true ) ),
 					Registry::presets()
 				);

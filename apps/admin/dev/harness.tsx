@@ -61,6 +61,8 @@ const PRELOAD: Record< string, string[] > = {
 	settings: [ '/p21-flareo/v1/admin/settings', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/usage' ],
 	knowledge: [ '/p21-flareo/v1/admin/knowledge?page=1&per_page=20&search=&status=all', '/p21-flareo/v1/admin/index/status' ],
 	conversations: [ '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' ],
+	// 1.1 (PR 3): the AI API Provider page, as asked of WPD's Admin_Page::preload_paths( 'providers' ).
+	providers: [ '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ],
 };
 ( async () => {
 	if ( q.get( 'preload' ) !== '0' && PRELOAD[ screen ] ) {
