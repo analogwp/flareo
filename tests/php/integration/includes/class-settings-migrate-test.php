@@ -218,4 +218,62 @@ final class Settings_Migrate_Test extends Integration_Test_Case {
 		}
 		$this->assertStringNotContainsString( 'var(', $read( 'assets/plugin-icon.svg' ), 'Freemius shows it as an <img>' );
 	}
+
+	public function test_d33_clears_colours_equal_to_their_1_0_default_and_keeps_the_owners(): void {
+		delete_option( Settings::D33_COLOURS );
+		$this->older_site(
+			array(
+				'color_bg_light'   => '#FFFFFF', // The 1.0 default, any case: cleared.
+				'color_text_light' => '#141b3c',
+				'color_bg_dark'    => '#26292a', // The owner's: kept.
+				'color_text_dark'  => '#EEF0FA',
+				'color_light'      => '#ffc531',
+				'color_dark'       => '#ff0000',
+			)
+		);
+		update_option( Settings::REV_OPTION, 3 ); // A site that ran D30 already.
+		Settings::maybe_migrate();
+		$after = $this->stored();
+		$this->assertSame( '', $after['color_bg_light'] );
+		$this->assertSame( '', $after['color_text_light'] );
+		$this->assertSame( '#26292a', $after['color_bg_dark'] );
+		$this->assertSame( '', $after['color_text_dark'] );
+		$this->assertSame( '', $after['color_light'], 'the brand default too (unchanged in 1.1)' );
+		$this->assertSame( '#ff0000', $after['color_dark'] );
+		$this->assertSame( Settings::REV, (int) get_option( Settings::REV_OPTION ) );
+		$this->assertSame( '1', get_option( Settings::D33_COLOURS ) );
+
+		// Idempotent: a second run (even forced) changes nothing.
+		update_option( Settings::REV_OPTION, 3 );
+		Settings::maybe_migrate();
+		Settings::migrate_d33_colours();
+		$this->assertSame( $after, $this->stored() );
+	}
+
+	public function test_d33_with_only_custom_colours_changes_nothing_and_says_nothing(): void {
+		delete_option( Settings::D33_COLOURS );
+		$this->older_site(
+			array(
+				'color_bg_light'   => '#fafafa',
+				'color_text_light' => '#222222',
+				'color_light'      => '#ffc531', // Only the brand default: no visible change, no notice line.
+			)
+		);
+		Settings::maybe_migrate();
+		$this->assertSame( '#fafafa', $this->stored()['color_bg_light'] );
+		$this->assertSame( '#222222', $this->stored()['color_text_light'] );
+		$this->assertFalse( get_option( Settings::D33_COLOURS ) );
+	}
+
+	public function test_d33_line_in_the_upgrade_notice_data(): void {
+		update_option( Settings::D33_COLOURS, '1' );
+		update_option( \P21\Flareo\Admin\Mcp_Intro::OPTION, '1' );
+		$notices = \P21\Flareo\Admin\Mcp_Intro::notices();
+		if ( array() === $notices ) {
+			$this->markTestSkipped( 'The upgrade notice needs the MCP Server on.' );
+		}
+		$this->assertSame( array( 'Chatbot colours updated to the new defaults.' ), $notices[0]['details'] );
+		delete_option( Settings::D33_COLOURS );
+		$this->assertSame( array(), \P21\Flareo\Admin\Mcp_Intro::notices()[0]['details'] );
+	}
 }
