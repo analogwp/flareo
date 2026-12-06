@@ -806,12 +806,16 @@ final class Tools {
 	 */
 	public static function run_approved( int $row_id, string $ability, array $args ) {
 		$def = self::defs()[ $ability ] ?? null;
-		if ( null === $def || 'permanent' !== $def['class'] ) {
+		if ( null === $def && Others::is_other( $ability ) ) {
+			$run = static fn( array $a ) => Others::run( $ability, $a );
+		} elseif ( null !== $def && 'permanent' === $def['class'] ) {
+			$run = $def['callback'];
+		} else {
 			return new \WP_Error( 'unknown_ability', __( 'This request can no longer run.', 'flareo' ) );
 		}
 		self::$approving = $row_id;
 		try {
-			return call_user_func( $def['callback'], $args );
+			return call_user_func( $run, $args );
 		} finally {
 			self::$approving = 0;
 		}

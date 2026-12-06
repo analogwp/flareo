@@ -91,6 +91,7 @@ final class Features {
 			'includes/mcp/tools/class-user-tools.php',
 			'includes/mcp/tools/class-option-tools.php',
 			'includes/mcp/tools/class-extension-tools.php',
+			'includes/mcp/class-others.php',
 			'includes/mcp/class-gateway.php',
 			'includes/mcp/class-server.php',
 			'includes/mcp/class-self-test.php',

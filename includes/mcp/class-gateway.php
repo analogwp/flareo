@@ -259,6 +259,7 @@ final class Gateway {
 				'Write abilities change content at once; an administrator can undo them from the change log.',
 				'Destructive abilities never run at once: they return waiting_for_approval and a link. Tell the user an administrator must approve it in wp-admin within 1 hour. Do not retry.',
 				'Hidden values (shown as a placeholder) can\'t be written back.',
+				'Abilities from other plugins (not flareo/…) that change anything always wait for an administrator\'s approval, and can\'t be undone from Flareo.',
 				'With drafts_only true, writes work only on drafts and new media uploads; anything live is refused.',
 			),
 			'next'         => in_array( 'write', $access, true )
@@ -363,13 +364,17 @@ final class Gateway {
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
-		$args = $input['input'] ?? array();
-		$args = is_object( $args ) ? get_object_vars( $args ) : (array) $args;
-		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && ! Tools::drafts_allow( $name, $args ) ) {
+		$args  = $input['input'] ?? array();
+		$args  = is_object( $args ) ? get_object_vars( $args ) : (array) $args;
+		$other = Others::is_other( $name );
+		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && 'view' !== self::catalog()[ $name ] && ( $other || ! Tools::drafts_allow( $name, $args ) ) ) {
 			return new \WP_Error( 'drafts_only', __( 'This connection may only work on drafts: it can\'t change or publish live content, or change anything outside posts except new media uploads. Ask the user to reconnect without "Drafts only" for this.', 'flareo' ) );
 		}
 		if ( Mask::carries_placeholder( $args ) ) {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
+		}
+		if ( $other ) {
+			return Others::execute( $name, $args ); // Reads run; writes wait for an administrator, every time.
 		}
 		return wp_get_ability( $name )->execute( $args );
 	}
