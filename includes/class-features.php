@@ -353,7 +353,7 @@ final class Features {
 		if ( ! in_array( $back, Admin\Admin_Page::slugs(), true ) ) {
 			$back = Admin\Admin_Page::SLUG;
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=' . $back ) );
+		wp_safe_redirect( Admin\Admin_Page::url( $back ) );
 		exit;
 	}
 }

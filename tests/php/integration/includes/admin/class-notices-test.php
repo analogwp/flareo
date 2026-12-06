@@ -86,8 +86,8 @@ final class Notices_Test extends Integration_Test_Case {
 			}
 		}
 		$this->assertSame( 1, (int) preg_match( '/^1 handoff email was not sent\.$/', $notices['handoffs-failed']['text'] ) );
-		$this->assertSame( admin_url( 'admin.php?page=flareo-conversations' ), $notices['handoffs-failed']['action']['url'] );
-		$this->assertSame( admin_url( 'admin.php?page=flareo#human' ), $notices['mail-failing']['action']['url'] );
+		$this->assertSame( admin_url( 'admin.php?page=flareo-chatbot&tab=conversations' ), $notices['handoffs-failed']['action']['url'] );
+		$this->assertSame( admin_url( 'admin.php?page=flareo-chatbot#human' ), $notices['mail-failing']['action']['url'] );
 		$this->assertSame( 'danger', $notices['mail-failing']['tone'] );
 
 		$this->assertArrayHasKey( 'handoffs-failed', self::by_id( 'conversations' ), 'every Flareo AI screen' );
@@ -96,7 +96,7 @@ final class Notices_Test extends Integration_Test_Case {
 
 	public function test_on_flareo_screens_nothing_is_printed_by_admin_notices_but_elsewhere_the_classic_notices_stay(): void {
 		$this->conditions();
-		foreach ( array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $page ) {
+		foreach ( Admin_Page::slugs() as $page ) {
 			$html = self::classic( $page );
 			foreach ( array( 'emails failed to send', 'handoff email', 'Turnstile could not be reached' ) as $text ) {
 				$this->assertStringNotContainsString( $text, $html, "{$page}: {$text}" );
@@ -157,7 +157,7 @@ final class Notices_Test extends Integration_Test_Case {
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh registry, as on a page load.
 		try {
 			wp_scripts();
-			Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
+			Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 			$before = implode( "\n", (array) wp_scripts()->get_data( 'flareo-admin', 'before' ) );
 		} finally {
 			$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

@@ -5,7 +5,7 @@
  * rendered. Files are read in the browser; only their text is sent.
  */
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { del, errorField, errorText, get, post, put } from './api';
+import { chatbotUrl, del, errorField, errorText, get, post, put } from './api';
 import {
 	ACCEPT,
 	MAX_BYTES,
@@ -153,7 +153,7 @@ export function KnowledgeScreen() {
 	const allChecked = items.length > 0 && items.every( ( e ) => selected.includes( e.id ) );
 
 	return (
-		<Shell>
+		<Shell tab="knowledge">
 			<div className="plugin__body plugin__body--full">
 				<AppNotices />
 				{ /* A7: the search index (rest-v1 §3.1): mode, why, progress, Rebuild. */ }
@@ -336,7 +336,7 @@ export function KnowledgeScreen() {
 													<td className="list-table__cell">
 														<a
 															className="list-table__primary"
-															href={ `?page=flareo-knowledge&edit=${ e.id }` }
+															href={ chatbotUrl( 'knowledge', { edit: e.id } ) }
 															onClick={ ( ev ) => {
 																ev.preventDefault();
 																focusOpener( ev );

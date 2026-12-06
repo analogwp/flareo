@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminPage, errorText, get, post } from './api';
+import { chatbotUrl, errorText, get, post } from './api';
 import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
 import { SetupScreen } from './SetupScreen';
@@ -120,7 +120,7 @@ export function SettingsScreen() {
 	const live = ! data.killed && ! data.settings.admins_only;
 
 	return (
-		<Shell>
+		<Shell tab="settings">
 			<LivePreview s={ s } data={ data } visible realAi={ realAi } instructions={ instructionsText( s, draft, data ) } />
 			<div className="plugin__body">
 				<AppNotices />
@@ -486,7 +486,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 					</div>
 				</Row>
 				<SearchRows s={ s } set={ set } ix={ data.index } />
-				<Row label={ __( 'Index', 'flareo' ) } hint={ createInterpolateElement( __( 'Details on the <a>Knowledge</a> screen.', 'flareo' ), { a: <a href={ adminPage( 'flareo-knowledge' ) } /> } ) }>
+				<Row label={ __( 'Index', 'flareo' ) } hint={ createInterpolateElement( __( 'Details on the <a>Knowledge</a> screen.', 'flareo' ), { a: <a href={ chatbotUrl( 'knowledge' ) } /> } ) }>
 					<IndexPanel initial={ data.index } provider={ s.provider } compact />
 				</Row>
 			</Group>
@@ -1120,7 +1120,7 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 				{ mail.consecutive_failures >= 3 && <Notice kind="danger">{ /* translators: %s: number of emails. */ sprintf( __( 'The last %s emails failed.', 'flareo' ), mail.consecutive_failures.toLocaleString() ) }</Notice> }
 				{ mail.failed_handoffs > 0 && (
 					<Notice kind="warning">
-						{ createInterpolateElement( /* translators: %s: number of emails. */ sprintf( _n( '%s handoff email not sent: retry it in <link>Conversations</link>.', '%s handoff emails not sent: retry them in <link>Conversations</link>.', mail.failed_handoffs, 'flareo' ), mail.failed_handoffs.toLocaleString() ), { link: <a href={ adminPage( 'flareo-conversations' ) } /> } ) }
+						{ createInterpolateElement( /* translators: %s: number of emails. */ sprintf( _n( '%s handoff email not sent: retry it in <link>Conversations</link>.', '%s handoff emails not sent: retry them in <link>Conversations</link>.', mail.failed_handoffs, 'flareo' ), mail.failed_handoffs.toLocaleString() ), { link: <a href={ chatbotUrl( 'conversations' ) } /> } ) }
 					</Notice>
 				) }
 			</Row>
@@ -1332,7 +1332,7 @@ function InstructionsGroup( { data, draft, s, set, realAi, setRealAi }: { data: 
  */
 function SettingsLoading( { error, onRetry }: { error: string; onRetry: () => void } ) {
 	return (
-		<Shell>
+		<Shell tab="settings">
 			<div className="plugin__body">
 				<AppNotices />
 				<div className="columns">

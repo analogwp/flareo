@@ -44,6 +44,7 @@ if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
 }
 require_once __DIR__ . '/includes/class-hooks.php';
 require_once __DIR__ . '/includes/class-features.php';
+require_once __DIR__ . '/includes/admin/class-admin-page.php'; // Before Freemius: it builds the menu's addresses.
 // Action Scheduler (Composer, GPL-3.0): the chatbot's background indexing (W1), so only while the chatbot
 // is on. Loads once, at the newest version any active plugin bundles.
 if ( \P21\Flareo\Features::enabled( 'chatbot' ) && is_readable( __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php' ) ) {
@@ -71,7 +72,8 @@ if ( ! function_exists( 'p21_flareo_fs' ) && function_exists( 'fs_dynamic_init' 
 					'has_paid_plans' => false,
 					'menu'           => array(
 						'slug'           => 'flareo',
-						'first-path'     => 'admin.php?page=flareo',
+						// The SDK's own page: the opt-in's return (fs_action) is handled only there.
+						'first-path'     => \P21\Flareo\Admin\Admin_Page::path(),
 						// D14: Freemius takes over only its own opt-in address (connect_url below), so
 						// no screen waits on the opt-in (without this Knowledge and Conversations 403).
 						'override_exact' => true,
@@ -128,7 +130,6 @@ require_once __DIR__ . '/includes/ai/class-mock-embedder.php';
 require_once __DIR__ . '/includes/privacy/class-privacy.php';
 require_once __DIR__ . '/includes/rest/class-providers-controller.php';
 require_once __DIR__ . '/includes/admin/class-bot-icon.php';
-require_once __DIR__ . '/includes/admin/class-admin-page.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';
 require_once __DIR__ . '/includes/admin/class-notices.php';

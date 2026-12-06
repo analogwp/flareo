@@ -346,7 +346,7 @@ test( 'Conversations: "Used:" lists the entries an answer used, each linking to 
 	await expect( used ).toHaveText( 'Used: Pricing and licences, Refund policy' );
 	const href = await used.getByRole( 'link', { name: 'Pricing and licences' } ).getAttribute( 'href' );
 	// adminUrl is admin_url( 'admin.php' ): the query follows it directly (found on a live site).
-	expect( href ).toMatch( /^http:\/\/localhost:\d+\/wp-admin\/admin\.php\?page=flareo-knowledge&edit=\d+$/ );
+	expect( href ).toMatch( /^http:\/\/localhost:\d+\/wp-admin\/admin\.php\?page=flareo-chatbot&tab=knowledge&edit=\d+$/ );
 	expect( href ).not.toContain( 'admin.phpadmin.php' );
 	await shot( page, 'conversation-used' );
 } );

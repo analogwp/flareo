@@ -77,7 +77,7 @@ test( 'Settings → Chatbot: the short status, Search and Embeddings save', asyn
 	await expect( status.locator( '.badge' ).first() ).toHaveText( 'Keyword search' );
 	await expect( status ).toContainText( 'Anthropic has no embeddings API' );
 	await expect( status.locator( '.facts' ) ).toHaveCount( 0 ); // compact
-	await expect( page.getByRole( 'link', { name: 'Knowledge' } ).first() ).toHaveAttribute( 'href', /page=flareo-knowledge/ );
+	await expect( page.locator( '.plugin__body' ).getByRole( 'link', { name: 'Knowledge' } ).first() ).toHaveAttribute( 'href', /admin\.php\?page=flareo-chatbot&tab=knowledge$/ );
 	await page.locator( '#flareo-retrieval' ).selectOption( 'whole' );
 	await page.locator( '#flareo-embed' ).selectOption( 'openai' );
 	await save( page );
@@ -129,7 +129,7 @@ test( 'D11: the left-out warning counts the entries and lists them as links to t
 	await expect( warn.locator( 'p' ).first() ).toHaveText( "2 entries are left out because your knowledge base is over its size limit, so the bot can't use them. Shorten entries or move some to Draft." );
 	const list = warn.getByRole( 'list', { name: 'Left out: over the size limit' } );
 	await expect( list.getByRole( 'link' ) ).toHaveText( [ 'Pricing and licences', 'Refund policy' ] );
-	await expect( list.getByRole( 'link' ).first() ).toHaveAttribute( 'href', '?page=flareo-knowledge&edit=1' );
+	await expect( list.getByRole( 'link' ).first() ).toHaveAttribute( 'href', /admin\.php\?page=flareo-chatbot&tab=knowledge&edit=1$/ );
 	// Above the general provider warning, inside the Knowledge card.
 	expect( await warn.evaluate( ( n ) => !! n.closest( '.card' ) ) ).toBe( true );
 	await list.getByRole( 'link', { name: 'Refund policy' } ).click();

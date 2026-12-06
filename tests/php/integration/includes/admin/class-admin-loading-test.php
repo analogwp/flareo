@@ -44,15 +44,14 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	 * @return array<string, mixed>
 	 */
 	private function preloaded( string $screen ): array {
-		$hooks                   = array(
-			'settings'      => 'toplevel_page_' . Admin_Page::SLUG,
-			'knowledge'     => get_plugin_page_hookname( Admin_Page::KNOWLEDGE, Admin_Page::SLUG ),
-			'conversations' => get_plugin_page_hookname( Admin_Page::CONVERSATIONS, Admin_Page::SLUG ),
-		);
 		$scripts = wp_scripts();
 		$this->assertTrue( $scripts->query( 'wp-api-fetch', 'registered' ) !== false, 'WordPress registers wp-api-fetch' );
 		$scripts->registered['wp-api-fetch']->extra['after'] = array(); // only this screen's addition
-		Admin_Page::enqueue( $hooks[ $screen ] );
+		if ( 'settings' !== $screen ) {
+			$_GET['tab'] = $screen; // D10: one page, the screen is its tab.
+		}
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
+		unset( $_GET['tab'] );
 		$after = implode( "\n", (array) $scripts->get_data( 'wp-api-fetch', 'after' ) );
 		$this->assertMatchesRegularExpression( '/wp\.apiFetch\.use\( wp\.apiFetch\.createPreloadingMiddleware\( (\{.*\}) \) \);/s', $after );
 		preg_match( '/createPreloadingMiddleware\( (\{.*\}) \) \);/s', $after, $m );
@@ -74,10 +73,11 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$id = \P21\Flareo\Knowledge\Knowledge_Base::create( 'Script test', 'Before <!-- <script> after </script> & "quotes" \'apos\'', true );
 		$this->assertIsInt( $id );
 		$_GET['edit'] = (string) $id;
+		$_GET['tab']  = 'knowledge';
 		$scripts      = wp_scripts();
 		$scripts->registered['wp-api-fetch']->extra['after'] = array();
-		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::KNOWLEDGE, Admin_Page::SLUG ) );
-		unset( $_GET['edit'] );
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
+		unset( $_GET['edit'], $_GET['tab'] );
 		$after = implode( "\n", (array) $scripts->get_data( 'wp-api-fetch', 'after' ) );
 		$this->assertStringContainsString( '\u003C!-- \u003Cscript\u003E', $after, 'audit L1: hex-escaped' );
 		foreach ( array( '<!--', '<script', '</script', '"quotes"' ) as $raw ) {
@@ -106,7 +106,7 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	}
 
 	public function test_the_frame_is_a_skeleton_with_a_fallback_never_a_bare_loading_text(): void {
-		$_GET['page'] = Admin_Page::SLUG;
+		$_GET['page'] = Admin_Page::CHATBOT;
 		ob_start();
 		Admin_Page::render();
 		$html = (string) ob_get_clean();
@@ -132,7 +132,7 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$mtime  = null === $before ? 0 : (int) filemtime( $stamp ); // Put back too: a fresh mtime would make a stale checkout look built for the rest of the run.
 		file_put_contents( $stamp, "0.0.1 test\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
 		try {
-			$_GET['page'] = Admin_Page::SLUG;
+			$_GET['page'] = Admin_Page::CHATBOT;
 			ob_start();
 			Admin_Page::render();
 			$html = (string) ob_get_clean();
@@ -160,6 +160,13 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	}
 
 	public function test_knowledge_and_conversations_frames(): void {
+		foreach ( array( 'settings', 'knowledge', 'conversations' ) as $screen ) {
+			$html = Admin_Page::skeleton( $screen );
+			$this->assertStringContainsString( '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">', $html, 'the page tabs, as ChatbotNav draws them' );
+			$this->assertSame( 3, substr_count( (string) strstr( (string) strstr( $html, 'plugin__pagenav' ), '</nav>', true ), 'class="tabs__tab' ) );
+			$this->assertSame( 1, substr_count( $html, 'tabs__tab--current' ), $screen );
+		}
+		$this->assertStringContainsString( 'tabs__tab--current">Knowledge<', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading entries"', Admin_Page::skeleton( 'knowledge' ) );
 		$this->assertStringContainsString( 'aria-label="Loading conversations"', Admin_Page::skeleton( 'conversations' ) );
 		$this->assertStringContainsString( 'This screen couldn&#039;t load.', Admin_Page::failed_notice() );

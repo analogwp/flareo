@@ -82,7 +82,7 @@ final class Build_Check {
 	 */
 	public static function notice(): void {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; no action.
-		if ( ! in_array( $page, array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ), true ) || ! current_user_can( 'manage_options' ) ) {
+		if ( Admin_Page::CHATBOT !== $page || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 		$check = self::check();

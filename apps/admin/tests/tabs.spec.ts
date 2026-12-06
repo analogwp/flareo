@@ -24,7 +24,7 @@ async function current( page: Page, name: string, label: string ) {
 	expect( l.height, label ).toBe( 36 );
 	expect( l.underline, `${ label }: no underline` ).toBe( 'none' );
 	expect( l.divider, `${ label }: no divider under the row` ).toBe( 'none' );
-	if ( shots ) await page.locator( 'nav.tabs' ).first().screenshot( { path: `${ shots }/tabs-${ label }-${ test.info().project.name }.png` } );
+	if ( shots ) await page.getByRole( 'navigation', { name: 'Settings sections' } ).screenshot( { path: `${ shots }/tabs-${ label }-${ test.info().project.name }.png` } );
 }
 
 test( 'the current tab is the yellow pill with the edge; the others are plain muted text @mobile', async ( { page } ) => {
@@ -57,7 +57,8 @@ test( 'after every switch, through the hash and React state, one pill is current
 	for ( const name of [ 'Chatbot', 'Human support', 'Chat box', 'Human support', 'Chatbot' ] ) {
 		await tabNamed( page, name ).click();
 		await current( page, name, `after-${ name.replace( ' ', '-' ).toLowerCase() }` );
-		await expect( page.locator( '.tabs__tab--current' ) ).toHaveCount( 1 );
+		// One current pill among the Settings sections (the AI Chatbot page's own tabs are a separate row, D10).
+		await expect( page.getByRole( 'navigation', { name: 'Settings sections' } ).locator( '.tabs__tab--current' ) ).toHaveCount( 1 );
 	}
 } );
 

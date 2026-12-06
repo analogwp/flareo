@@ -80,6 +80,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		set_current_screen( 'toplevel_page_' . Admin_Page::SLUG );
 		do_action( 'admin_menu' );
 		do_action( 'admin_enqueue_scripts', 'toplevel_page_' . Admin_Page::SLUG );
+		do_action( 'admin_enqueue_scripts', get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		foreach ( array( wp_scripts(), wp_styles() ) as $deps ) {
 			foreach ( array_keys( $deps->registered ) as $handle ) {
 				$this->assertStringNotContainsString( 'flareo', $handle, $handle . ' is registered.' );
@@ -154,19 +155,17 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Its screens show the off-state page with "Turn on"; Knowledge and Conversations leave the menu.
+	 * Its page and tabs show the off-state page; AI Chatbot stays in the menu (the way to turn it on).
 	 */
 	public function test_off_page_and_menu(): void {
 		global $submenu;
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
 		$slugs = array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 );
-		$this->assertContains( Admin_Page::SLUG, $slugs );
-		$this->assertNotContains( Admin_Page::KNOWLEDGE, $slugs );
-		$this->assertNotContains( Admin_Page::CONVERSATIONS, $slugs );
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), $slugs );
 
-		foreach ( array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $page ) {
-			$_GET['page'] = $page;
+		foreach ( array( '', 'knowledge', 'conversations' ) as $page ) {
+			$_GET['tab'] = $page;
 			ob_start();
 			Admin_Page::render();
 			$html = (string) ob_get_clean();
@@ -176,7 +175,7 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 			$this->assertStringNotContainsString( '<form', $html );
 			$this->assertStringNotContainsString( 'flareo-admin', $html, 'No app root: the app is not loaded.' );
 		}
-		unset( $_GET['page'] );
+		unset( $_GET['tab'] );
 	}
 
 	/**

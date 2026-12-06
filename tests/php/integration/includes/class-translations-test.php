@@ -79,7 +79,7 @@ final class Translations_Test extends Integration_Test_Case {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		Admin_Page::menu();
 		wp_scripts()->registered = array();
-		Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		$script = wp_scripts()->registered['flareo-admin'] ?? null;
 		$this->assertNotNull( $script );
 		$this->assertContains( 'wp-i18n', $script->deps );

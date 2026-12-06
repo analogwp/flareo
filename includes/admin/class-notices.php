@@ -50,11 +50,11 @@ final class Notices {
 	}
 
 	/**
-	 * Whether this request is one of Flareo AI's three screens (the classic notices skip them).
+	 * Whether this request is one of Flareo AI's admin pages (the classic notices skip them).
 	 */
 	public static function is_flareo_screen(): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; no action.
-		return in_array( $page, array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ), true );
+		return in_array( $page, Admin_Page::slugs(), true );
 	}
 
 	/**
@@ -147,7 +147,7 @@ final class Notices {
 				(string) $status['last_error_at'],
 				array(
 					'label' => __( 'Check the mail settings', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::SLUG . '#human' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ) . '#human',
 				)
 			);
 		}
@@ -162,7 +162,7 @@ final class Notices {
 				(string) $failed,
 				array(
 					'label' => __( 'Open Conversations to retry', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::CONVERSATIONS ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT, 'conversations' ),
 				)
 			);
 		}
@@ -185,7 +185,7 @@ final class Notices {
 				gmdate( 'YmdH' ),
 				array(
 					'label' => __( 'Spam protection settings', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::SLUG . '#human' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ) . '#human',
 				)
 			);
 		}

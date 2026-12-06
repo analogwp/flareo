@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Security;
 
+use P21\Flareo\Admin\Admin_Page;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Settings;
 
@@ -195,7 +196,7 @@ final class Turnstile {
 					$count
 				)
 			),
-			esc_url( admin_url( 'admin.php?page=flareo#human' ) ),
+			esc_url( Admin_Page::url( Admin_Page::CHATBOT ) . '#human' ),
 			esc_html__( 'Spam protection settings', 'flareo' ),
 			$open // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built with esc_attr() in Notices::classic_open().
 		);

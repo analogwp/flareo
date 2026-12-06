@@ -4,7 +4,7 @@
  */
 import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SPRITE, type IconName } from './icons';
-import { post } from './api';
+import { chatbotUrl, post, type ChatbotTab } from './api';
 import { __ } from '@wordpress/i18n';
 
 export function Icon( { name, size = 'sm' }: { name: IconName; size?: 'sm' | 'md' | 'lg' } ) {
@@ -25,8 +25,27 @@ function readTheme(): '' | 'dark' {
 	}
 }
 
-/** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar. */
-export function Shell( { children, topbar = true }: { children: ReactNode; topbar?: boolean } ) {
+/** The AI Chatbot page's own tabs (D10): real links, each a page load with its own preload. */
+const CHATBOT_TABS: { id: ChatbotTab; label: string }[] = [
+	{ id: 'settings', label: __( 'Settings', 'flareo' ) },
+	{ id: 'knowledge', label: __( 'Knowledge', 'flareo' ) },
+	{ id: 'conversations', label: __( 'Conversations', 'flareo' ) },
+];
+
+export function ChatbotNav( { current }: { current: ChatbotTab } ) {
+	return (
+		<nav className="tabs tabs--nav plugin__pagenav" aria-label={ __( 'AI Chatbot', 'flareo' ) }>
+			{ CHATBOT_TABS.map( ( t ) => (
+				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ chatbotUrl( t.id ) } aria-current={ t.id === current ? 'page' : undefined }>
+					{ t.label }
+				</a>
+			) ) }
+		</nav>
+	);
+}
+
+/** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar, and on the AI Chatbot page its tabs. */
+export function Shell( { children, topbar = true, tab }: { children: ReactNode; topbar?: boolean; tab?: ChatbotTab } ) {
 	const [ theme, setTheme ] = useState< '' | 'dark' >( readTheme );
 	// Give the page the same light/dark signal a site's switcher gives (<html data-theme>), so the live preview
 	// chat box on "Follow the page" follows the admin's own mode. wp-admin's styles don't use this attribute.
@@ -84,6 +103,7 @@ export function Shell( { children, topbar = true }: { children: ReactNode; topba
 					</div>
 				</header>
 			) }
+			{ topbar && tab && <ChatbotNav current={ tab } /> }
 			{ children }
 		</div>
 	);
