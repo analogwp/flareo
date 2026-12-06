@@ -140,6 +140,15 @@ final class Seo_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'Yoast description', Seo_Tools::fields( $post )['description'], 'fields left out stay' );
 
 		self::plugin( 'rankmath' );
+		$fresh = self::factory()->post->create();
+		self::ability(
+			'flareo/seo-update',
+			array(
+				'id'      => $fresh,
+				'noindex' => true,
+			)
+		);
+		$this->assertSame( array( 'noindex' ), get_post_meta( $fresh, 'rank_math_robots', true ), 'no empty entry when it had none' );
 		update_post_meta( $post, 'rank_math_focus_keyword', 'old,second,third' );
 		update_post_meta( $post, 'rank_math_robots', array( 'nofollow' ) );
 		self::ability(

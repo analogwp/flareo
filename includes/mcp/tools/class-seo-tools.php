@@ -157,7 +157,7 @@ final class Seo_Tools extends Group {
 			return array(
 				'title'         => (string) $m->title,
 				'description'   => (string) $m->description,
-				'focus_keyword' => (string) ( $m->focus_keyword ?? '' ),
+				'focus_keyword' => self::aioseo_keyword( $m ),
 				'canonical'     => (string) $m->canonical_url,
 				'noindex'       => ! $m->robots_default && (bool) $m->robots_noindex,
 			);
@@ -176,6 +176,30 @@ final class Seo_Tools extends Group {
 	}
 
 	/**
+	 * All in One SEO's focus keyphrase: its own column (5.x), else the first of its keyphrases.
+	 *
+	 * @param object $m Its post model.
+	 */
+	private static function aioseo_keyword( object $m ): string {
+		if ( ! empty( $m->focus_keyword ) && is_string( $m->focus_keyword ) ) {
+			return $m->focus_keyword;
+		}
+		$phrases = is_string( $m->keyphrases ?? null ) ? json_decode( $m->keyphrases ) : ( $m->keyphrases ?? null );
+		return is_object( $phrases ) && isset( $phrases->focus->keyphrase ) && is_string( $phrases->focus->keyphrase ) ? $phrases->focus->keyphrase : '';
+	}
+
+	/**
+	 * Why the fields can't be changed here, or null. An All in One SEO older than its patch-style saves resets
+	 * every field a save leaves out, so changing one would wipe the others.
+	 */
+	private static function unwritable(): ?\WP_Error {
+		if ( 'aioseo' === self::plugin() && ! method_exists( \AIOSEO\Plugin\Common\Models\Post::class, 'applyPatchFields' ) ) {
+			return new \WP_Error( 'unsupported', __( 'This version of All in One SEO can\'t be changed safely from here. Update it, then try again.', 'flareo' ), array( 'status' => 409 ) );
+		}
+		return null;
+	}
+
+	/**
 	 * Store fields (only the ones given).
 	 *
 	 * @param int                  $id     Post ID.
@@ -187,17 +211,17 @@ final class Seo_Tools extends Group {
 			$data = array();
 			foreach ( array( 'title', 'description', 'focus_keyword' ) as $field ) {
 				if ( array_key_exists( $field, $values ) ) {
-					$data[ $field ] = $values[ $field ];
+					$data[ $field ] = '' === $values[ $field ] ? null : $values[ $field ];
 				}
 			}
 			if ( array_key_exists( 'canonical', $values ) ) {
 				$data['canonical_url'] = $values['canonical'];
 			}
 			if ( array_key_exists( 'noindex', $values ) ) {
-				$data['robots_noindex'] = (bool) $values['noindex'];
-				if ( $values['noindex'] ) {
-					$data['robots_default'] = false; // Its own robots settings apply only with the default off.
-				}
+				// Its keys, not the columns: default (robots_default) and noindex (robots_noindex). A post's own
+				// robots apply only with the default off; turning noindex off goes back to the site's default.
+				$data['default'] = ! $values['noindex'];
+				$data['noindex'] = (bool) $values['noindex'];
 			}
 			\AIOSEO\Plugin\Common\Models\Post::savePost( $id, $data );
 			return;
@@ -220,7 +244,8 @@ final class Seo_Tools extends Group {
 		if ( array_key_exists( 'noindex', $values ) ) {
 			$noindex = (bool) $values['noindex'];
 			if ( 'rankmath' === $plugin ) {
-				$robots = array_values( array_diff( (array) get_post_meta( $id, $keys['noindex'], true ), array( 'noindex', 'index' ) ) );
+				$robots = get_post_meta( $id, $keys['noindex'], true ); // '' when none yet.
+				$robots = array_values( array_diff( array_filter( is_array( $robots ) ? $robots : array(), 'is_string' ), array( 'noindex', 'index', '' ) ) );
 				$robots = array_merge( array( $noindex ? 'noindex' : 'index' ), $robots );
 				update_post_meta( $id, $keys['noindex'], $robots );
 			} elseif ( 'yoast' === $plugin ) {
@@ -298,6 +323,10 @@ final class Seo_Tools extends Group {
 		if ( is_wp_error( $values ) ) {
 			return $values;
 		}
+		$no = self::unwritable();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$before = self::fields( $post->ID );
 		self::store( $post->ID, $values );
 		$after = self::fields( $post->ID );
@@ -331,7 +360,7 @@ final class Seo_Tools extends Group {
 		if ( ! current_user_can( 'edit_post', $id ) ) {
 			return self::forbidden( __( 'edit this post', 'flareo' ) );
 		}
-		$ok = self::unchanged( self::fields( $id ), (array) $row['after_data'], $force );
+		$ok = self::unwritable() ?? self::unchanged( self::fields( $id ), (array) $row['after_data'], $force );
 		if ( is_wp_error( $ok ) ) {
 			return $ok;
 		}
