@@ -248,6 +248,9 @@ final class Settings {
 			// 2 (D8, 1.1): keys and the compatible connection are copied into the provider store.
 			AI\Providers::migrate( is_array( $stored ) ? $stored : array() );
 			self::flush();
+			if ( is_array( $stored ) ) {
+				Admin\Mcp_Intro::flag(); // A 1.0.x site with saved settings: the one-time MCP notice (D9/D11).
+			}
 		}
 		update_option( self::REV_OPTION, self::REV, true );
 	}

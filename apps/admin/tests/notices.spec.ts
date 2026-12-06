@@ -58,3 +58,21 @@ test( 'no notices: nothing is drawn', async ( { page } ) => {
 	await expect( page.locator( '.list-table__primary' ).first() ).toBeVisible();
 	await expect( page.locator( '.app-notices' ) ).toHaveCount( 0 );
 } );
+
+test( '1.1 upgrade notice: title, two same-tab links (server records the choice), the X dismisses @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=knowledge&notices=mcp-intro' );
+	const n = page.locator( '[data-notice="mcp-intro"]' );
+	await expect( n.locator( 'strong' ) ).toHaveText( 'New in Flareo AI 1.1: MCP Server' );
+	await expect( n.locator( '..' ) ).toHaveAttribute( 'role', 'status' );
+	const connect = n.getByRole( 'link', { name: 'Connect your AI app' } );
+	const off = n.getByRole( 'link', { name: 'Turn off MCP' } );
+	await expect( connect ).toHaveAttribute( 'href', /admin-post\.php\?action=p21_flareo_mcp_intro&choice=connect&_wpnonce=/ );
+	await expect( connect ).not.toHaveAttribute( 'target', /.+/ );
+	await expect( connect ).toHaveClass( /button--primary/ );
+	await expect( off ).not.toHaveAttribute( 'target', /.+/ );
+	await expect( off ).not.toHaveClass( /button--primary/ );
+	await n.getByRole( 'button', { name: 'Dismiss this notice' } ).click();
+	await expect( n ).toHaveCount( 0 );
+	const calls = await page.evaluate( () => ( window as any ).__kbCalls.filter( ( c: any ) => /\/admin\/notices\//.test( c.path ) ).map( ( c: any ) => `${ c.method } ${ c.path }` ) );
+	expect( calls ).toEqual( [ 'POST /p21-flareo/v1/admin/notices/mcp-intro/dismiss' ] );
+} );

@@ -276,7 +276,11 @@ export function AppNotices() {
 								</a>
 							) }
 							{ n.choices?.map( ( c, i ) =>
-								c.url ? (
+								c.url && c.same ? (
+									<a key={ c.id } className={ i === 0 ? 'button button--small button--primary' : 'button button--small' } href={ c.url } data-choice={ c.id }>
+										{ c.label }
+									</a>
+								) : c.url ? (
 									<a key={ c.id } className="button button--small button--primary" href={ c.url } target="_blank" rel="noopener noreferrer" onClick={ () => dismiss( n.id, c.id ) }>
 										{ c.label }
 										<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'flareo' ) }</span>

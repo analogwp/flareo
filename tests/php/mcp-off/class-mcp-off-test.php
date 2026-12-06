@@ -185,4 +185,15 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 		}
 		$this->assertEmpty( preg_grep( '#^flareo/#', array_map( static fn( $a ) => $a->get_name(), wp_get_abilities() ) ) );
 	}
+
+	/**
+	 * The 1.0.x upgrade notice never shows while MCP Server isn't loaded, even on a flagged site.
+	 */
+	public function test_no_upgrade_notice(): void {
+		update_option( \P21\Flareo\Admin\Mcp_Intro::OPTION, '1' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array(), \P21\Flareo\Admin\Mcp_Intro::notices() );
+		$this->assertNotContains( 'mcp-intro', array_column( \P21\Flareo\Admin\Notices::for_screen( 'mcp' ), 'id' ) );
+		delete_option( \P21\Flareo\Admin\Mcp_Intro::OPTION );
+	}
 }
