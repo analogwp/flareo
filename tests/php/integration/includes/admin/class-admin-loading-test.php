@@ -179,6 +179,7 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	 * D24: Context → Abilities loads in the app's layout (nav · table · aside); no stale access copy.
 	 */
 	public function test_the_abilities_frame_has_the_nav_table_and_aside(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$html = Admin_Page::skeleton( 'context', 'abilities' );
 		$this->assertStringContainsString( '<div class="ab-layout"><div class="ab-nav" aria-hidden="true">', $html );
 		$this->assertStringContainsString( '<section class="card ab-main">', $html );
@@ -187,5 +188,12 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'tabs__tab--current">Abilities<', $html );
 		$this->assertStringNotContainsStringIgnoringCase( 'access', $html, 'D21: no access per ability' );
 		$this->assertStringNotContainsString( 'ab-layout', Admin_Page::skeleton( 'context', 'skills' ) );
+
+		// Without manage_options the app draws no aside (ab-layout--solo), so neither does the frame.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$solo = Admin_Page::skeleton( 'context', 'abilities' );
+		$this->assertStringContainsString( '<div class="ab-layout ab-layout--solo"><div class="ab-nav" aria-hidden="true">', $solo );
+		$this->assertStringContainsString( '<section class="card ab-main">', $solo );
+		$this->assertStringNotContainsString( 'ab-aside', $solo );
 	}
 }
