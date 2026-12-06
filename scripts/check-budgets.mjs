@@ -18,6 +18,8 @@ const budgets = [
 	{ name: 'widget.js (loader)', dir: 'build/widget', match: /^widget\.js$/, gzip: 8 * KB, required: true },
 	{ name: 'panel-*.js (panel)', dir: 'build/widget', match: /^panel-[0-9a-f]+\.js$/, gzip: 30 * KB, required: true },
 	{ name: 'block index.js (editor)', dir: 'build/block', match: /^index\.js$/, gzip: 15 * KB, required: existsSync( join( ROOT, 'apps/block' ) ) },
+	// 1.1 PR 4c: loads on every wp-admin screen while a request waits, and on profiles: keep it tiny.
+	{ name: 'core-ui.js (wp-admin)', dir: 'build/admin-core', match: /^core-ui\.js$/, gzip: 2 * KB, required: existsSync( join( ROOT, 'apps/admin/src/core-ui.ts' ) ) },
 	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 12773, required: existsSync( join( ROOT, 'apps/admin' ) ) },
 ];
 

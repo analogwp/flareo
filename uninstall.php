@@ -56,6 +56,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		foreach ( (array) $p21_flareo_grants as $p21_flareo_grant ) {
 			delete_user_meta( (int) $p21_flareo_grant['user_id'], (string) $p21_flareo_grant['meta_key'] ); // Clears that user's cached meta on any object cache.
 		}
+		delete_metadata( 'user', 0, 'p21_flareo_mcp_notice_dismissed', '', true ); // The waiting-requests notice's dismiss (PR 4c).
 		global $is_apache;
 		if ( ! empty( $is_apache ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';

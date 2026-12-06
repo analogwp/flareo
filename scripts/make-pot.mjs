@@ -25,6 +25,9 @@ const tmp = mkdtempSync( join( tmpdir(), 'flareo-pot-' ) );
 try {
 	const vite = spawnSync( 'npx', [ 'vite', 'build', '--config', 'apps/admin/vite.config.ts', '--minify', 'false', '--outDir', join( tmp, 'build/admin' ), '--emptyOutDir', '--logLevel', 'warn' ], { cwd: ROOT, stdio: 'inherit' } );
 	if ( vite.status !== 0 ) process.exit( 1 );
+	// 1.1 PR 4c: core-ui.js (the notice and profile strings), at its shipped path for the JSON file's hash.
+	const core = spawnSync( 'npx', [ 'vite', 'build', '--config', 'apps/admin/vite.core-ui.config.ts', '--minify', 'false', '--outDir', join( tmp, 'build/admin-core' ), '--emptyOutDir', '--logLevel', 'warn' ], { cwd: ROOT, stdio: 'inherit' } );
+	if ( core.status !== 0 ) process.exit( 1 );
 	cpSync( join( ROOT, 'includes' ), join( tmp, 'includes' ), { recursive: true } );
 	cpSync( join( ROOT, 'flareo.php' ), join( tmp, 'flareo.php' ) );
 	// The block (A6): block.json (title, description, keywords) and the editor script's __() calls.

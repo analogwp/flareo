@@ -7,7 +7,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "npm run build:admin && npm run build:widget && npm run build:block && node scripts/make-pot.mjs --if-available && node scripts/build-version.mjs",
-		"build:admin": "tsc --noEmit -p apps/admin/tsconfig.json && vite build --config apps/admin/vite.config.ts",
+		"build:admin": "tsc --noEmit -p apps/admin/tsconfig.json && vite build --config apps/admin/vite.config.ts && vite build --config apps/admin/vite.core-ui.config.ts",
 		"build:widget": "node scripts/widget-strings.mjs && node scripts/build-widget.mjs",
 		"build:block": "node scripts/build-block.mjs",
 		"watch:admin": "vite build --watch --config apps/admin/vite.config.ts",
