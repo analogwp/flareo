@@ -81,6 +81,12 @@ final class Approvals {
 			Changes::transition( $id, Changes::PENDING, Changes::FAILED, array( 'note' => __( 'The user who asked can no longer connect apps.', 'flareo' ) ) );
 			return self::answered( $id, $admin );
 		}
+		// An app connected over OAuth must still be connected (revoked since: nothing runs).
+		$client = (string) $row['client_id'];
+		if ( 1 === preg_match( '/^[a-f0-9]{16}$/', $client ) && ! OAuth::connected( $asker, $client ) ) {
+			Changes::transition( $id, Changes::PENDING, Changes::DECLINED, array( 'note' => __( 'The app was disconnected.', 'flareo' ) ) );
+			return self::answered( $id, $admin );
+		}
 		wp_set_current_user( $asker );
 		try {
 			$result = Context::run_as(

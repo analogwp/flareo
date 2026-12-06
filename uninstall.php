@@ -52,8 +52,10 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		// MCP: the connected apps' grants hold token hashes, so they go like the keys. The adapter plugin
 		// stays: the site owner installed it, and other plugins may use it.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup of the plugin's own user meta.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'p21_flareo_oauth_grant_' ) . '%' ) );
-		wp_cache_flush_group( 'user_meta' );
+		$p21_flareo_grants = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'p21_flareo_oauth_grant_' ) . '%' ), ARRAY_A );
+		foreach ( (array) $p21_flareo_grants as $p21_flareo_grant ) {
+			delete_user_meta( (int) $p21_flareo_grant['user_id'], (string) $p21_flareo_grant['meta_key'] ); // Clears that user's cached meta on any object cache.
+		}
 		global $is_apache;
 		if ( ! empty( $is_apache ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
