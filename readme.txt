@@ -85,6 +85,7 @@ Pages without the chat load nothing from Flareo AI. Where the chat is on, a smal
 * WordPress 6.9 or later
 * PHP 8.2 or later with the sodium extension (included in most PHP 8 builds)
 * An API key from a supported AI provider, or a local model with Ollama or LM Studio
+* For the MCP Server: the free MCP Adapter plugin from WordPress.org (installed with one click). While the MCP Adapter is deactivated, or older than version 0.7.2, the MCP Server is off and connected AI apps can't reach the site; nothing else in Flareo AI changes.
 
 = Source code =
 
@@ -255,6 +256,11 @@ Privacy: https://automattic.com/privacy/
 Only when Voice input is on (on by default) and a visitor taps the microphone. The visitor's browser turns speech into text, on the device or through the browser maker's speech service (Google for Chrome, Microsoft for Edge, Apple for Safari). Your site never receives the audio; only the text the visitor sends reaches your AI provider.
 Privacy: https://www.google.com/chrome/privacy/, https://www.microsoft.com/en-us/privacy/privacystatement and https://www.apple.com/legal/privacy/
 
+= WordPress.org (MCP Adapter) =
+
+Only when an administrator clicks Install MCP Adapter on the MCP Server page: WordPress's own plugin installer downloads that plugin from WordPress.org, as when you install any plugin. The AI apps you connect to the MCP Server (for example Claude or ChatGPT) talk to your site directly; Flareo AI sends them nothing on its own.
+Terms and privacy: https://wordpress.org/about/privacy/
+
 = Your mail server (SMTP) =
 
 Only when you choose "SMTP (built in)" under Human support → Sending email (off by default). Hand-off emails, with the visitor's name, email address and question, go to the mail server you enter, and nowhere else. "Test connection" there connects to it once, only when you click it.
@@ -263,7 +269,9 @@ Only when you choose "SMTP (built in)" under Human support → Sending email (of
 
 Flareo AI stores chats in your database (its own tables, `{prefix}p21_flareo_*`) and deletes them after the retention period in Settings (90 days by default). It records the visitor's name and email only when they send a message to your team. Visitor IP addresses are never stored: rate limits use a hash with a salt that changes every day. The WordPress privacy tools (Tools → Export and Erase Personal Data) include Flareo AI's chats.
 
-Uninstalling always removes the saved API keys, the capabilities and the scheduled jobs. The chats, knowledge entries and settings are removed too when "Delete data on uninstall" is on in Settings.
+The MCP Server keeps a change log of what connected AI apps did (in `{prefix}p21_flareo_changes`, 90 days by default) and each app's access as user meta, with its tokens stored only as hashes.
+
+Uninstalling always removes the saved API keys, the connected AI apps' access, the capabilities and the scheduled jobs. The chats, knowledge entries, change log and settings are removed too when "Delete data on uninstall" is on in Settings. The MCP Adapter plugin stays installed.
 
 == Screenshots ==
 

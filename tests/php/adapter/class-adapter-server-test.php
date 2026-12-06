@@ -1,0 +1,256 @@
+<?php
+/**
+ * Flareo's MCP server on the real WordPress.org MCP Adapter (pinned to Mcp_Adapter::TESTED in CI; the weekly
+ * workflow runs the latest release). The JSON-RPC requests go through the adapter's own REST transport.
+ *
+ * @package P21\Flareo\Tests
+ */
+
+declare( strict_types=1 );
+
+namespace P21\Flareo\Tests\Adapter;
+
+use P21\Flareo\Features;
+use P21\Flareo\Mcp\Mcp_Adapter;
+use P21\Flareo\Mcp\Changes;
+use P21\Flareo\Mcp\OAuth;
+use P21\Flareo\Mcp\Server;
+
+/**
+ * Real adapter.
+ *
+ * @covers \P21\Flareo\Mcp\Server
+ * @covers \P21\Flareo\Mcp\OAuth
+ */
+final class Adapter_Server_Test extends \WP_UnitTestCase {
+
+	private const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
+
+	/**
+	 * The request's server vars, put back.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $server = array();
+
+	public function set_up(): void {
+		parent::set_up();
+		$this->server           = $_SERVER;
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.' . wp_rand( 1, 250 );
+		OAuth::set_grant( null );
+	}
+
+	public function tear_down(): void {
+		$_SERVER = $this->server;
+		OAuth::set_grant( null );
+		parent::tear_down();
+	}
+
+	/**
+	 * One JSON-RPC request to /flareo/v1/mcp.
+	 *
+	 * @param string               $method  Method.
+	 * @param array<string, mixed> $params  Params.
+	 * @param string|null          $session Mcp-Session-Id.
+	 */
+	private function rpc( string $method, array $params = array(), ?string $session = null ): \WP_REST_Response {
+		$request = new \WP_REST_Request( 'POST', '/' . Server::NS . '/' . Server::ROUTE );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_header( 'accept', 'application/json, text/event-stream' );
+		if ( null !== $session ) {
+			$request->set_header( 'mcp-session-id', $session );
+			$request->set_header( 'mcp-protocol-version', '2025-06-18' );
+		}
+		$body = array(
+			'jsonrpc' => '2.0',
+			'id'      => wp_rand( 1, 99999 ),
+			'method'  => $method,
+		);
+		if ( array() !== $params ) {
+			$body['params'] = $params;
+		}
+		$request->set_body( (string) wp_json_encode( $body ) );
+		// As serve_request() does: rest_post_dispatch adds the 401 challenge. Data as the app reads it.
+		$response = apply_filters( 'rest_post_dispatch', rest_ensure_response( rest_get_server()->dispatch( $request ) ), rest_get_server(), $request ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Core's filter.
+		$response->set_data( json_decode( (string) wp_json_encode( $response->get_data() ), true ) );
+		return $response;
+	}
+
+	/**
+	 * initialize, then the session ID.
+	 */
+	private function session(): string {
+		$r = $this->rpc(
+			'initialize',
+			array(
+				'protocolVersion' => '2025-06-18',
+				'capabilities'    => new \stdClass(),
+				'clientInfo'      => array(
+					'name'    => 'flareo-tests',
+					'version' => '1',
+				),
+			)
+		);
+		$this->assertSame( 200, $r->get_status(), (string) wp_json_encode( $r->get_data() ) );
+		$this->assertSame( 'Flareo AI', $r->get_data()['result']['serverInfo']['name'] ?? null, (string) wp_json_encode( $r->get_data() ) );
+		$headers = array_change_key_case( $r->get_headers() );
+		$this->assertArrayHasKey( 'mcp-session-id', $headers );
+		return (string) $headers['mcp-session-id'];
+	}
+
+	/**
+	 * Tool names from tools/list.
+	 *
+	 * @return list<string>
+	 */
+	private function tool_names( string $session ): array {
+		$r = $this->rpc( 'tools/list', array(), $session );
+		$this->assertSame( 200, $r->get_status() );
+		$names = array_column( (array) ( $r->get_data()['result']['tools'] ?? array() ), 'name' );
+		sort( $names );
+		return $names;
+	}
+
+	/**
+	 * A tool's structured result (or its error).
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 */
+	private function call_tool( string $session, string $name, array $args ): array {
+		$r = $this->rpc(
+			'tools/call',
+			array(
+				'name'      => $name,
+				'arguments' => array() === $args ? new \stdClass() : $args,
+			),
+			$session
+		);
+		return (array) $r->get_data();
+	}
+
+	public function test_the_adapter_is_the_tested_one_and_ready(): void {
+		$this->assertTrue( Mcp_Adapter::ready() );
+		$this->assertTrue( Features::loaded( 'mcp' ) );
+		$this->assertTrue( version_compare( Mcp_Adapter::running_version(), Mcp_Adapter::TESTED, '>=' ), 'the tested version (CI) or newer (weekly)' );
+		$this->assertContains( Mcp_Adapter::state()['status'], array( 'ok', 'newer' ) );
+	}
+
+	public function test_routes_and_no_default_server(): void {
+		$routes = array_keys( rest_get_server()->get_routes() );
+		foreach ( array( '/flareo/v1/mcp', '/flareo/v1/oauth/register', '/flareo/v1/oauth/token', '/flareo/v1/oauth/revoke' ) as $route ) {
+			$this->assertContains( $route, $routes );
+		}
+		foreach ( $routes as $route ) {
+			$this->assertStringNotContainsString( 'mcp-adapter-default-server', $route, 'Flareo keeps the adapter\'s default server off' );
+		}
+	}
+
+	public function test_no_token_gets_a_challenge(): void {
+		wp_set_current_user( 0 );
+		$r = $this->rpc( 'tools/list', array(), 'x' );
+		$this->assertSame( 401, $r->get_status() );
+		$this->assertStringContainsString( 'resource_metadata="', (string) ( $r->get_headers()['WWW-Authenticate'] ?? '' ) );
+	}
+
+	/**
+	 * Register, code, token, then the whole MCP conversation with the bearer: initialize, tools/list
+	 * filtered by the grant's scopes, a write that's logged, and a delete held for approval.
+	 */
+	public function test_the_oauth_flow_and_tools_through_the_adapter(): void {
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $editor );
+
+		$register = new \WP_REST_Request( 'POST', '/flareo/v1/oauth/register' );
+		$register->set_header( 'content-type', 'application/json' );
+		$register->set_body(
+			(string) wp_json_encode(
+				array(
+					'client_name'   => 'Claude',
+					'redirect_uris' => array( self::REDIRECT ),
+				)
+			)
+		);
+		$reg = rest_get_server()->dispatch( $register );
+		$this->assertSame( 201, $reg->get_status() );
+		$client   = (string) $reg->get_data()['client_id'];
+		$verifier = str_repeat( 'v', 50 );
+		$code     = OAuth::issue_code(
+			array(
+				'client_id'      => $client,
+				'client_name'    => 'Claude',
+				'verified_host'  => null,
+				'redirect_uri'   => self::REDIRECT,
+				'code_challenge' => rtrim( strtr( base64_encode( hash( 'sha256', $verifier, true ) ), '+/', '-_' ), '=' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+				'resource'       => OAuth::resource(),
+				'scope'          => array( 'flareo.read', 'flareo.write' ),
+				'user_id'        => $editor,
+			)
+		);
+		$token    = new \WP_REST_Request( 'POST', '/flareo/v1/oauth/token' );
+		$token->set_body_params(
+			array(
+				'grant_type'    => 'authorization_code',
+				'code'          => $code,
+				'code_verifier' => $verifier,
+				'client_id'     => $client,
+				'redirect_uri'  => self::REDIRECT,
+			)
+		);
+		$tok = rest_get_server()->dispatch( $token );
+		$this->assertSame( 200, $tok->get_status(), (string) wp_json_encode( $tok->get_data() ) );
+
+		// The app's requests: no cookie, the bearer only.
+		wp_set_current_user( 0 );
+		$_SERVER['REQUEST_URI']        = (string) wp_parse_url( OAuth::resource(), PHP_URL_PATH );
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $tok->get_data()['access_token'];
+		wp_set_current_user( (int) apply_filters( 'determine_current_user', false ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Core's filter.
+		$this->assertSame( $editor, get_current_user_id() );
+
+		$session = $this->session();
+		$this->assertSame(
+			array( 'flareo-post-create', 'flareo-post-find-replace', 'flareo-post-get', 'flareo-post-trash', 'flareo-post-update', 'flareo-posts-list', 'flareo-site-info' ),
+			$this->tool_names( $session ),
+			'View and Edit: no permanent delete (trash can be undone)'
+		);
+
+		$created = $this->call_tool(
+			$session,
+			'flareo-post-create',
+			array(
+				'title'   => 'From the adapter',
+				'content' => 'Hello',
+			)
+		);
+		$this->assertArrayNotHasKey( 'error', $created, (string) wp_json_encode( $created ) );
+		$this->assertFalse( (bool) ( $created['result']['isError'] ?? false ), (string) wp_json_encode( $created ) );
+		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
+		$this->assertSame( 'flareo/post-create', $row['ability'] );
+		$this->assertSame( 'Claude', $row['client_name'] );
+		$this->assertSame( Changes::APPLIED, $row['status'] );
+
+		$denied = $this->call_tool( $session, 'flareo-post-delete', array( 'id' => (int) $row['object_id'] ) );
+		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'a tool outside the grant never runs' );
+		$this->assertTrue( isset( $denied['error'] ) || ! empty( $denied['result']['isError'] ), (string) wp_json_encode( $denied ) );
+	}
+
+	public function test_a_permanent_change_waits_for_approval(): void {
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $editor );
+		OAuth::set_grant(
+			array(
+				'id'          => '0123456789abcdef',
+				'client_name' => 'Claude',
+				'scope'       => OAuth::SCOPES,
+			)
+		);
+		$session = $this->session();
+		$this->assertContains( 'flareo-post-delete', $this->tool_names( $session ) );
+		$post = self::factory()->post->create( array( 'post_author' => $editor ) );
+		$held = $this->call_tool( $session, 'flareo-post-delete', array( 'id' => $post ) );
+		$this->assertNotNull( get_post( $post ), 'not deleted yet' );
+		$text = (string) wp_json_encode( $held );
+		$this->assertStringContainsString( 'waiting_for_approval', $text );
+		$this->assertSame( 1, Changes::counts()[ Changes::PENDING ] ?? 0 );
+	}
+}

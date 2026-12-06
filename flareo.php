@@ -134,6 +134,10 @@ require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';
 require_once __DIR__ . '/includes/admin/class-notices.php';
 require_once __DIR__ . '/includes/class-plugin.php';
+// MCP Core (D1): the settings and the adapter's default-server filter stay loaded with the module off, so
+// turning MCP off never exposes more than MCP on.
+require_once __DIR__ . '/includes/class-mcp-options.php';
+require_once __DIR__ . '/includes/class-mcp-adapter.php';
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
 	\WP_CLI::add_command( 'p21-flareo', \P21\Flareo\CLI::class );
@@ -143,4 +147,5 @@ register_activation_hook( __FILE__, array( \P21\Flareo\Plugin::class, 'activate'
 register_deactivation_hook( __FILE__, array( \P21\Flareo\Plugin::class, 'deactivate' ) );
 
 \P21\Flareo\Plugin::boot();
+\P21\Flareo\Mcp\Mcp_Adapter::hooks();
 \P21\Flareo\Features::boot();

@@ -111,10 +111,15 @@ jobs:
                   WP_ENV_PHP_VERSION: ${{ matrix.php }}
               run: npm run test:int
 
-            - name: Integration tests, AI Chatbot off (D11, PHP ${{ matrix.php }})
+            - name: Integration tests, each module off (D11, PHP ${{ matrix.php }})
               env:
                   WP_ENV_PHP_VERSION: ${{ matrix.php }}
               run: npm run test:int:off
+
+            - name: Integration tests, real MCP Adapter at the tested version (PHP ${{ matrix.php }})
+              env:
+                  WP_ENV_PHP_VERSION: ${{ matrix.php }}
+              run: npm run test:adapter
 
             - name: Integration output on failure
               if: failure()

@@ -17,7 +17,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 	 * Clean up one site. (Guarded: the test suite loads this file more than once in one process.)
 	 */
 	function p21_flareo_uninstall_site(): void {
-		foreach ( array( 'p21_flareo_purge', 'p21_flareo_purge_more', 'p21_flareo_rebuild_corpus', 'p21_flareo_refresh_avatars', 'p21_flareo_refresh_avatars_soon' ) as $p21_flareo_hook ) {
+		foreach ( array( 'p21_flareo_purge', 'p21_flareo_purge_more', 'p21_flareo_rebuild_corpus', 'p21_flareo_refresh_avatars', 'p21_flareo_refresh_avatars_soon', 'p21_flareo_mcp_changes_daily', 'p21_flareo_mcp_grants_daily' ) as $p21_flareo_hook ) {
 			wp_clear_scheduled_hook( $p21_flareo_hook );
 		}
 		// Pending Action Scheduler jobs (W1 indexing). Deactivation cancels them; this catches any left.
@@ -47,6 +47,21 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		) as $p21_flareo_user ) {
 			$p21_flareo_user->remove_cap( 'p21_flareo_view_logs' );
 			$p21_flareo_user->remove_cap( 'p21_flareo_reply' );
+		}
+
+		// MCP: the connected apps' grants hold token hashes, so they go like the keys. The adapter plugin
+		// stays: the site owner installed it, and other plugins may use it.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup of the plugin's own user meta.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'p21_flareo_oauth_grant_' ) . '%' ) );
+		wp_cache_flush_group( 'user_meta' );
+		global $is_apache;
+		if ( ! empty( $is_apache ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/misc.php';
+			$p21_flareo_htaccess = get_home_path() . '.htaccess';
+			if ( file_exists( $p21_flareo_htaccess ) && wp_is_writable( $p21_flareo_htaccess ) && str_contains( (string) file_get_contents( $p21_flareo_htaccess ), '# BEGIN Flareo AI MCP' ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+				insert_with_markers( $p21_flareo_htaccess, 'Flareo AI MCP', array() );
+			}
 		}
 
 		$p21_flareo_settings = get_option( 'p21_flareo_settings', array() );
@@ -103,7 +118,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		foreach ( array( 'p21_flareo_options', 'p21_flareo_db_version', 'p21_flareo_previous_db_version', 'p21_flareo_queue_flush_rewrite_rules' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
-		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features', 'p21_flareo_features_jobs_cleared', 'p21_flareo_providers' ) as $p21_flareo_option ) {
+		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features', 'p21_flareo_features_jobs_cleared', 'p21_flareo_providers', 'p21_flareo_mcp' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
 		foreach ( array( 'p21_flareo_chat_name', 'p21_flareo_chat_avatar', 'p21_flareo_avatar_copy', 'p21_flareo_avatar_status', 'p21_flareo_optin_state' ) as $p21_flareo_meta ) {

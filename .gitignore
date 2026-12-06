@@ -13,3 +13,4 @@ playwright-report/
 
 # Logs from local runs (a stray runner.log once reached the release zip).
 *.log
+tests/.cache/
