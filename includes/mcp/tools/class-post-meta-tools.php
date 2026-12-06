@@ -173,8 +173,8 @@ final class Post_Meta_Tools extends Group {
 	/**
 	 * The stored value an app's value means: the same, or the same text (JSON 5 for a stored "5").
 	 *
-	 * @param mixed       $value  The app's value.
-	 * @param list<mixed> $stored Stored values.
+	 * @param mixed        $value  The app's value.
+	 * @param array<mixed> $stored Stored values.
 	 * @return mixed|null
 	 */
 	private static function find( $value, array $stored ) {
