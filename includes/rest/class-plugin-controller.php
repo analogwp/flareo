@@ -76,9 +76,10 @@ final class Plugin_Controller {
 	}
 
 	/**
-	 * The Freemius opt-in state, read from the SDK (no request), and where the SDK's own opt in or opt out is:
-	 * its opt-in screen when the site never opted in or skipped, else the Plugins screen (its Opt Out / Opt In
-	 * link and dialog). No custom text (owner, 1.0.1).
+	 * The Freemius opt-in state, read from the SDK (no request), and the SDK's own opt in or opt out, as its
+	 * Plugins-screen link does it: a skipped site goes to the SDK's opt-in screen with its reconnect nonce, a site
+	 * never asked to the opt-in screen, and a connected site to the Plugins screen (its Opt Out / Opt In dialog).
+	 * No custom text (owner, 1.0.1).
 	 *
 	 * @return array{status: string, action: string, url: string}
 	 */
@@ -92,17 +93,32 @@ final class Plugin_Controller {
 		}
 		$fs = p21_flareo_fs();
 		if ( $fs->is_pending_activation() ) {
-			$status = 'pending'; // Waiting for the confirmation email.
-		} elseif ( $fs->is_registered() && $fs->is_tracking_allowed() ) {
-			$status = 'on';
-		} else {
-			$status = 'off';
+			return array(
+				'status' => 'pending', // Waiting for the confirmation email.
+				'action' => '',
+				'url'    => '',
+			);
 		}
-		$registered = $fs->is_registered();
+		if ( $fs->is_registered( true ) ) {
+			$on = $fs->is_registered() && $fs->is_tracking_allowed();
+			return array(
+				'status' => $on ? 'on' : 'off',
+				'action' => $on ? 'opt_out' : 'opt_in',
+				'url'    => admin_url( 'plugins.php' ),
+			);
+		}
+		$affix = $fs->get_unique_affix();
 		return array(
-			'status' => $status,
-			'action' => 'on' === $status ? 'opt_out' : ( 'pending' === $status ? '' : 'opt_in' ),
-			'url'    => 'pending' === $status ? '' : ( 'off' === $status && ! $registered ? (string) $fs->get_reconnect_url() : admin_url( 'plugins.php' ) ),
+			'status' => 'off',
+			'action' => 'opt_in',
+			'url'    => (string) $fs->get_activation_url(
+				$fs->is_anonymous()
+					? array(
+						'nonce'     => wp_create_nonce( $affix . '_reconnect' ),
+						'fs_action' => $affix . '_reconnect',
+					)
+					: array()
+			),
 		);
 	}
 
