@@ -65,5 +65,5 @@ test( 'budget: over 80% warns; it is set in AI API Provider (1.1), linked from h
 	await expect( meter.getByRole( 'progressbar' ) ).toHaveAttribute( 'aria-valuenow', '92' );
 	await expect( meter ).toContainText( 'Over 80% of the budget is used.' );
 	await expect( page.locator( '#flareo-budget' ) ).toHaveCount( 0 );
-	await expect( page.getByRole( 'link', { name: 'Change the budget in AI API Provider →' } ) ).toHaveAttribute( 'href', /page=flareo-providers$/ );
+	await expect( page.getByRole( 'link', { name: 'Change the budget in Connections → API Providers →' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers$/ );
 } );

@@ -703,7 +703,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 							</span>
 							<div>
 								<div className="summary__title">{ PROVIDER_LABELS[ p.id ] }</div>
-								<div className="summary__meta">{ __( 'Set up in AI API Provider', 'flareo' ) }</div>
+								<div className="summary__meta">{ __( 'Set up in Connections → API Providers', 'flareo' ) }</div>
 							</div>
 							<button type="button" className="button button--primary" disabled={ using } onClick={ () => void useExisting( p.id ) }>
 								{ __( 'Use this', 'flareo' ) }
@@ -817,7 +817,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 					</div>
 				</>
 			) }
-			<p className="wizard__fine">{ __( 'If you skip, the chatbot stays hidden from visitors until you add a provider in AI API Provider. Nothing is sent to a provider until you test a key.', 'flareo' ) }</p>
+			<p className="wizard__fine">{ __( 'If you skip, the chatbot stays hidden from visitors until you add a provider in Connections → API Providers. Nothing is sent to a provider until you test a key.', 'flareo' ) }</p>
 		</StepFrame>
 	);
 }

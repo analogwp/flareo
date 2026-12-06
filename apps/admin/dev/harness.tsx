@@ -30,7 +30,7 @@ if ( lang === 'pseudo' ) {
 w.ReactJSXRuntime = JSXRuntime;
 // adminUrl as WordPress sends it: admin_url( 'admin.php' ).
 const q0 = new URLSearchParams( location.search );
-w.FlareoAdmin = { canManage: true, adminUrl: `${ location.origin }/wp-admin/admin.php`, homeUrl: location.origin + '/', restRoot: '/wp-json/', nonce: 'test', botName: q0.get( 'bot' ) || 'Assistant', widgetI18n: q0.get( 'lang' ) === 'de' ? { 'Ask a question…': 'Stellen Sie eine Frage' } : {} };
+w.FlareoAdmin = { modules: { mcp: q0.get( 'mcp' ) !== 'off', chatbot: true, assistant: false }, canManage: q0.get( 'role' ) !== 'editor', adminUrl: `${ location.origin }/wp-admin/admin.php`, homeUrl: location.origin + '/', restRoot: '/wp-json/', nonce: 'test', botName: q0.get( 'bot' ) || 'Assistant', widgetI18n: q0.get( 'lang' ) === 'de' ? { 'Ask a question…': 'Stellen Sie eine Frage' } : {} };
 
 // ?notices=review: the review ask, as Review_Ask::notice() sends it.
 if ( q0.get( 'notices' ) === 'review' ) {
@@ -52,7 +52,9 @@ const q = new URLSearchParams( location.search );
 const root = document.getElementById( 'flareo-admin' )!;
 const screen = q.get( 'screen' ) || 'knowledge';
 root.dataset.screen = screen;
-if ( screen === 'mcp' ) root.dataset.tab = q.get( 'tab' ) || 'connect';
+// Connections: PHP prints the tab it opens (MCP Server, or API Providers while MCP is off); ?tab= picks one.
+const mcpTab = screen === 'mcp' ? ( [ 'mcp', 'providers', 'changes' ].includes( q.get( 'tab' ) || '' ) ? q.get( 'tab' )! : q.get( 'mcp' ) === 'off' ? 'providers' : 'mcp' ) : '';
+if ( screen === 'mcp' ) root.dataset.tab = mcpTab;
 if ( screen === 'setup' ) root.dataset.step = q.get( 'step' ) || 'features';
 
 // The screen's first requests, answered from the page as Admin_Page::preload_paths() + rest_preload_api_request do
@@ -70,12 +72,15 @@ const PRELOAD: Record< string, string[] > = {
 	'plugin-settings': [ '/p21-flareo/v1/features', '/p21-flareo/v1/admin/plugin' ],
 	setup: [ '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' ],
 	// 1.1 (PR 4a): MCP Server, per tab, as WPD's Admin_Page::preload_paths( 'mcp', $tab ).
-	mcp: [
-		'/p21-flareo/v1/admin/mcp',
-		q.get( 'tab' ) === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps',
-		// D14 (4b-2): the Safety card's other plugins, on Connect only (asked of WPD for preload_paths).
-		...( q.get( 'tab' ) === 'changes' ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ),
-	],
+	// D19: Connections, per tab (as asked of WPD's Admin_Page::preload_paths( 'mcp', $tab )); with MCP off only API Providers loads.
+	mcp:
+		mcpTab === 'providers'
+			? [ '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ]
+			: q.get( 'mcp' ) === 'off'
+			? []
+			: [ '/p21-flareo/v1/admin/mcp', mcpTab === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps' ],
+	// D19: Context → Abilities, plus the other plugins' list while MCP is on.
+	context: [ '/p21-flareo/v1/admin/context/abilities', ...( q.get( 'mcp' ) === 'off' ? [] : [ '/p21-flareo/v1/admin/mcp/others' ] ) ],
 };
 ( async () => {
 	if ( q.get( 'preload' ) !== '0' && PRELOAD[ screen ] ) {

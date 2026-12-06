@@ -1,28 +1,30 @@
-// 1.1 (PR 4a; DSGN mcp-spec, onboarding-spec §6): MCP Server. Two page tabs in the band (real links): Connect ·
-// Change log (D18 dropped Approvals). Connect: the Server card (URL + copy, "Check the server", turn off), the MCP Adapter card
+// 1.1 (PR 4a; DSGN mcp-spec, onboarding-spec §6; D19 ia-d19-spec): Connections. Three page tabs in the band (real
+// links): MCP Server · API Providers · Change log (D18 dropped Approvals; API Providers has its own spec). Connect: the Server card (URL + copy, "Check the server", turn off), the MCP Adapter card
 // until the adapter is active, the steps per app type, connected apps with Revoke, and the Safety card.
 // Change log: views, filters in the URL, undo with the conflict modal.
 import { expect, test, type Page } from '@playwright/test';
 
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=mcp${ query }` );
-	await expect( p.getByRole( 'heading', { name: 'MCP Server', level: 2, exact: true } ) ).toBeVisible();
+	await expect( p.getByRole( 'heading', { name: 'Connections', level: 2, exact: true } ) ).toBeVisible();
 };
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
 const posted = async ( p: Page, end: string ) => ( await calls( p ) ).filter( ( c ) => c.method !== 'GET' && c.path.split( '?' )[ 0 ].endsWith( end ) );
 
-test( 'the band nav: Connect · Change log, as real links; no Approvals tab or count (D18) @mobile', async ( { page } ) => {
+test( 'the band nav: MCP Server · API Providers · Change log, as real links; no Approvals tab or count (D18, D19) @mobile', async ( { page } ) => {
 	await open( page );
-	const nav = page.getByRole( 'navigation', { name: 'MCP Server' } );
-	await expect( nav.getByRole( 'link' ) ).toHaveText( [ 'Connect', 'Change log' ] );
-	await expect( nav.getByRole( 'link', { name: 'Connect' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	const nav = page.getByRole( 'navigation', { name: 'Connections' } );
+	await expect( nav.getByRole( 'link' ) ).toHaveText( [ 'MCP Server', 'API Providers', 'Change log' ] );
+	await expect( nav.getByRole( 'link', { name: 'MCP Server' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	await expect( nav.getByRole( 'link', { name: 'MCP Server' } ) ).toHaveAttribute( 'href', /page=flareo&tab=mcp$/ );
+	await expect( nav.getByRole( 'link', { name: 'API Providers' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers$/ );
 	await expect( nav.getByRole( 'link', { name: 'Change log' } ) ).toHaveAttribute( 'href', /page=flareo&tab=changes$/ );
 	await expect( nav.locator( '.tabs__count' ) ).toHaveCount( 0 );
 	// The first paint asks for nothing the page didn't preload.
 	expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
-	// An old &tab=approvals link opens Connect.
+	// An old &tab=approvals link opens MCP Server.
 	await open( page, '&tab=approvals' );
-	await expect( nav.getByRole( 'link', { name: 'Connect' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	await expect( nav.getByRole( 'link', { name: 'MCP Server' } ) ).toHaveAttribute( 'aria-current', 'page' );
 	await expect( page.locator( '#flareo-mcp-url' ) ).toBeVisible();
 	await expect( page.locator( '.flareo-admin' ) ).not.toContainText( /approval/i );
 } );
@@ -95,7 +97,6 @@ test( 'Safety: no Bypass approvals (D18); retention and rate save together', asy
 	await open( page );
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
 	await expect( safety.getByRole( 'checkbox', { name: /Bypass/ } ) ).toHaveCount( 0 );
-	await expect( safety ).toContainText( 'Reading needs View; changes need Permanent access, because Flareo AI can’t undo them' );
 
 	await safety.locator( '#flareo-mcp-retention' ).selectOption( '365' );
 	await safety.locator( '#flareo-mcp-rate' ).fill( '120' );
@@ -113,38 +114,14 @@ test( 'http:// and a subfolder install each say what works instead', async ( { p
 	await expect( page.getByText( 'This site lives in a subfolder' ) ).toBeVisible();
 } );
 
-/* ------------------------------------------------------------------ D14 (4b-2): other plugins' abilities */
+/* ------------------------------------------------------------------ D14: other plugins' changes in the log */
 
-test( 'Safety: other plugins, sorted, with what each can do; unticking one saves only that plugin @mobile', async ( { page } ) => {
+test( 'Safety points to Context → Abilities, where the other plugins\' switch moved (D19)', async ( { page } ) => {
 	await open( page );
 	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
-	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).toBeChecked();
-	const list = safety.getByRole( 'group', { name: 'Allowed plugins' } );
-	await expect( list.locator( '.plugin-list__name' ) ).toHaveText( [ 'Acme Forms', 'SEO Kit', 'Woo Tools' ] );
-	await expect( list.locator( '.plugin-list__meta' ) ).toHaveText( [ '4 abilities · 2 make changes', '1 ability · 1 makes changes', '3 abilities · read-only' ] );
-	await expect( list.getByRole( 'checkbox', { name: /SEO Kit/ } ) ).not.toBeChecked();
-	await list.getByRole( 'checkbox', { name: /Acme Forms/ } ).uncheck();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Acme Forms’s abilities are hidden from apps.' );
-	await expect( list.getByRole( 'checkbox', { name: /Acme Forms/ } ) ).not.toBeChecked();
-	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { sources: { 'acme-forms': false } } ] );
-	// The first paint asked for nothing the page didn't preload.
-	expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
-} );
-
-test( 'Safety: turning other plugins off hides the list and keeps the choices; empty when none share', async ( { page } ) => {
-	await open( page );
-	const safety = page.getByRole( 'complementary', { name: 'Safety' } );
-	await safety.locator( 'label.toggle' ).filter( { hasText: /^Other plugins’ abilities/ } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Other plugins’ abilities are off.' );
-	await expect( safety.getByRole( 'group', { name: 'Allowed plugins' } ) ).toHaveCount( 0 );
-	await expect( safety ).toContainText( 'Your plugin choices are kept for when you turn it back on' );
-	expect( ( await posted( page, '/admin/mcp/others' ) ).map( ( c ) => c.data ) ).toEqual( [ { enabled: false } ] );
-
-	await open( page, '&others=off' );
-	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).not.toBeChecked();
-
-	await open( page, '&others=0' );
-	await expect( safety.locator( '.plugin-list__empty' ) ).toHaveText( 'No other plugin on this site shares abilities yet. New ones show up here.' );
+	await expect( safety.getByRole( 'checkbox', { name: /Other plugins’ abilities/ } ) ).toHaveCount( 0 );
+	await expect( safety ).toContainText( 'Other plugins’ abilities are now in Context → Abilities.' );
+	await expect( safety.getByRole( 'link', { name: 'Go to Abilities' } ) ).toHaveAttribute( 'href', /page=flareo-context$/ );
 } );
 
 test( 'Change log: another plugin\'s change has no Undo', async ( { page } ) => {
@@ -250,10 +227,37 @@ test( 'Change log: nothing yet', async ( { page } ) => {
 
 test( 'no sideways scroll at 390 px on each tab @mobile', async ( { page } ) => {
 	await page.setViewportSize( { width: 390, height: 844 } );
-	for ( const tab of [ '', '&tab=changes', '&adapter=absent' ] ) {
+	for ( const tab of [ '', '&tab=providers', '&tab=changes', '&adapter=absent', '&mcp=off' ] ) {
 		await open( page, tab );
 		await page.waitForLoadState( 'networkidle' );
 		const over = await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
 		expect( over, tab || 'connect' ).toBeLessThanOrEqual( 0 );
 	}
+} );
+
+/* ------------------------------------------------------------------ D19: MCP Server off */
+
+test( 'MCP off: opens on API Providers; MCP Server and Change log say Off and show the off card, loading nothing of the module @mobile', async ( { page } ) => {
+	await open( page, '&mcp=off' );
+	const nav = page.getByRole( 'navigation', { name: 'Connections' } );
+	await expect( nav.getByRole( 'link', { name: 'API Providers' } ) ).toHaveAttribute( 'aria-current', 'page' );
+	await expect( nav.getByRole( 'link', { name: 'MCP Server Off' } ) ).toBeVisible();
+	await expect( nav.getByRole( 'link', { name: 'Change log Off' } ) ).toBeVisible();
+	await expect( page.getByRole( 'heading', { name: 'API Providers', level: 3 } ) ).toBeVisible();
+	for ( const tab of [ 'mcp', 'changes' ] ) {
+		await open( page, `&mcp=off&tab=${ tab }` );
+		await expect( page.getByRole( 'heading', { name: 'MCP Server is turned off' } ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'Turn on MCP Server' } ) ).toBeVisible();
+		expect( ( await calls( page ) ).filter( ( c ) => c.path.includes( '/admin/mcp' ) ) ).toEqual( [] );
+	}
+	await open( page, '&mcp=off&tab=mcp&role=editor' );
+	await expect( page.getByText( 'Ask an administrator to turn it on.' ) ).toBeVisible();
+	await expect( page.getByRole( 'button', { name: 'Turn on MCP Server' } ) ).toHaveCount( 0 );
+} );
+
+test( 'MCP off: Turn on MCP Server posts the feature switch and reloads', async ( { page } ) => {
+	await open( page, '&mcp=off&tab=mcp' );
+	await page.evaluate( () => addEventListener( 'pagehide', () => sessionStorage.setItem( 'calls', JSON.stringify( ( window as any ).__kbCalls ) ) ) );
+	await page.getByRole( 'button', { name: 'Turn on MCP Server' } ).click();
+	await expect.poll( async () => ( JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
 } );

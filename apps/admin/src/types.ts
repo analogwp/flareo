@@ -469,6 +469,19 @@ export interface SelfTest {
 }
 
 /** D14 (4b-2): GET/POST /admin/mcp/others, other plugins' abilities by namespace. */
+/** D19: one row of Context → Abilities (GET /admin/context/abilities, WPD). */
+export interface ContextAbility {
+	/** The ability id, e.g. flareo/post-update. */
+	name: string;
+	label: string;
+	description: string;
+	/** posts · seo · woo · media · terms · settings · plugins · users · site · chatbot. */
+	area: string;
+	access: 'view' | 'edit' | 'permanent';
+	/** With Drafts only: runs, doesn't, or runs limited to drafts. */
+	drafts: 'allowed' | 'not_allowed' | 'drafts';
+}
+
 export interface OthersState {
 	enabled: boolean;
 	sources: {

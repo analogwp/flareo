@@ -58,7 +58,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 				<Row label={ __( 'Provider', 'flareo' ) }>
 					<div className="provider-empty stack stack--tight" data-empty="providers">
 						<p className="provider-empty__title">{ __( 'No AI provider is set up yet.', 'flareo' ) }</p>
-						<p className="setting__note">{ __( 'Add a key for Anthropic, OpenAI, Google or an OpenAI-compatible service in AI API Provider, then pick it here.', 'flareo' ) }</p>
+						<p className="setting__note">{ __( 'Add a key for Anthropic, OpenAI, Google or an OpenAI-compatible service in Connections → API Providers, then pick it here.', 'flareo' ) }</p>
 						<div className="setting__inline">
 							<a className="button button--primary" href={ providersUrl() }>
 								{ __( 'Add a provider →', 'flareo' ) }
@@ -70,7 +70,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 					</div>
 				</Row>
 			) : (
-				<Row label={ __( 'Provider', 'flareo' ) } htmlFor="flareo-provider" hint={ __( 'Only providers with a key (or a working connection) in AI API Provider are listed.', 'flareo' ) }>
+				<Row label={ __( 'Provider', 'flareo' ) } htmlFor="flareo-provider" hint={ __( 'Only providers with a key (or a working connection) in Connections → API Providers are listed.', 'flareo' ) }>
 					<select id="flareo-provider" className="field__select field__input--wide" value={ provider } onChange={ ( e ) => set( 'provider', e.target.value as Settings[ 'provider' ] ) }>
 						{ provider === '' && <option value="">{ __( 'Choose a provider…', 'flareo' ) }</option> }
 						{ offered.map( ( p ) => (
@@ -86,11 +86,11 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 					</select>
 					{ missing && (
 						<Notice kind="warning">
-							{ /* translators: %s: provider name. */ sprintf( __( '%s has no key any more, so the chatbot can\'t answer. Add its key in AI API Provider, or pick another provider.', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) }
+							{ /* translators: %s: provider name. */ sprintf( __( '%s has no key any more, so the chatbot can\'t answer. Add its key in Connections → API Providers, or pick another provider.', 'flareo' ), PROVIDER_LABELS[ provider as ProviderId ] ?? provider ) }
 						</Notice>
 					) }
 					<p className="setting__note">
-						<a href={ providersUrl() }>{ __( 'Add or change providers and keys in AI API Provider →', 'flareo' ) }</a>
+						<a href={ providersUrl() }>{ __( 'Add or change providers and keys in Connections → API Providers →', 'flareo' ) }</a>
 					</p>
 				</Row>
 			) }
@@ -136,13 +136,13 @@ function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; 
 	if ( azure ) {
 		return (
 			<Row label={ __( 'Model', 'flareo' ) }>
-				<p className="setting__note">{ __( 'Azure OpenAI answers with the deployment set in AI API Provider.', 'flareo' ) }</p>
+				<p className="setting__note">{ __( 'Azure OpenAI answers with the deployment set in Connections → API Providers.', 'flareo' ) }</p>
 			</Row>
 		);
 	}
 	const models = info?.models ?? [];
 	return (
-		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Type the model name, or start typing to pick from the service\'s list.', 'flareo' ) : __( 'Type the model name. "Load models" in AI API Provider fills a list to pick from.', 'flareo' ) }>
+		<Row label={ __( 'Model', 'flareo' ) } htmlFor="flareo-compatible-model" hint={ models.length ? __( 'Type the model name, or start typing to pick from the service\'s list.', 'flareo' ) : __( 'Type the model name. "Load models" in Connections → API Providers fills a list to pick from.', 'flareo' ) }>
 			<input id="flareo-compatible-model" className="field__input field__input--wide" type="text" spellCheck={ false } list="flareo-compatible-models" value={ c.model } onChange={ ( e ) => set( 'compatible', { model: e.target.value.trim() } as Settings[ 'compatible' ] ) } />
 			<datalist id="flareo-compatible-models">
 				{ models.map( ( m ) => (

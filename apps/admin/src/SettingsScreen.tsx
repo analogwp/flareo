@@ -22,7 +22,7 @@ const AI_STATUS: Record< string, string > = {
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'flareo' ),
 	no_provider: __( 'No AI provider is chosen (Chatbot → Connection).', 'flareo' ),
 	no_sources: __( 'Add an active knowledge base entry (Flareo AI → Knowledge) or choose a post type (Settings → Chatbot → Knowledge).', 'flareo' ),
-	no_key: __( 'The AI provider has no API key (AI API Provider).', 'flareo' ),
+	no_key: __( 'The AI provider has no API key (Connections → API Providers).', 'flareo' ),
 };
 
 type Tab = 'chat-box' | 'agent' | 'human';

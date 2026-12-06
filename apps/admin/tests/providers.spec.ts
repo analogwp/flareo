@@ -1,12 +1,12 @@
-// 1.1 (D8, D10, PR 3): the AI API Provider page (Core) holds every key and connection: the key by source (wp-config.php,
+// 1.1 (D8, D10, PR 3; D19: Connections → API Providers): the provider keys (Core) holds every key and connection: the key by source (wp-config.php,
 // saved here, Connectors), the OpenAI-compatible connection, "Used by", Test and Load models. Removing a key in use is
 // blocked (409 provider_in_use) or confirmed (confirm_clear). Below: the monthly budget (/admin/plugin); Plugin data moved to Settings (D15).
 // Keys never go to /admin/settings. Built admin.js against dev/mock-api.ts.
 import { expect, test, type Page } from '@playwright/test';
 
 const open = async ( p: Page, query = '' ) => {
-	await p.goto( `/?screen=providers${ query }` );
-	await expect( p.getByRole( 'heading', { name: 'AI API Provider' } ) ).toBeVisible();
+	await p.goto( `/?screen=mcp&tab=providers${ query }` );
+	await expect( p.getByRole( 'heading', { name: 'API Providers', level: 3 } ) ).toBeVisible();
 };
 const section = ( p: Page, id: string ) => p.locator( `[data-provider="${ id }"]` );
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );

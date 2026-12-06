@@ -284,6 +284,25 @@ const othersState = {
 	],
 };
 
+/* D19: GET /admin/context/abilities (example data in WPD's assumed shape; the real list comes from the registry). */
+const ab = ( name: string, area: string, access: string, drafts: string, label: string, description: string ) => ( { name, area, access, drafts, label, description } );
+const contextAbilities = [
+	ab( 'flareo/posts-list', 'posts', 'view', 'allowed', 'List posts', 'Lists posts and pages, with filters by type, status and date.' ),
+	ab( 'flareo/post-get', 'posts', 'view', 'allowed', 'Read a post', 'Reads one post or page: title, content, status and fields.' ),
+	ab( 'flareo/post-create', 'posts', 'edit', 'drafts', 'Create a post', 'Creates a post or page. With Drafts only, it stays a draft.' ),
+	ab( 'flareo/post-update', 'posts', 'edit', 'drafts', 'Update a post', 'Changes a post’s title, content, excerpt or fields.' ),
+	ab( 'flareo/post-trash', 'posts', 'edit', 'not_allowed', 'Move to the trash', 'Moves a post or page to the trash, where it can be restored.' ),
+	ab( 'flareo/post-delete', 'posts', 'permanent', 'not_allowed', 'Delete for good', 'Deletes a post or page and its revisions. This can’t be undone.' ),
+	ab( 'flareo/seo-meta-update', 'seo', 'edit', 'drafts', 'Update SEO fields', 'Sets a post’s SEO title and meta description.' ),
+	ab( 'flareo/woo-products-bulk-update', 'woo', 'edit', 'not_allowed', 'Edit products in bulk', 'Changes prices, stock or sale dates on many products at once.' ),
+	ab( 'flareo/media-upload', 'media', 'edit', 'allowed', 'Upload an image', 'Adds an image to the Media Library from a URL.' ),
+	ab( 'flareo/plugin-install', 'plugins', 'permanent', 'not_allowed', 'Install a plugin', 'Installs and activates a plugin from WordPress.org.' ),
+	ab( 'flareo/menu-items-update', 'menus', 'edit', 'not_allowed', 'Edit a menu', 'Adds, moves or removes items in a navigation menu.' ),
+	ab( 'flareo/site-info', 'site', 'view', 'allowed', 'Site info', 'Reads the site’s name, address, language, theme and plugins.' ),
+	ab( 'flareo/knowledge-reindex', 'chatbot', 'permanent', 'not_allowed', 'Rebuild the chatbot’s knowledge', 'Rebuilds the chatbot’s search index with your provider key.' ),
+	ab( 'flareo/knowledge-list', 'chatbot', 'view', 'allowed', 'List knowledge entries', 'Lists the chatbot’s knowledge entries, active and draft.' ),
+];
+
 /* 1.1 PR 6: the setup wizard's GET/POST /admin/setup (WPD). ?modules=mcp|chatbot|none: what's on. */
 const setupState = {
 	modules: { mcp: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'mcp' ) : true, chatbot: q.get( 'modules' ) ? q.get( 'modules' )!.includes( 'chatbot' ) : true },
@@ -297,11 +316,14 @@ const setupState = {
 let appPolls = 0;
 
 function mcpRoute( p: string, method: string, url: URL, body: Record< string, unknown > ): unknown {
+	// D19 ?mcp=off: the module's routes don't exist (D11).
+	if ( q.get( 'mcp' ) === 'off' && p.startsWith( '/admin/mcp' ) ) throw fail( 404, 'rest_no_route', 'No route was found matching the URL and request method.' );
 	if ( p === '/admin/setup' && method === 'GET' ) return JSON.parse( JSON.stringify( setupState ) );
 	if ( p === '/admin/setup' && method === 'POST' ) {
 		Object.assign( setupState, body );
 		return JSON.parse( JSON.stringify( setupState ) );
 	}
+	if ( p === '/admin/context/abilities' && method === 'GET' ) return q.get( 'mcp' ) === 'off' ? { items: [], mcp: false, assistant: false } : { items: contextAbilities.map( ( x ) => ( { ...x } ) ), mcp: true, assistant: false };
 	if ( p === '/admin/mcp' && method === 'GET' ) return JSON.parse( JSON.stringify( mcpState ) );
 	if ( p === '/admin/mcp/settings' && method === 'POST' ) {
 		Object.assign( mcpState.settings, body );
@@ -398,7 +420,7 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	const body = ( data || {} ) as Record< string, unknown >;
 
 	if ( p === '/admin/settings' && method === 'GET' ) return JSON.parse( JSON.stringify( settingsState ) );
-	if ( p.startsWith( '/admin/mcp' ) || p === '/admin/setup' || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
+	if ( p.startsWith( '/admin/mcp' ) || p === '/admin/context/abilities' || p === '/admin/setup' || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
 		const r = mcpRoute( p, method, url, body );
 		if ( r !== undefined ) return r;
 	}

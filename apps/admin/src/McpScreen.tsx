@@ -1,21 +1,24 @@
 /**
- * 1.1 (D7, D10–D12; DSGN mcp-spec §1, §3, §4): MCP Server, the landing page (`page=flareo`). Three page tabs in the
- * band (real links, `&tab=`): Connect · Change log (D18: no Approvals tab). Connect has the Server card (the module switch, the
- * MCP URL and "Check the server", or the MCP Adapter card until the adapter is active), the connect steps per app
- * type, connected apps, and the Safety card (administrators). Data from WPD's /admin/mcp routes (#82).
- * Nothing here calls an AI provider. "Check the server" calls this site only.
+ * 1.1 D19 (DSGN ia-d19-spec): Connections, the landing page (`page=flareo`). Three page tabs in the band (real links,
+ * `&tab=`): MCP Server (`mcp`; the old Connect tab) · API Providers (`providers`; the old AI API Provider page) · Change
+ * log (`changes`). MCP Server has the Server card (the module switch, the MCP URL and "Check the server", or the MCP
+ * Adapter card until the adapter is active), the connect steps per app type, connected apps, and the Safety card
+ * (administrators; other plugins' abilities moved to Context → Abilities). With MCP Server off (D11) the page opens on
+ * API Providers, and the MCP Server and Change log tabs show the off card, loading none of the module's routes.
+ * Nothing here calls an AI provider by itself. "Check the server" calls this site only.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import apiFetch from '@wordpress/api-fetch';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { adminPage, errorText, get, post, type ApiError } from './api';
+import { connectionsUrl, contextUrl, errorText, get, mcpOn, post, type ApiError, type ConnectionsTab } from './api';
 import { ADAPTER_DONE_KEY, AdapterCard, AdapterNewerNote, adapterBlocks } from './AdapterCard';
+import { ProvidersPanel } from './ProvidersScreen';
 import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
 import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
 
-export type McpTab = 'connect' | 'changes';
-export const mcpUrl = ( tab: McpTab = 'connect', extra: Record< string, string | number > = {} ) => adminPage( 'flareo', tab === 'connect' ? extra : { tab, ...extra } );
+export type McpTab = ConnectionsTab;
+export const mcpUrl = connectionsUrl;
 
 const CLASS_LABEL: Record< string, string > = { view: __( 'View', 'flareo' ), edit: __( 'Edit', 'flareo' ), permanent: __( 'Permanent', 'flareo' ) };
 const CLASS_BADGE: Record< string, string > = { view: 'badge', edit: 'badge badge--accent', permanent: 'badge badge--danger' };
@@ -26,17 +29,21 @@ const STATUS_LABEL: Record< string, string > = {
 };
 const STATUS_BADGE: Record< string, string > = { applied: 'badge badge--success' };
 
-/** The tab from the page (PHP prints data-tab from ?tab=); the harness passes ?tab= too. */
+/**
+ * The tab from the page (PHP prints data-tab from ?tab=; the harness passes ?tab= too). The old Connect tab and the
+ * old AI API Provider screen land on their new tabs; no tab opens MCP Server, or API Providers while MCP is off.
+ */
 function currentTab(): McpTab {
-	const t = document.getElementById( 'flareo-admin' )?.dataset.tab || new URLSearchParams( window.location.search ).get( 'tab' ) || '';
-	return t === 'changes' ? t : 'connect';
+	const el = document.getElementById( 'flareo-admin' );
+	const t = el?.dataset.tab || new URLSearchParams( window.location.search ).get( 'tab' ) || ( el?.dataset.screen === 'providers' ? 'providers' : '' );
+	if ( t === 'mcp' || t === 'connect' ) return 'mcp';
+	if ( t === 'providers' || t === 'changes' ) return t;
+	return mcpOn() ? 'mcp' : 'providers';
 }
 
 export function McpScreen() {
 	const tab = currentTab();
-	const [ state, setState ] = useState< McpState | null >( null );
-	const [ error, setError ] = useState( '' );
-	const [ attempt, setAttempt ] = useState( 0 );
+	const on = mcpOn();
 	const [ toast, setToast ] = useState( () => {
 		try {
 			if ( window.sessionStorage.getItem( ADAPTER_DONE_KEY ) ) {
@@ -48,17 +55,15 @@ export function McpScreen() {
 		}
 		return '';
 	} );
-	useEffect( () => {
-		get< McpState >( '/admin/mcp' ).then( setState, ( e ) => setError( errorText( e ) ) );
-	}, [ attempt ] );
-
+	const off = __( 'Off', 'flareo' );
 	const nav = (
 		<PageNav
-			label={ __( 'MCP Server', 'flareo' ) }
+			label={ __( 'Connections', 'flareo' ) }
 			current={ tab }
 			tabs={ [
-				{ id: 'connect', label: __( 'Connect', 'flareo' ), href: mcpUrl() },
-				{ id: 'changes', label: __( 'Change log', 'flareo' ), href: mcpUrl( 'changes' ) },
+				{ id: 'mcp', label: __( 'MCP Server', 'flareo' ), href: connectionsUrl( 'mcp' ), off: on ? undefined : off },
+				{ id: 'providers', label: __( 'API Providers', 'flareo' ), href: connectionsUrl( 'providers' ) },
+				{ id: 'changes', label: __( 'Change log', 'flareo' ), href: connectionsUrl( 'changes' ), off: on ? undefined : off },
 			] }
 		/>
 	);
@@ -68,27 +73,78 @@ export function McpScreen() {
 			<div className="plugin__body">
 				<AppNotices />
 				<header className="page-header">
-					<h2 className="page-header__title">{ __( 'MCP Server', 'flareo' ) }</h2>
-					<p className="page-header__lead">{ __( 'Let your own AI app (Claude, Cursor, ChatGPT and others) work on this site. Each app connects straight to this site, as the WordPress user who approves it. No app can connect until you approve it on this site, and nothing that can’t be undone runs unless you gave that app Permanent access. Nothing passes through AnalogWP.', 'flareo' ) }</p>
+					<h2 className="page-header__title">{ __( 'Connections', 'flareo' ) }</h2>
+					<p className="page-header__lead">{ __( 'How AI reaches this site: your own AI apps through MCP Server, and the API keys your chatbot runs on.', 'flareo' ) }</p>
 				</header>
-				{ error ? (
-					<LoadError
-						message={ error }
-						onRetry={ () => {
-							setError( '' );
-							setAttempt( ( n ) => n + 1 );
-						} }
-					/>
-				) : ! state ? (
-					<SkeletonRows label={ __( 'Loading MCP Server', 'flareo' ) } />
-				) : tab === 'changes' ? (
-					<ChangesTab state={ state } setToast={ setToast } />
-				) : (
-					<ConnectTab state={ state } setState={ setState } setToast={ setToast } />
-				) }
+				{ tab === 'providers' ? <ProvidersPanel setToast={ setToast } /> : on ? <McpTabs tab={ tab } setToast={ setToast } /> : <McpOff /> }
 			</div>
 			{ toast && <Toast text={ toast } onDone={ () => setToast( '' ) } /> }
 		</Shell>
+	);
+}
+
+/** MCP Server and Change log: both need the module's /admin/mcp state. */
+function McpTabs( { tab, setToast }: { tab: McpTab; setToast: ( t: string ) => void } ) {
+	const [ state, setState ] = useState< McpState | null >( null );
+	const [ error, setError ] = useState( '' );
+	const [ attempt, setAttempt ] = useState( 0 );
+	useEffect( () => {
+		get< McpState >( '/admin/mcp' ).then( setState, ( e ) => setError( errorText( e ) ) );
+	}, [ attempt ] );
+	if ( error ) {
+		return (
+			<LoadError
+				message={ error }
+				onRetry={ () => {
+					setError( '' );
+					setAttempt( ( n ) => n + 1 );
+				} }
+			/>
+		);
+	}
+	if ( ! state ) return <SkeletonRows label={ __( 'Loading MCP Server', 'flareo' ) } />;
+	return tab === 'changes' ? <ChangesTab state={ state } setToast={ setToast } /> : <ConnectTab state={ state } setState={ setState } setToast={ setToast } />;
+}
+
+/** D19 + SMM 18 §3: MCP Server and Change log while the module is off. The log is kept; none of its code loads (D11). */
+export function McpOff( { body }: { body?: string } ) {
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const turnOn = async () => {
+		setBusy( true );
+		setError( '' );
+		try {
+			await post( '/features', { module: 'mcp', on: true } );
+			window.location.reload();
+		} catch ( e ) {
+			setError( errorText( e ) );
+			setBusy( false );
+		}
+	};
+	return (
+		<section className="card" aria-labelledby="flareo-mcp-off">
+			<div className="card__body stack">
+				<div className="gate" data-module="mcp">
+					<span className="gate__tile choice__icon" aria-hidden="true">
+						<Icon name="sparkles-2" />
+					</span>
+					<div>
+						<h3 className="gate__title" id="flareo-mcp-off">
+							{ __( 'MCP Server is turned off', 'flareo' ) }
+						</h3>
+						<p className="gate__desc">{ body ?? __( 'No AI app can reach this site, and the MCP server doesn’t exist until you turn it back on. Your connected apps and change log are kept. Apps you didn’t revoke reconnect when it’s back on.', 'flareo' ) }</p>
+					</div>
+					{ window.FlareoAdmin.canManage ? (
+						<button type="button" className="button button--primary" disabled={ busy } onClick={ () => void turnOn() }>
+							{ busy ? __( 'Turning on…', 'flareo' ) : __( 'Turn on MCP Server', 'flareo' ) }
+						</button>
+					) : (
+						<p className="setting__note">{ __( 'Ask an administrator to turn it on.', 'flareo' ) }</p>
+					) }
+				</div>
+				{ error && <Notice kind="danger">{ error }</Notice> }
+			</div>
+		</section>
 	);
 }
 
@@ -147,6 +203,7 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 		<Card
 			id="flareo-mcp-server"
 			title={ __( 'Server', 'flareo' ) }
+			description={ __( 'Let your own AI app (Claude, Cursor, ChatGPT and others) work on this site. Each app connects straight to this site, as the WordPress user who approves it. No app can connect until you approve it on this site, and nothing that can’t be undone runs unless you gave that app Permanent access. Nothing passes through AnalogWP.', 'flareo' ) }
 			action={ state.can.manage ? <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> : undefined }
 		>
 			{ ! state.https && (
@@ -594,7 +651,10 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 				<p className="card__description">{ __( 'Administrators only.', 'flareo' ) }</p>
 			</div>
 			<div className="card__body stack">
-				<OtherAbilities setToast={ setToast } />
+				{ /* D19: the other-plugins switch and list moved to Context → Abilities (pointer for 1.1 upgraders; drop in 1.2). */ }
+				<p className="setting__note">
+					{ __( 'Other plugins’ abilities are now in Context → Abilities.', 'flareo' ) } <a href={ contextUrl() }>{ __( 'Go to Abilities', 'flareo' ) }</a>
+				</p>
 				<Toggle
 					label={ __( 'Also allow MCP Adapter\'s default server', 'flareo' ) }
 					hint={ __( 'MCP Adapter has its own server that lists the public abilities of every plugin on this site, and any logged-in user, even a subscriber, can see that list. It skips Flareo AI’s access levels, change log and undo. Leave it off unless another tool needs it', 'flareo' ) }
@@ -661,90 +721,6 @@ function SafetyCard( { settings, onSaved, setToast }: { settings: McpSettings; o
 				</Modal>
 			) }
 		</section>
-	);
-}
-
-/**
- * D14 (4b-2; mcp-spec §1 Safety): other plugins' abilities. A switch (on by default) and, while on, one checkbox per
- * plugin that shares abilities. Both act at once, with a toast. Unticked plugins' abilities never reach an app; their
- * writes need the app's Permanent access (D18; the server decides, this only says so).
- */
-function OtherAbilities( { setToast }: { setToast: ( t: string ) => void } ) {
-	const [ data, setData ] = useState< OthersState | null >( null );
-	const [ error, setError ] = useState( '' );
-	const [ busy, setBusy ] = useState( '' );
-	useEffect( () => {
-		get< OthersState >( '/admin/mcp/others' ).then( setData, ( e ) => setError( errorText( e ) ) );
-	}, [] );
-	const save = async ( change: { enabled?: boolean; sources?: Record< string, boolean > }, key: string, text: string ) => {
-		setBusy( key );
-		setError( '' );
-		// Shown at once; put back if the save fails.
-		const before = data;
-		setData( ( d ) => d && { enabled: change.enabled ?? d.enabled, sources: d.sources.map( ( x ) => ( change.sources && x.id in change.sources ? { ...x, on: change.sources[ x.id ] } : x ) ) } );
-		try {
-			setData( await post< OthersState >( '/admin/mcp/others', change ) );
-			setToast( text );
-		} catch ( e ) {
-			setData( before );
-			setError( errorText( e ) );
-		} finally {
-			setBusy( '' );
-		}
-	};
-	if ( ! data ) return error ? <Notice kind="danger">{ error }</Notice> : <SkeletonRows rows={ 2 } label={ __( 'Loading other plugins’ abilities', 'flareo' ) } />;
-	const sources = [ ...data.sources ].sort( ( a, b ) => a.label.localeCompare( b.label ) );
-	const meta = ( c: { read: number; write: number; destructive: number } ) => {
-		const n = c.read + c.write + c.destructive;
-		const w = c.write + c.destructive;
-		/* translators: %s: number of abilities. */
-		const all = sprintf( _n( '%s ability', '%s abilities', n, 'flareo' ), String( n ) );
-		return w
-			? /* translators: 1: "3 abilities", 2: how many of them make changes. */ sprintf( _n( '%1$s · %2$s makes changes', '%1$s · %2$s make changes', w, 'flareo' ), all, String( w ) )
-			: /* translators: %s: "3 abilities". */ sprintf( __( '%s · read-only', 'flareo' ), all );
-	};
-	return (
-		<div className="other-abilities">
-			<Toggle
-				label={ __( 'Other plugins’ abilities', 'flareo' ) }
-				hint={ data.enabled ? __( 'Lets connected apps use what other plugins on this site share. Reading needs View; changes need Permanent access, because Flareo AI can’t undo them', 'flareo' ) : __( 'Apps see only Flareo AI’s own abilities. Your plugin choices are kept for when you turn it back on', 'flareo' ) }
-				checked={ data.enabled }
-				disabled={ !! busy }
-				onChange={ ( on ) => void save( { enabled: on }, 'enabled', on ? __( 'Other plugins’ abilities are on.', 'flareo' ) : __( 'Other plugins’ abilities are off.', 'flareo' ) ) }
-			/>
-			{ data.enabled && sources.length === 0 && <p className="plugin-list__empty">{ __( 'No other plugin on this site shares abilities yet. New ones show up here.', 'flareo' ) }</p> }
-			{ data.enabled && sources.length > 0 && (
-				<>
-					<fieldset className="plugin-list">
-						<legend className="plugin-list__legend">{ __( 'Allowed plugins', 'flareo' ) }</legend>
-						{ sources.map( ( src ) => (
-							<label key={ src.id } className="plugin-list__item">
-								<input
-									className="checkbox__input"
-									type="checkbox"
-									checked={ src.on }
-									disabled={ !! busy }
-									onChange={ ( e ) =>
-										void save(
-											{ sources: { [ src.id ]: e.target.checked } },
-											src.id,
-											/* translators: %s: plugin name. */
-											sprintf( e.target.checked ? __( '%s’s abilities are allowed.', 'flareo' ) : __( '%s’s abilities are hidden from apps.', 'flareo' ), src.label )
-										)
-									}
-								/>
-								<span>
-									<span className="plugin-list__name">{ src.label }</span>
-									<span className="plugin-list__meta">{ meta( src.counts ) }</span>
-								</span>
-							</label>
-						) ) }
-					</fieldset>
-					<p className="field__hint">{ __( 'New plugins are allowed when they appear. Untick one to hide its abilities from every app.', 'flareo' ) }</p>
-				</>
-			) }
-			{ error && <Notice kind="danger">{ error }</Notice> }
-		</div>
 	);
 }
 

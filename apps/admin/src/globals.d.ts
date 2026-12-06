@@ -17,7 +17,7 @@ interface AppNoticeData {
 declare global {
 	type AppNotice = AppNoticeData;
 	interface Window {
-		FlareoAdmin: { canManage: boolean; adminUrl: string; homeUrl: string; restRoot: string; nonce: string; botIcon?: { kind: 'builtin' | 'image'; url: string }; botName?: string; userLogin?: string; widgetI18n?: Record< string, string >; notices?: AppNoticeData[] };
+		FlareoAdmin: { canManage: boolean; adminUrl: string; homeUrl: string; restRoot: string; nonce: string; botIcon?: { kind: 'builtin' | 'image'; url: string }; botName?: string; userLogin?: string; widgetI18n?: Record< string, string >; notices?: AppNoticeData[]; /** D19: which modules are on (Core prints it on every Flareo page). */ modules?: { mcp?: boolean; chatbot?: boolean; assistant?: boolean } };
 	}
 }
 export {};

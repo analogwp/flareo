@@ -82,5 +82,15 @@ export function chatbotUrl( tab: ChatbotTab = 'settings', extra: Record< string,
 	return adminPage( 'flareo-chatbot', tab === 'settings' ? extra : { tab, ...extra } );
 }
 
-/** The AI API Provider page (D10, Core): every key and connection lives there. */
-export const providersUrl = (): string => adminPage( 'flareo-providers' );
+/** D19: Connections (`page=flareo`, Core) and its tabs: MCP Server, API Providers, Change log. */
+export type ConnectionsTab = 'mcp' | 'providers' | 'changes';
+export const connectionsUrl = ( tab: ConnectionsTab = 'mcp', extra: Record< string, string | number > = {} ): string => adminPage( 'flareo', { tab, ...extra } );
+
+/** Connections → API Providers (D19; the old flareo-providers page redirects here): every key and connection. */
+export const providersUrl = (): string => connectionsUrl( 'providers' );
+
+/** D19: Context (`page=flareo-context`, Core). 1.1 has only Abilities, so no tab. */
+export const contextUrl = (): string => adminPage( 'flareo-context' );
+
+/** Whether MCP Server is on (Admin_Page prints FlareoAdmin.modules); an older page without it counts as on. */
+export const mcpOn = (): boolean => window.FlareoAdmin.modules?.mcp !== false;

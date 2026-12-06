@@ -71,7 +71,7 @@ export function UsageRows( { saved }: { saved: unknown } ) {
 			<Row label={ __( 'Monthly budget', 'flareo' ) } hint={ __( 'When this month\'s estimate reaches it, the chatbot stops answering until the 1st (UTC); visitors can still email the team.', 'flareo' ) }>
 				{ report && <BudgetMeter budget={ report.budget_month_usd } spent={ report.month_cost_est } /> }
 				<p className="setting__note">
-					<a href={ providersUrl() }>{ __( 'Change the budget in AI API Provider →', 'flareo' ) }</a>
+					<a href={ providersUrl() }>{ __( 'Change the budget in Connections → API Providers →', 'flareo' ) }</a>
 				</p>
 			</Row>
 		</>
