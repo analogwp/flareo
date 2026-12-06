@@ -64,7 +64,9 @@ test( 'MCP step: URL, app tiles, the steps per app, and the live status turning 
 	await tiles.getByRole( 'radio', { name: /^Claude Code/ } ).check();
 	await expect( page.locator( '.code-block code' ) ).toHaveText( 'claude mcp add --transport http example https://example.com/wp-json/flareo/mcp' );
 	await tiles.getByRole( 'radio', { name: /^VS Code/ } ).check();
-	await expect( page.locator( '.code-block code' ) ).toContainText( '"type": "http"' );
+	await expect( page.locator( '.steps' ) ).toContainText( 'MCP: Add Server' ); // D26: added from the Command Palette, no file
+	await expect( page.locator( '.steps' ) ).toContainText( 'give it the name example.' );
+	await expect( page.locator( '.code-block' ) ).toHaveCount( 0 );
 	await tiles.getByRole( 'radio', { name: /^WP.CLI/ } ).check();
 	await expect( page.locator( '.code-block code' ) ).toHaveText( 'wp mcp-adapter serve --server=flareo --user=rio' );
 	await expect( page.getByRole( 'button', { name: 'Continue without connecting' } ) ).toBeVisible();

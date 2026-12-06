@@ -14,6 +14,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { connectionsUrl, contextUrl, errorText, get, mcpOn, post, type ApiError, type ConnectionsTab } from './api';
 import { ADAPTER_DONE_KEY, AdapterCard, AdapterNewerNote, adapterBlocks } from './AdapterCard';
 import { ProvidersPanel } from './ProvidersScreen';
+import { CodeBlock, ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { Select } from './Select';
 import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
 import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
@@ -208,14 +209,14 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 		<Card
 			id="flareo-mcp-server"
 			title={ __( 'Server', 'flareo' ) }
-			description={ __( 'Let your AI app (Claude, ChatGPT, Cursor and others) work on this site. Apps connect straight here once you approve them.', 'flareo' ) }
+			description={ __( 'Let your AI app (Claude, ChatGPT, Grok Build and others) work on this site. Apps connect straight here once you approve them.', 'flareo' ) }
 		>
 			{ /* D25 (owner): the switch is the first control in the body, so the description gets the full width. Off, this
 			   card isn't drawn: the tab shows the "MCP Server is turned off" card with Turn on (McpOff). */ }
 			{ state.can.manage && <Toggle label={ __( 'MCP Server is on', 'flareo' ) } checked onChange={ () => setConfirmOff( true ) } /> }
 			{ ! state.https && (
 				<Notice kind="warning">
-					<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Cursor or WP-CLI, or turn on HTTPS.', 'flareo' ) }
+					<strong>{ __( 'This site uses http://.', 'flareo' ) }</strong> { __( 'Claude.ai and ChatGPT need HTTPS. Use Claude Desktop, Claude Code, Grok Build or WP-CLI, or turn on HTTPS.', 'flareo' ) }
 				</Notice>
 			) }
 			{ blocked ? (
@@ -232,7 +233,7 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 						<CopyField id="flareo-mcp-url" value={ state.url } />
 						<p className="field__hint">{ __( 'Paste this into your AI app. It\'s this site\'s own address: nothing passes through AnalogWP.', 'flareo' ) }</p>
 					</div>
-					{ ! state.oauth && <Notice kind="info">{ __( 'This site lives in a subfolder, so web apps can\'t sign in here. Use an Application Password from Users → Profile with Claude Desktop or Cursor.', 'flareo' ) }</Notice> }
+					{ ! state.oauth && <Notice kind="info">{ __( 'This site lives in a subfolder, so web apps can\'t sign in here. Use an Application Password from Users → Profile with Claude Desktop or Grok Build.', 'flareo' ) }</Notice> }
 					{ state.can.manage && <SelfTestRow /> }
 					<AdapterNewerNote adapter={ state.adapter } />
 				</>
@@ -257,47 +258,6 @@ function ServerCard( { state, blocked }: { state: McpState; blocked: boolean } )
 				</Modal>
 			) }
 		</Card>
-	);
-}
-
-/** Read-only value + Copy (mcp-spec §6). Clipboard blocked: the value is selected and the hint says how to copy. */
-export function CopyField( { id, value }: { id: string; value: string } ) {
-	const ref = useRef< HTMLInputElement >( null );
-	return (
-		<div className="copy-field">
-			<input ref={ ref } id={ id } className="copy-field__value" type="text" readOnly value={ value } onFocus={ ( e ) => e.currentTarget.select() } spellCheck={ false } />
-			<CopyButton text={ value } onBlocked={ () => ref.current?.select() } />
-		</div>
-	);
-}
-
-function CopyButton( { text, onBlocked, label }: { text: string; onBlocked?: () => void; label?: string } ) {
-	const [ state, setState ] = useState< '' | 'copied' | 'blocked' >( '' );
-	useEffect( () => {
-		if ( state !== 'copied' ) return;
-		const t = window.setTimeout( () => setState( '' ), 2000 );
-		return () => window.clearTimeout( t );
-	}, [ state ] );
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText( text );
-			setState( 'copied' );
-		} catch {
-			setState( 'blocked' );
-			onBlocked?.();
-		}
-	};
-	return (
-		<>
-			<button type="button" className={ `button button--small${ state === 'copied' ? ' is-copied' : '' }` } onClick={ () => void copy() } aria-label={ label }>
-				{ state === 'copied' && <Icon name="check" /> }
-				{ state === 'copied' ? __( 'Copied', 'flareo' ) : __( 'Copy', 'flareo' ) }
-			</button>
-			<span className="screen-reader-text" aria-live="polite">
-				{ state === 'copied' ? __( 'Copied to clipboard', 'flareo' ) : '' }
-			</span>
-			{ state === 'blocked' && <span className="field__hint copy-field__blocked">{ __( 'Press Ctrl+C (⌘C on Mac) to copy.', 'flareo' ) }</span> }
-		</>
 	);
 }
 
@@ -353,106 +313,16 @@ function SelfTestRow() {
 	);
 }
 
-type Client = 'web' | 'desktop' | 'cli';
-const CLIENT_KEY = 'flareo-mcp-client';
-
 function ConnectCard( { state }: { state: McpState } ) {
-	const [ client, setClient ] = useState< Client >( () => {
-		try {
-			const v = window.localStorage.getItem( CLIENT_KEY );
-			return v === 'desktop' || v === 'cli' ? v : 'web';
-		} catch {
-			return 'web';
-		}
-	} );
-	const pick = ( c: Client ) => {
-		setClient( c );
-		try {
-			window.localStorage.setItem( CLIENT_KEY, c );
-		} catch {
-			// Private mode: remembered for this page only.
-		}
-	};
-	const slug = ( ( () => {
-		try {
-			return new URL( state.url ).hostname;
-		} catch {
-			return 'my-site';
-		}
-	} )() ).replace( /^www\./, '' ).replace( /[^a-z0-9]+/gi, '-' ).replace( /^-|-$/g, '' ).toLowerCase() || 'my-site';
-	const config = JSON.stringify( { mcpServers: { [ slug ]: { url: state.url } } }, null, 2 );
-	// MCP Adapter's own STDIO bridge, pointed at Flareo's server; it runs as the user named.
+	// D26: the same picker and steps as setup (ConnectPicker), and the same remembered choice.
+	const [ platform, pick ] = usePlatform();
 	const user = window.FlareoAdmin.userLogin || __( 'your-username', 'flareo' );
-	const options: [ Client, string ][] = [
-		[ 'web', __( 'Claude.ai or ChatGPT', 'flareo' ) ],
-		[ 'desktop', __( 'Claude Desktop or Cursor', 'flareo' ) ],
-		[ 'cli', __( 'WP-CLI', 'flareo' ) ],
-	];
 	return (
 		<Card id="flareo-mcp-connect" title={ __( 'Connect an app', 'flareo' ) } description={ __( 'Pick where you use AI. You approve every new connection on this site.', 'flareo' ) }>
-			<div className="segmented segmented--wrap" role="radiogroup" aria-label={ __( 'Where you use AI', 'flareo' ) }>
-				{ options.map( ( [ id, label ] ) => (
-					<label key={ id } className={ `segmented__option${ client === id ? ' segmented__option--current' : '' }` }>
-						<input className="segmented__input" type="radio" name="flareo-mcp-client" checked={ client === id } onChange={ () => pick( id ) } />
-						{ label }
-					</label>
-				) ) }
-			</div>
-			{ client === 'web' && <p className="field__hint">{ __( 'In ChatGPT, only Business, Enterprise and Edu plans can make changes. Other plans can read only.', 'flareo' ) }</p> }
-			<ol className="steps" data-client={ client }>
-				{ client === 'web' && (
-					<>
-						<Step text={ __( 'In Claude.ai, open <path>Settings → Connectors → Add custom connector</path>. In ChatGPT, open <path>Settings → Plugins</path> and add a custom MCP server.', 'flareo' ) } />
-						<Step text={ __( 'Paste the MCP server URL from above, then choose Add or Connect.', 'flareo' ) } />
-						<Step text={ __( 'This site opens and asks you to approve. Check the app\'s name and your user, then choose Approve.', 'flareo' ) } />
-					</>
-				) }
-				{ client === 'desktop' && (
-					<>
-						<Step text={ __( 'Add this site to your app\'s MCP settings. In Cursor that\'s mcp.json; Claude Desktop also takes the URL under <path>Settings → Connectors</path>.', 'flareo' ) }>
-							<CodeBlock code={ config } label={ __( 'Copy the configuration', 'flareo' ) } />
-						</Step>
-						<Step text={ __( 'Start a chat. This site opens in your browser to approve.', 'flareo' ) } />
-						<Step text={ __( 'No browser on that machine? Use an Application Password from <path>Users → Profile</path> instead.', 'flareo' ) } />
-					</>
-				) }
-				{ client === 'cli' && (
-					<>
-						<Step text={ __( 'For local and development sites. Run this on the server:', 'flareo' ) }>
-							<CodeBlock code={ `wp mcp-adapter serve --server=flareo --user=${ user }` } label={ __( 'Copy the command', 'flareo' ) } />
-						</Step>
-						<Step text={ __( 'Set it as your app\'s STDIO command. The app acts as the user you name after --user.', 'flareo' ) } />
-					</>
-				) }
-			</ol>
+			<ConnectPicker platform={ platform } onPick={ pick } name="flareo-mcp-platform" />
+			<PlatformSteps platform={ platform } url={ state.url } login={ user } />
 			<p className="field__hint">{ __( 'Your app will list 4 tools. They reach every Flareo ability, and other plugins’ abilities you allow.', 'flareo' ) }</p>
 		</Card>
-	);
-}
-
-/** One numbered step: its text, where <path>…</path> marks a menu path ("Settings → Connectors", set in 600), then
- *  any code block. */
-export function Step( { text, children }: { text: string; children?: ReactNode } ) {
-	return (
-		<li className="steps__item">
-			<div className="steps__body">
-				<p className="steps__text">{ createInterpolateElement( text, { path: <span className="steps__path" /> } ) }</p>
-				{ children }
-			</div>
-		</li>
-	);
-}
-
-export function CodeBlock( { code, label }: { code: string; label: string } ) {
-	return (
-		<div className="code-block">
-			<pre className="code-block__pre" tabIndex={ 0 }>
-				<code>{ code }</code>
-			</pre>
-			<span className="code-block__copy">
-				<CopyButton text={ code } label={ label } />
-			</span>
-		</div>
 	);
 }
 
