@@ -427,11 +427,18 @@ final class Admin_Page {
 			foreach ( $tabs as $id => $label ) {
 				$nav .= '<span class="tabs__tab' . ( $id === $tab ? ' tabs__tab--current' : '' ) . '">' . esc_html( $label ) . '</span>';
 			}
-			$body = 'abilities' === $tab
-				? '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
-					. $title( __( 'Abilities', 'flareo' ), __( 'What Flareo AI can do on your site, and the access each ability needs.', 'flareo' ) )
-					. '<div class="card__body">' . $rows( 8, __( 'Loading abilities', 'flareo' ) ) . '</div></section></div>'
-				: '<div class="plugin__body plugin__body--full"><section class="card"><div class="card__body">' . $rows( 2, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
+			// D24: Abilities is the category nav · the table · the other plugins' card (.ab-layout, as ContextScreen draws
+			// it), so nothing jumps sideways when the app starts. With MCP Server off the app draws one off card.
+			$aside     = current_user_can( 'manage_options' ); // The other plugins' card: administrators only, as the app (canManage).
+			$abilities = Features::loaded( 'mcp' )
+				? '<div class="ab-layout' . ( $aside ? '' : ' ab-layout--solo' ) . '"><div class="ab-nav" aria-hidden="true">' . $rows( 10, '' ) . '</div>'
+					. '<section class="card ab-main"><div class="card__header card__header--stacked"><h3 class="ab-head__title">' . esc_html__( 'All abilities', 'flareo' ) . '</h3></div>'
+					. '<div class="card__body">' . $rows( 8, __( 'Loading abilities', 'flareo' ) ) . '</div></section>'
+					. ( $aside ? '<aside class="ab-aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside>' : '' ) . '</div>'
+				: '<section class="card"><div class="card__body">' . $rows( 2, __( 'Loading abilities', 'flareo' ) ) . '</div></section>';
+			$body      = '<div class="plugin__body plugin__body--full">'
+				. ( 'abilities' === $tab ? $abilities : '<section class="card"><div class="card__body">' . $rows( 2, __( 'Loading', 'flareo' ) ) . '</div></section>' )
+				. '</div>';
 			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
 		} elseif ( 'plugin-settings' === $screen ) {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
