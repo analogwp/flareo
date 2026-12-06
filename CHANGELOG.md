@@ -2,6 +2,17 @@
 
 Flareo AI's history starts here. Flareo 0.5.0 and earlier were a different plugin (confetti effects); their code is in this repository's git history.
 
+## 1.0.1 (2026-12-06)
+
+- Opt-in: Freemius's standard opt-in screen and text are back; the custom text is removed (owner). The F1 return-link guard, the 7-day pending state, the notices only on Flareo screens and Skip are unchanged. (#74)
+- Opt-in hardening: an email-confirmation return must come back for the same email, checked against Freemius with the link's keys (case-insensitive). A failed opt-in clears only Flareo's own Freemius API cache entries. A free product with no plans is handled. Tests use the SDK's real flows. (#71)
+- Answers that cite pages end with "Still need help? Email the team" instead of the hand-off card. The card stays for 0 citations and for an explicit request for a person. (#68)
+- Answers render `*italic*` as italics; there's still no `innerHTML`. (#69)
+- The hand-off form's "Send to the team" button sits in the same side inset as the form card, in popup, inline and fullscreen, mirrored in RTL. CSS only. (#75)
+- The table setup runs under a lock (`INSERT IGNORE` into `wp_options`, 60 s TTL), so parallel requests after an update no longer log "table already exists". (#70)
+- The xAI links in the readme point to xAI's API terms and data processing addendum. (#72)
+- The listing name is now "Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models". The readme is rewritten and External services trimmed, with the full detail in `docs/external-services.md`. The `ai` tag is replaced by `rag`. (#72)
+
 ## 1.0.0 (2026-12-05)
 
 **Since 1.0.0-rc.1**

@@ -4,7 +4,7 @@ Tags: chatbot, ai-chatbot, knowledge-base, customer-support, rag
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -275,6 +275,16 @@ Uninstalling always removes the saved API keys, the capabilities and the schedul
 
 == Changelog ==
 
+= 1.0.1 =
+* Changed: after activation you see Freemius's standard opt-in screen again. You can skip it, and nothing is sent unless you opt in.
+* Changed: under answers that already link to your pages, a short "Still need help? Email the team" link replaces the hand-off card. The card still shows when no page is linked or when a visitor asks for a person.
+* Fixed: *italic* text in answers shows in italics instead of with asterisks.
+* Fixed: the "Send to the team" button in the email form now lines up with the form instead of running edge to edge.
+* Fixed: no more "table already exists" lines in the error log after an update.
+* Improved: the Freemius opt-in is sturdier. The confirming email must match, and a failed opt-in clears only Flareo AI's own Freemius data.
+* Changed: the xAI links point to xAI's API terms and data processing addendum.
+* New plugin directory name and a rewritten readme.
+
 = 1.0.0 =
 * Flareo is now Flareo AI: an AI chatbot that answers visitors from your site's pages and links its sources.
 * Removed: the confetti and celebration effects from 0.5.x. They are no longer part of this plugin.
@@ -300,6 +310,9 @@ Uninstalling always removes the saved API keys, the capabilities and the schedul
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Fixes and polish: Freemius's standard opt-in screen, italics in answers, a tidier email hand-off form and a quieter error log.
 
 = 1.0.0 =
 Flareo becomes Flareo AI, a chatbot. The confetti effects are removed. Stay on 0.5.0 if you need them. Requires WordPress 6.9 and PHP 8.2.
