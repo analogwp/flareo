@@ -75,12 +75,12 @@
 .flareo-admin.flareo-build-frame:empty { display: none; }
 
 /* Dark mode covers the whole wp-admin page on Flareo AI's screens (owner, 0.2.5), not only the app's own box: the
-   body takes the dark canvas (#0D1230; the tokens are scoped to .flareo-admin, so the value is repeated here).
+   body takes the canvas and the footer the muted ink, from the tokens (base.css also sets them on this body).
    :has() follows the app's own data-theme, also on the PHP frame's first paint; the html[data-theme] form (set by the
    app) covers browsers without :has(). This file loads only on Flareo AI's screens. */
-body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin { background: #0D1230; color-scheme: dark; }
-body:has(#flareo-admin .flareo-admin[data-theme="dark"]) #wpfooter, html[data-theme="dark"] body.wp-admin #wpfooter { color: #AEB4D3; }
-body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8; }
+body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin { background: var(--flareo-a-canvas); color-scheme: dark; }
+body:has(#flareo-admin .flareo-admin[data-theme="dark"]) #wpfooter, html[data-theme="dark"] body.wp-admin #wpfooter { color: var(--flareo-a-ink-muted); }
+body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: var(--flareo-a-canvas); }
 
 /* ----- A7: index status, usage chart, placement ----- */
 .flareo-admin.flareo-admin .index-status__why { margin: 0; max-width: 60ch; }

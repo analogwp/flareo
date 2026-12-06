@@ -288,7 +288,9 @@ test( 'MCP off: Turn on MCP Server posts the feature switch and reloads', async 
 	await open( page, '&mcp=off&tab=mcp' );
 	await page.evaluate( () => addEventListener( 'pagehide', () => sessionStorage.setItem( 'calls', JSON.stringify( ( window as any ).__kbCalls ) ) ) );
 	await page.getByRole( 'button', { name: 'Turn on MCP Server' } ).click();
-	await expect.poll( async () => ( JSON.parse( ( await page.evaluate( () => sessionStorage.getItem( 'calls' ) ) ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
+	// The reload can land mid-evaluate: read again on the next poll.
+	const saved = () => page.evaluate( () => sessionStorage.getItem( 'calls' ) ).catch( () => null );
+	await expect.poll( async () => ( JSON.parse( ( await saved() ) || '[]' ) as { method: string; path: string; data?: any }[] ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/features' ) ).map( ( c ) => c.data ) ).toEqual( [ { module: 'mcp', on: true } ] );
 } );
 
 // Owner bug: the Server card's long description squeezed the header switch. D25 (owner): the switch moved into the body,

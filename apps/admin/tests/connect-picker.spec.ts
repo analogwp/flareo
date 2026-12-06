@@ -9,8 +9,8 @@ const TILES = [
 	[ 'ChatGPT', 'web' ],
 	[ 'Claude Desktop', 'app' ],
 	[ 'Claude Code', 'terminal' ],
-	[ 'Grok Build', 'editor · formerly Cursor' ],
-	[ 'Devin Desktop', 'editor · formerly Windsurf' ],
+	[ 'Grok Build', 'editor', 'formerly Cursor' ],
+	[ 'Devin Desktop', 'editor', 'formerly Windsurf' ],
 	[ 'VS Code', 'editor' ],
 	[ 'WP-CLI', 'local sites' ],
 ];
@@ -25,8 +25,11 @@ for ( const [ screen, url ] of Object.entries( SCREENS ) ) {
 		await page.goto( url );
 		await expect( group( page ).getByRole( 'radio' ) ).toHaveCount( 8 );
 		await expect( group( page ).locator( '.platform__name' ) ).toHaveText( TILES.map( ( t ) => t[ 0 ] ) );
-		await expect( group( page ).locator( '.platform small' ) ).toHaveText( TILES.map( ( t ) => t[ 1 ] ) );
-		const cut = await group( page ).locator( '.platform__name' ).evaluateAll( ( els ) => els.filter( ( e ) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height > 24 ).map( ( e ) => e.textContent ) );
+		await expect( group( page ).locator( '.platform small' ) ).toHaveText( TILES.flatMap( ( t ) => t.slice( 1 ) ) );
+		// Every name and subtitle line on one line, uncut; "formerly …" on its own line under the kind.
+		const cut = await group( page ).locator( '.platform__name, .platform small' ).evaluateAll( ( els ) => els.filter( ( e ) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height > 24 ).map( ( e ) => e.textContent ) );
+		const fs = await group( page ).locator( 'xpath=ancestor::fieldset[1]' ).evaluate( ( f ) => { const c = getComputedStyle( f ); return [ c.borderTopWidth, c.paddingLeft, c.marginLeft ].join( ' ' ); } );
+		expect( fs ).toBe( '0px 0px 0px' ); // no default fieldset frame
 		expect( cut ).toEqual( [] );
 		expect( outside ).toEqual( [] );
 	} );
@@ -76,6 +79,52 @@ for ( const [ w, cols ] of [ [ 1280, { setup: 3, mcp: 4 } ], [ 960, { setup: 2, 
 			const tops = await group( page ).locator( '.platform' ).evaluateAll( ( els ) => els.map( ( e ) => Math.round( e.getBoundingClientRect().top ) ) );
 			expect( tops.filter( ( t ) => t === tops[ 0 ] ) ).toHaveLength( cols[ screen ] );
 			expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
+		}
+	} );
+}
+
+// Owner (ARCH 2026-12-06): every logo is one colour, the tile's ink, in both looks and on the chosen tile too;
+// forced colours: CanvasText. The real marks: the Claude spark on all 3 Claude tiles.
+const LOGO_OF = [ 'claude', 'openai', 'claude', 'claude', 'grok', 'devin', 'vscode', 'wp' ];
+for ( const look of [ 'light', 'dark', 'forced' ] as const ) {
+	test( `D26 logos, ${ look }: each tile's logo fills with the ink colour`, async ( { page, browserName } ) => {
+		test.skip( look === 'forced' && browserName !== 'chromium', 'forced-colors emulation is Chromium only' );
+		if ( look === 'dark' ) await page.addInitScript( () => window.localStorage.setItem( 'flareo-admin-theme', 'dark' ) );
+		if ( look === 'forced' ) await page.emulateMedia( { forcedColors: 'active' } );
+		for ( const url of Object.values( SCREENS ) ) {
+			await page.goto( url );
+			const logos = group( page ).locator( '.platform__logo' );
+			await expect( logos ).toHaveCount( 8 );
+			const r = await group( page ).evaluate( ( g ) => {
+				const probe = document.createElement( 'span' );
+				probe.style.color = 'CanvasText';
+				document.body.append( probe );
+				const canvasText = getComputedStyle( probe ).color;
+				probe.remove();
+				const ink = getComputedStyle( g.closest( '.flareo-admin' )! ).getPropertyValue( '--flareo-a-ink' ).trim();
+				const tiles = [ ...g.querySelectorAll( '.platform' ) ];
+				return {
+					canvasText,
+					ink,
+					fills: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__logo path' )! ).fill ),
+					inks: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__name' )! ).color ),
+					paths: tiles.map( ( t ) => t.querySelector( 'path' )!.getAttribute( 'd' )!.slice( 0, 12 ) ),
+					hidden: tiles.every( ( t ) => t.querySelector( 'svg' )!.getAttribute( 'aria-hidden' ) === 'true' ),
+				};
+			} );
+			expect( r.fills ).toEqual( r.inks ); // the logo is the name's colour on every tile, the chosen one too
+			if ( look === 'forced' ) expect( new Set( r.fills ) ).toEqual( new Set( [ r.canvasText ] ) );
+			else {
+				const hex = r.ink.replace( '#', '' );
+				const rgb = `rgb(${ [ 0, 2, 4 ].map( ( i ) => parseInt( hex.slice( i, i + 2 ), 16 ) ).join( ', ' ) })`;
+				expect( new Set( r.fills ) ).toEqual( new Set( [ rgb ] ) );
+			}
+			// Same mark for the same brand, a different one per brand.
+			const byBrand = new Map< string, Set< string > >();
+			r.paths.forEach( ( p, i ) => byBrand.set( LOGO_OF[ i ], ( byBrand.get( LOGO_OF[ i ] ) ?? new Set() ).add( p ) ) );
+			expect( [ ...byBrand.values() ].every( ( s ) => s.size === 1 ) ).toBe( true );
+			expect( new Set( r.paths ).size ).toBe( 6 );
+			expect( r.hidden ).toBe( true );
 		}
 	} );
 }

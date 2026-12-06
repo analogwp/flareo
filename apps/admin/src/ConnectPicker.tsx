@@ -77,14 +77,15 @@ export function CodeBlock( { code, label }: { code: string; label: string } ) {
 }
 
 export type Platform = 'claude-web' | 'chatgpt' | 'claude-desktop' | 'claude-code' | 'cursor' | 'windsurf' | 'vscode' | 'cli';
-export const PLATFORMS: [ Platform, string, string ][] = [
+/** [ id, name, kind, former name ]. The former name gets its own line (DSGN picker-spec), so a line breaks only there. */
+export const PLATFORMS: [ Platform, string, string, string? ][] = [
 	[ 'claude-web', 'Claude.ai', __( 'web', 'flareo' ) ],
 	[ 'chatgpt', 'ChatGPT', __( 'web', 'flareo' ) ],
 	[ 'claude-desktop', 'Claude Desktop', __( 'app', 'flareo' ) ],
 	[ 'claude-code', 'Claude Code', __( 'terminal', 'flareo' ) ],
 	// D26: renamed apps keep their ids (a saved choice still works); the subtitle carries the old name for recognition.
-	[ 'cursor', 'Grok Build', __( 'editor · formerly Cursor', 'flareo' ) ],
-	[ 'windsurf', 'Devin Desktop', __( 'editor · formerly Windsurf', 'flareo' ) ],
+	[ 'cursor', 'Grok Build', __( 'editor', 'flareo' ), __( 'formerly Cursor', 'flareo' ) ],
+	[ 'windsurf', 'Devin Desktop', __( 'editor', 'flareo' ), __( 'formerly Windsurf', 'flareo' ) ],
 	[ 'vscode', 'VS Code', __( 'editor', 'flareo' ) ],
 	[ 'cli', 'WP-CLI', __( 'local sites', 'flareo' ) ],
 ];
@@ -242,13 +243,14 @@ export function ConnectPicker( { platform, onPick, name }: { platform: Platform;
 		<fieldset className="field">
 			<legend className="field__label">{ __( 'Pick your app', 'flareo' ) }</legend>
 			<div className="platforms" role="radiogroup" aria-label={ __( 'Pick your app', 'flareo' ) }>
-				{ PLATFORMS.map( ( [ id, label, kind ] ) => (
+				{ PLATFORMS.map( ( [ id, label, kind, was ] ) => (
 					<label key={ id } className={ `platform${ platform === id ? ' is-on' : '' }` } data-platform={ id }>
 						<input className="platform__input" type="radio" name={ name } checked={ platform === id } onChange={ () => onPick( id ) } />
 						<PlatformMark id={ id } />
 						<span className="platform__text">
 							<span className="platform__name">{ label }</span>
 							<small>{ kind }</small>
+							{ was && <small>{ was }</small> }
 						</span>
 					</label>
 				) ) }
