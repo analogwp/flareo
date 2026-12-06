@@ -83,7 +83,7 @@ test( 'Other plugins\' abilities: off hides the list and keeps the choices; empt
 test( 'MCP Server off: an off card instead of the list, no other-plugins block, and no module requests @mobile', async ( { page } ) => {
 	await open( page, '&mcp=off' );
 	await expect( page.getByRole( 'heading', { name: 'MCP Server is turned off' } ) ).toBeVisible();
-	await expect( page.getByText( 'Turn on MCP Server to see and use abilities.' ) ).toBeVisible();
+	await expect( page.getByText( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.' ) ).toBeVisible();
 	await expect( table( page ) ).toHaveCount( 0 );
 	await expect( others( page ) ).toHaveCount( 0 );
 	expect( ( await calls( page ) ).filter( ( c ) => c.path.includes( '/admin/mcp' ) || c.path.includes( '/context/abilities' ) ) ).toEqual( [] );

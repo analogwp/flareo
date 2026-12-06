@@ -75,7 +75,7 @@ export function ContextScreen() {
 					<p className="page-header__lead">{ __( 'What AI can do on this site, and the access each ability needs. Connected apps only ever see the abilities their access allows.', 'flareo' ) }</p>
 				</header>
 				{ ! mcpOn() ? (
-					<McpOff body={ __( 'Turn on MCP Server to see and use abilities. Abilities are what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />
+					<McpOff body={ __( 'Turn on MCP Server to see and use abilities: what your AI apps can do on this site, at the access you give each app.', 'flareo' ) } />
 				) : (
 				<section className="card" aria-labelledby="flareo-abilities-title">
 					<div className="card__header card__header--stacked">
