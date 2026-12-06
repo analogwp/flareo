@@ -385,10 +385,10 @@ final class Tools {
 	 * Whether this connection may use a class: a connecting user, and the app's scope for that class
 	 * (Permanent without Edit is a valid grant: it reaches only the permanent abilities).
 	 *
-	 * @param string $class view|edit|permanent.
+	 * @param string $kind view|edit|permanent.
 	 */
-	public static function can( string $class ): bool {
-		return isset( self::SCOPE[ $class ] ) && current_user_can( Caps::CONNECT ) && in_array( self::SCOPE[ $class ], Context::scopes(), true );
+	public static function can( string $kind ): bool {
+		return isset( self::SCOPE[ $kind ] ) && current_user_can( Caps::CONNECT ) && in_array( self::SCOPE[ $kind ], Context::scopes(), true );
 	}
 
 	/**
