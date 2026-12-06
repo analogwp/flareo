@@ -134,4 +134,16 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'MCP Server is turned off', $html );
 		$this->assertStringContainsString( 'configuration keeps it off', $html );
 	}
+
+	/**
+	 * PR 5: with the chatbot on and MCP off, none of the chatbot's abilities is registered.
+	 */
+	public function test_no_chatbot_abilities(): void {
+		$this->assertTrue( Features::loaded( 'chatbot' ) );
+		$this->assertFalse( class_exists( 'P21\\Flareo\\Mcp\\Tools\\Chatbot_Tools', false ) );
+		if ( ! function_exists( 'wp_get_abilities' ) ) {
+			$this->markTestSkipped( 'No abilities API.' );
+		}
+		$this->assertEmpty( preg_grep( '#^flareo/#', array_map( static fn( $a ) => $a->get_name(), wp_get_abilities() ) ) );
+	}
 }
