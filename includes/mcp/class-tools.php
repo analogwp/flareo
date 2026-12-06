@@ -847,6 +847,9 @@ final class Tools {
 		if ( null === $def || null === $def['undo'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Permanent: can\'t undo.', 'flareo' ), array( 'status' => 400 ) );
 		}
+		if ( is_array( $row['before_data'] ) && isset( $row['before_data']['_too_large'] ) ) {
+			return new \WP_Error( 'not_undoable', __( 'The earlier version was too large to keep in the change log, so it can\'t be put back from here. Use the post\'s revisions.', 'flareo' ), array( 'status' => 400 ) );
+		}
 		$done = call_user_func( $def['undo'], $row, $force );
 		if ( is_wp_error( $done ) ) {
 			return $done;

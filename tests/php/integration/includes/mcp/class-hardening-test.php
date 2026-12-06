@@ -110,5 +110,42 @@ final class Mcp_Hardening_Test extends Integration_Test_Case {
 		$this->assertSame( $placed, Self_Test::place_block( $placed ), 'running it again changes nothing' );
 		$this->assertSame( 1, substr_count( $placed, 'E=HTTP_AUTHORIZATION' ) );
 		$this->assertStringStartsWith( '# BEGIN ' . Self_Test::MARKER, Self_Test::place_block( '' ) );
+
+		$this->assertFalse( Self_Test::needs_block( $placed ), 'in place: nothing to do' );
+		$old = $wp . "\n# BEGIN " . Self_Test::MARKER . "\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n# END " . Self_Test::MARKER . "\n";
+		$this->assertTrue( Self_Test::needs_block( $old ), 'an older Flareo block below WordPress\'s is moved' );
+		$this->assertFalse( Self_Test::needs_block( "SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n" . $wp ), 'someone else passes it on already' );
+	}
+
+	public function test_a_run_that_never_finished_is_failed_after_an_hour(): void {
+		$id = Changes::add(
+			array(
+				'ability' => 'flareo/post-delete',
+				'summary' => 'x',
+				'status'  => Changes::PENDING,
+			)
+		);
+		Changes::transition( $id, Changes::PENDING, Changes::RUNNING );
+		global $wpdb;
+		$wpdb->update( Schema::changes(), array( 'updated_at' => gmdate( 'Y-m-d H:i:s', time() - 2 * HOUR_IN_SECONDS ) ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		Changes::expire();
+		$this->assertSame( Changes::FAILED, Changes::get( $id )['status'] );
+	}
+
+	public function test_undo_refuses_a_before_too_large_to_keep(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$post = self::factory()->post->create();
+		$id   = Changes::add(
+			array(
+				'ability'     => 'flareo/post-update',
+				'object_type' => 'post',
+				'object_id'   => $post,
+				'summary'     => 'x',
+				'before'      => array( 'content' => str_repeat( 'a', 2 * MB_IN_BYTES ) ),
+				'after'       => array( 'title' => 'y' ),
+			)
+		);
+		$this->assertArrayHasKey( '_too_large', Changes::get( $id )['before_data'] );
+		$this->assertSame( 'not_undoable', Tools::undo( $id, true )->get_error_code(), 'even Undo anyway: it would write the marker back' );
 	}
 }
