@@ -325,7 +325,7 @@ function ConnectionRows( { info, conn, setConn }: { info: ProviderInfo; conn: Co
 					width="wide"
 					label={ __( 'Service', 'flareo' ) }
 					value={ conn.preset }
-					placeholder={ __( 'Choose a service…', 'flareo' ) }
+					placeholder={ __( 'Choose a service', 'flareo' ) }
 					onChange={ ( v ) => {
 						const p = presets.find( ( x ) => x.id === v );
 						change( { preset: v, base_url: p ? p.base_url : conn.base_url } );

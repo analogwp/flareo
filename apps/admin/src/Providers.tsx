@@ -77,7 +77,7 @@ export function ProviderPicker( { data, s, set, streamTest }: { data: SettingsRe
 						width="wide"
 						label={ __( 'Provider', 'flareo' ) }
 						value={ provider }
-						placeholder={ __( 'Choose a provider…', 'flareo' ) }
+						placeholder={ __( 'Choose a provider', 'flareo' ) }
 						onChange={ ( v ) => set( 'provider', v as Settings[ 'provider' ] ) }
 						options={ [
 							...offered.map( ( p ) => ( { value: p.id, label: PROVIDER_LABELS[ p.id ] } ) ),
@@ -152,7 +152,7 @@ function CompatibleModel( { info, s, set }: { info?: ProviderInfo; s: Settings; 
 				allowCustom
 				label={ __( 'Model', 'flareo' ) }
 				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
-				placeholder={ __( 'Choose a model…', 'flareo' ) }
+				placeholder={ __( 'Choose a model', 'flareo' ) }
 				value={ c.model }
 				onChange={ ( v ) => set( 'compatible', { model: v.trim() } as Settings[ 'compatible' ] ) }
 				options={ modelOptions( models.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) }

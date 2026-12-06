@@ -4,10 +4,12 @@
  * and id anywhere, ignoring case and accents, and highlights the match. Model lists group by vendor and show the id
  * and context. Windowed past 100 rows (OpenRouter lists hundreds). WAI-ARIA: the trigger is a button that opens a
  * listbox; the search field is a combobox over it (aria-activedescendant), with the result count in a live region.
- * ≤ 600 px the list is a bottom sheet (CSS). No dependency.
+ * ≤ 600 px the list is a bottom sheet with the field's name and Close. DSGN design/select/select-spec.md; SMM 18 §7.
+ * No dependency.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { Icon } from './ui';
 
 export interface SelectOption {
 	value: string;
@@ -44,10 +46,11 @@ interface Props {
 
 const SEARCH_FROM = 8;
 const WINDOW_FROM = 100;
-const ROW = 36;
-const ROW_TALL = 52;
-const HEAD = 30;
+/** Fixed row heights (DSGN), so windowing can compute offsets: one line, with the id line, group header; then the sheet's (touch). */
+const ROWS = { row: 36, tall: 48, head: 28 };
+const SHEET_ROWS = { row: 44, tall: 56, head: 32 };
 const VIEW = 320;
+const SHEET = '(max-width: 600px)';
 
 /** Lowercased, accents off: "Café" → "cafe". */
 const fold = ( s: string ) => s.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase();
@@ -76,17 +79,17 @@ function mark( text: string, q: string ): ReactNode {
 	);
 }
 
-/** "128K context", "1M context". */
+/** "128K context", "1M context": rounded down (SMM). */
 export function contextNote( tokens?: number ): string {
 	if ( ! tokens ) return '';
 	return tokens >= 1e6
-		? /* translators: %s: millions of tokens. */ sprintf( __( '%sM context', 'flareo' ), String( Math.round( tokens / 1e5 ) / 10 ) )
-		: /* translators: %s: thousands of tokens. */ sprintf( __( '%sK context', 'flareo' ), String( Math.round( tokens / 1e3 ) ) );
+		? /* translators: %s: millions of tokens. */ sprintf( __( '%sM context', 'flareo' ), String( Math.floor( tokens / 1e5 ) / 10 ) )
+		: /* translators: %s: thousands of tokens. */ sprintf( __( '%sK context', 'flareo' ), String( Math.floor( tokens / 1e3 ) ) );
 }
 
 type Row = { kind: 'head'; label: string } | { kind: 'opt'; opt: SelectOption; i: number } | { kind: 'custom'; value: string };
 
-export function Select( { id, value, options, onChange, label, ariaLabel, describedBy, invalid, disabled, placeholder, searchPlaceholder, allowCustom, width, className = '' }: Props ) {
+export function Select( { id, value, options: given, onChange, label, ariaLabel, describedBy, invalid, disabled, placeholder, searchPlaceholder, allowCustom, width, className = '' }: Props ) {
 	const uid = useId();
 	const listId = `${ uid }-list`;
 	const [ open, setOpen ] = useState( false );
@@ -94,12 +97,20 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	const [ active, setActive ] = useState( -1 );
 	const [ up, setUp ] = useState( false );
 	const [ top, setTop ] = useState( 0 );
+	const [ sheet, setSheet ] = useState( false );
+	const [ said, setSaid ] = useState( '' );
 	const trigger = useRef< HTMLButtonElement >( null );
 	const box = useRef< HTMLDivElement >( null );
 	const list = useRef< HTMLDivElement >( null );
 	const search = useRef< HTMLInputElement >( null );
 	const typed = useRef( { text: '', at: 0 } );
+	// A saved id that isn't listed (compatible providers) shows under "Other", chosen, so it can be seen and changed.
+	const options = useMemo(
+		() => ( allowCustom && value && ! given.some( ( o ) => o.value === value ) ? [ ...given, { value, label: value, id: value, group: given.some( ( o ) => o.group ) ? __( 'Other', 'flareo' ) : undefined } ] : given ),
+		[ given, value, allowCustom ]
+	);
 	const searchable = options.length > SEARCH_FROM || !! allowCustom;
+	const H = sheet ? SHEET_ROWS : ROWS;
 	const tall = options.some( ( o ) => o.id || o.meta );
 
 	const keys = useMemo( () => options.map( ( o ) => fold( `${ o.label } ${ o.id ?? '' } ${ o.value }` ) ), [ options ] );
@@ -130,13 +141,13 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	const hitCount = rows.filter( ( r ) => r.kind === 'opt' ).length;
 
 	// Row offsets, for windowing and scrolling the active row into view.
-	const height = ( r: Row ) => ( r.kind === 'head' ? HEAD : tall && r.kind === 'opt' ? ROW_TALL : ROW );
+	const height = ( r: Row ) => ( r.kind === 'head' ? H.head : tall && r.kind === 'opt' ? H.tall : H.row );
 	const offsets = useMemo( () => {
 		const o = [ 0 ];
 		for ( const r of rows ) o.push( o[ o.length - 1 ] + height( r ) );
 		return o;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ rows, tall ] );
+	}, [ rows, tall, sheet ] );
 	const total = offsets[ offsets.length - 1 ];
 	const windowed = rows.length > WINDOW_FROM;
 	let first = 0;
@@ -151,15 +162,20 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	const show = ( k: number ) => {
 		const el = list.current;
 		if ( ! el || k < 0 ) return;
-		if ( offsets[ k ] < el.scrollTop ) el.scrollTop = offsets[ k ] - ( k > 0 && rows[ k - 1 ].kind === 'head' ? HEAD : 0 );
+		if ( offsets[ k ] < el.scrollTop ) el.scrollTop = offsets[ k ] - ( k > 0 && rows[ k - 1 ].kind === 'head' ? H.head : 0 );
 		else if ( offsets[ k + 1 ] > el.scrollTop + el.clientHeight ) el.scrollTop = offsets[ k + 1 ] - el.clientHeight;
 		setTop( el.scrollTop );
 	};
-	const openList = () => {
+	const fromEnd = useRef( false );
+	/** Opens it; `seed` starts the search with a typed key, `atEnd` opens on the last row (↑). */
+	const openList = ( seed = '', atEnd = false ) => {
 		if ( disabled ) return;
 		const r = trigger.current?.getBoundingClientRect();
-		setUp( !! r && window.innerHeight - r.bottom < VIEW + 60 && r.top > window.innerHeight - r.bottom );
-		setQuery( '' );
+		// Flip above when there's less than 240 px below (DSGN) and more room above.
+		setUp( !! r && window.innerHeight - r.bottom < 240 && r.top > window.innerHeight - r.bottom );
+		setSheet( window.matchMedia?.( SHEET ).matches ?? false );
+		fromEnd.current = atEnd;
+		setQuery( seed );
 		setOpen( true );
 	};
 	const close = ( focus = true ) => {
@@ -176,12 +192,21 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	// On open: focus the search field (or the list) and show the chosen row.
 	useLayoutEffect( () => {
 		if ( ! open ) return;
-		const k = selectedRow >= 0 ? selectedRow : picks[ 0 ] ?? -1;
+		const k = ( query ? picks[ 0 ] : fromEnd.current ? picks[ picks.length - 1 ] : selectedRow >= 0 ? selectedRow : picks[ 0 ] ) ?? -1;
 		setActive( k );
 		( searchable ? search.current : list.current )?.focus();
 		show( k );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ open ] );
+	// The sheet locks the page behind it.
+	useEffect( () => {
+		if ( ! open || ! sheet ) return;
+		const was = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		return () => {
+			document.body.style.overflow = was;
+		};
+	}, [ open, sheet ] );
 	// A new search starts at the first match.
 	useEffect( () => {
 		if ( ! open ) return;
@@ -207,7 +232,7 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	};
 	const onListKey = ( e: KeyboardEvent ) => {
 		const at = picks.indexOf( active );
-		const page = Math.max( 1, Math.floor( VIEW / ( tall ? ROW_TALL : ROW ) ) - 1 );
+		const page = 10; // DSGN: PageUp/PageDown move 10
 		const step: Record< string, () => void > = {
 			ArrowDown: () => move( at + 1 ),
 			ArrowUp: () => move( at - 1 ),
@@ -228,10 +253,16 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	const onTriggerKey = ( e: KeyboardEvent ) => {
 		if ( [ 'ArrowDown', 'ArrowUp', 'Enter', ' ' ].includes( e.key ) ) {
 			e.preventDefault();
-			openList();
+			openList( '', e.key === 'ArrowUp' && ! e.altKey );
 			return;
 		}
 		if ( e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey ) return;
+		// With a search field, a typed key opens it and starts the search.
+		if ( searchable ) {
+			e.preventDefault();
+			openList( e.key );
+			return;
+		}
 		const now = Date.now();
 		typed.current = { text: ( now - typed.current.at < 600 ? typed.current.text : '' ) + fold( e.key ), at: now };
 		const from = options.findIndex( ( o ) => o.value === value );
@@ -241,10 +272,16 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 	};
 
 	const current = options.find( ( o ) => o.value === value );
+	const shownId = current?.id && current.id !== current.label ? current.id : '';
 	const optId = ( k: number ) => `${ uid }-o${ k }`;
 	const count = hitCount
 		? /* translators: %s: number of results. */ sprintf( _n( '%s result', '%s results', hitCount, 'flareo' ), String( hitCount ) )
 		: __( 'No matches', 'flareo' );
+	// The live count speaks after a 300 ms typing pause.
+	useEffect( () => {
+		const t = window.setTimeout( () => setSaid( query ? count : '' ), 300 );
+		return () => window.clearTimeout( t );
+	}, [ query, count ] );
 
 	return (
 		<div ref={ box } className={ `select${ width ? ` select--${ width }` : '' }${ open ? ' is-open' : '' } ${ className }`.trim() }>
@@ -264,13 +301,24 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 				onClick={ () => ( open ? close() : openList() ) }
 				onKeyDown={ onTriggerKey }
 			>
-				<span className={ `select__value${ current || value ? '' : ' is-placeholder' }` }>{ current?.label ?? ( value || placeholder || '' ) }</span>
+				<span className={ `select__value${ current || value ? '' : ' is-placeholder' }` } title={ current ? [ current.label, shownId ].filter( Boolean ).join( ' ' ) : undefined }>
+					{ current?.label ?? ( value || placeholder || __( 'Choose an option', 'flareo' ) ) }
+					{ shownId && <span className="select__id">{ shownId }</span> }
+				</span>
 				<span className="select__chevron" aria-hidden="true" />
 			</button>
 			{ open && (
 				<>
 					<div className="select__scrim" aria-hidden="true" onMouseDown={ () => close() } />
-					<div className={ `select__popover${ up ? ' select__popover--up' : '' }` }>
+					<div className={ `select__popover${ up ? ' select__popover--up' : '' }${ sheet ? ' select__popover--sheet' : '' }` }>
+						{ sheet && (
+							<div className="select__sheet-head">
+								<span className="select__sheet-title">{ label }</span>
+								<button className="drawer__close" type="button" aria-label={ __( 'Close', 'flareo' ) } onClick={ () => close() }>
+									<Icon name="x" size="md" />
+								</button>
+							</div>
+						) }
 						{ searchable && (
 							<div className="select__search-row">
 								<input
@@ -292,7 +340,7 @@ export function Select( { id, value, options, onChange, label, ariaLabel, descri
 									onKeyDown={ onListKey }
 								/>
 								<span className="screen-reader-text" role="status" aria-live="polite">
-									{ query ? count : '' }
+									{ said }
 								</span>
 							</div>
 						) }
