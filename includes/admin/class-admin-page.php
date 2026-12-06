@@ -50,6 +50,9 @@ final class Admin_Page {
 	 */
 	private static array $screens = array();
 
+	/** The MCP Server page's tabs (?tab=); no tab is Connect. */
+	public const MCP_TABS = array( 'connect', 'approvals', 'changes' );
+
 	/**
 	 * Hooks.
 	 */
@@ -99,7 +102,7 @@ final class Admin_Page {
 	 */
 	public static function menu(): void {
 		// 1.0: every screen is manage_options (contract C2, audit L2), as the REST routes behind them.
-		add_menu_page(
+		self::$screens['mcp'] = (string) add_menu_page(
 			__( 'Flareo AI', 'flareo' ),
 			__( 'Flareo AI', 'flareo' ),
 			'manage_options',
@@ -108,11 +111,15 @@ final class Admin_Page {
 			Bot_Icon::menu_icon(), // The Flareo AI mark, tinted by wp-admin.
 			81
 		);
+		// D9: after a new activation, the first visit here (the opt-in answered) goes to Setup once.
+		add_action( 'load-' . self::$screens['mcp'], array( Setup::class, 'maybe_redirect' ) );
 		add_submenu_page( self::SLUG, __( 'MCP Server', 'flareo' ), __( 'MCP Server', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
 		self::$screens['chatbot']   = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
 		self::$screens['providers'] = (string) add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
+		// Setup (D9): a page of its own, out of the menu.
+		self::$screens['setup'] = (string) add_submenu_page( '', __( 'Set up Flareo AI', 'flareo' ), '', 'manage_options', self::SETUP, array( self::class, 'render_setup' ) );
 		// Hidden pages (D10, D12): no menu item, the same capability. Each redirects before any output.
-		foreach ( array( self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
+		foreach ( array( self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
 			$hook = add_submenu_page( '', __( 'Flareo AI', 'flareo' ), '', 'manage_options', $hidden, '__return_null' );
 			if ( is_string( $hook ) ) {
 				add_action( 'load-' . $hook, array( self::class, 'redirect_hidden' ) );
@@ -122,7 +129,7 @@ final class Admin_Page {
 
 	/**
 	 * Where a hidden page goes: Knowledge and Conversations to their AI Chatbot tab (other query args kept;
-	 * a conversation's #/<uuid> stays in the browser), Setup to the chatbot's setup until the wizard (D9).
+	 * a conversation's #/<uuid> stays in the browser).
 	 */
 	public static function redirect_hidden(): void {
 		wp_safe_redirect( self::hidden_target() );
@@ -145,25 +152,41 @@ final class Admin_Page {
 		return match ( $page ) {
 			self::KNOWLEDGE     => self::url( self::CHATBOT, 'knowledge', $args ),
 			self::CONVERSATIONS => self::url( self::CHATBOT, 'conversations', $args ),
-			default             => self::url( self::CHATBOT, '', $args ) . '#setup',
+			default             => self::url( self::CHATBOT, '', $args ),
 		};
 	}
 
 	/**
-	 * MCP Server (the top level). Its screen arrives with the MCP module (PR 4); until then, the way to the
-	 * other pages. Also forwards the 1.0 Settings hashes (#chat-box, #agent, #human, #setup) from links in
+	 * The MCP Server page's tab, from ?tab=: connect|approvals|changes.
+	 */
+	public static function mcp_tab(): string {
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which tab to show; no action.
+		return in_array( $tab, self::MCP_TABS, true ) ? $tab : 'connect';
+	}
+
+	/**
+	 * MCP Server (the top level): the app's MCP screen, its tab from ?tab= (Approvals links carry
+	 * #request-{id}). Also forwards the 1.0 Settings hashes (#chat-box, #agent, #human, #setup) from links in
 	 * sent emails and bookmarks: kept for at least 1.1 and 1.2 (remove no earlier than 1.3).
 	 */
 	public static function render_mcp(): void {
 		self::legacy_hash_forward();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
 		if ( ! Features::loaded( 'mcp' ) ) {
 			self::render_off( 'mcp', __( 'MCP Server', 'flareo' ), self::SLUG );
 			return;
 		}
-		echo '<div class="wrap flareo-mcp"><h1>' . esc_html__( 'MCP Server', 'flareo' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Connect your own AI app to this site. This screen arrives with the MCP module.', 'flareo' ) . '</p>';
-		echo '<p><a class="button" href="' . esc_url( self::url( self::CHATBOT ) ) . '">' . esc_html__( 'AI Chatbot', 'flareo' ) . '</a> ';
-		echo '<a class="button" href="' . esc_url( self::url( self::PROVIDERS ) ) . '">' . esc_html__( 'AI API Provider', 'flareo' ) . '</a></p></div>';
+		$tab = self::mcp_tab();
+		printf(
+			'<div class="wrap"><hr class="wp-header-end">%4$s<div id="flareo-admin" data-screen="mcp" data-tab="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
+			esc_attr( $tab ),
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'mcp', $tab ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
+			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		);
+		self::frame_script();
 	}
 
 	/**
@@ -190,6 +213,29 @@ final class Admin_Page {
 		printf(
 			'<div class="wrap"><hr class="wp-header-end">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
 			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'providers' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
+			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		);
+		self::frame_script();
+	}
+
+	/** The Setup wizard's steps (?step=); none is the first. */
+	public static function setup_step(): string {
+		$step = isset( $_GET['step'] ) && is_string( $_GET['step'] ) ? sanitize_key( wp_unslash( $_GET['step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which step to show; no action.
+		return in_array( $step, Setup::STEPS, true ) ? $step : Setup::STEPS[0];
+	}
+
+	/**
+	 * Setup (D9, onboarding-spec §2): the wizard, Core, whatever the modules' state.
+	 */
+	public static function render_setup(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
+		printf(
+			'<div class="wrap"><hr class="wp-header-end">%4$s<div id="flareo-admin" data-screen="setup" data-step="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
+			esc_attr( self::setup_step() ),
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'setup' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
 			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		);
@@ -284,9 +330,10 @@ final class Admin_Page {
 	 * The frame the app draws, with Alpha skeleton rows where the content goes: the Flareo AI header, the screen's
 	 * title and, on Settings, the tabs and the side panel. Escaped.
 	 *
-	 * @param string $screen settings|knowledge|conversations.
+	 * @param string $screen settings|knowledge|conversations|providers|mcp.
+	 * @param string $tab    The MCP Server page's tab (mcp only).
 	 */
-	public static function skeleton( string $screen ): string {
+	public static function skeleton( string $screen, string $tab = '' ): string {
 		$rows   = static function ( int $n, string $label ): string {
 			$widths = array( '', ' skeleton__line--half', '', ' skeleton__line--third', '' );
 			$out    = '';
@@ -330,6 +377,26 @@ final class Admin_Page {
 				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
 				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 			return '<div class="flareo-admin">' . $header . $body . '</div>'; // Not the AI Chatbot page: no page tabs.
+		} elseif ( 'setup' === $screen ) {
+			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+				. $title( __( 'Set up Flareo AI', 'flareo' ), __( 'Choose what Flareo AI does on this site. You can change everything later.', 'flareo' ) )
+				. '<div class="card__body">' . $rows( 6, __( 'Loading setup', 'flareo' ) ) . '</div></section></div>';
+			return '<div class="flareo-admin">' . $header . $body . '</div>'; // No page tabs.
+		} elseif ( 'mcp' === $screen ) {
+			$tabs = array(
+				'connect'   => __( 'Connect', 'flareo' ),
+				'approvals' => __( 'Approvals', 'flareo' ),
+				'changes'   => __( 'Change log', 'flareo' ),
+			);
+			$tab  = isset( $tabs[ $tab ] ) ? $tab : 'connect';
+			$nav  = '';
+			foreach ( $tabs as $id => $label ) {
+				$nav .= '<span class="tabs__tab' . ( $id === $tab ? ' tabs__tab--current' : '' ) . '">' . esc_html( $label ) . '</span>';
+			}
+			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+				. $title( __( 'MCP Server', 'flareo' ), __( 'Connect your own AI app to this site. Every change is logged; permanent ones wait for your approval.', 'flareo' ) )
+				. '<div class="card__body">' . $rows( 6, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
+			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
 		} else {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
 				. $title( __( 'Conversations', 'flareo' ), __( 'Read-only transcripts.', 'flareo' ) )
@@ -378,10 +445,11 @@ final class Admin_Page {
 	 * The REST paths a screen requests as soon as it starts, exactly as the app asks for them (query keys in
 	 * any order: apiFetch normalises both sides).
 	 *
-	 * @param string $screen settings|knowledge|conversations.
+	 * @param string $screen settings|knowledge|conversations|providers|mcp.
+	 * @param string $tab    The MCP Server page's tab (mcp only).
 	 * @return list<string>
 	 */
-	public static function preload_paths( string $screen ): array {
+	public static function preload_paths( string $screen, string $tab = '' ): array {
 		switch ( $screen ) {
 			case 'settings':
 				// The provider list (Connection) and the 30-day usage report (Pricing and cost) load with the screen.
@@ -397,6 +465,19 @@ final class Admin_Page {
 				return array( '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' );
 			case 'providers':
 				return array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' );
+			case 'setup':
+				return Features::loaded( 'mcp' )
+					? array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' )
+					: array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers' );
+			case 'mcp':
+				return array(
+					'/p21-flareo/v1/admin/mcp',
+					match ( $tab ) {
+						'approvals' => '/p21-flareo/v1/admin/mcp/approvals',
+						'changes'   => '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=',
+						default     => '/p21-flareo/v1/admin/mcp/apps',
+					},
+				);
 		}
 		return array();
 	}
@@ -407,8 +488,14 @@ final class Admin_Page {
 	 * @param string $hook Screen hook suffix.
 	 */
 	public static function enqueue( $hook ): void {
+		$tab = '';
 		if ( ( self::$screens['providers'] ?? '' ) === $hook ) {
 			$screen = 'providers'; // Core (D12): whatever the chatbot's state.
+		} elseif ( ( self::$screens['setup'] ?? '' ) === $hook ) {
+			$screen = 'setup'; // Core (D9): whatever the modules' state.
+		} elseif ( ( self::$screens['mcp'] ?? '' ) === $hook && Features::loaded( 'mcp' ) ) {
+			$screen = 'mcp'; // The MCP module's screen; its off-state page needs no assets.
+			$tab    = self::mcp_tab();
 		} elseif ( ( self::$screens['chatbot'] ?? '' ) === $hook && Features::loaded( 'chatbot' ) ) {
 			$screen = self::screen();
 		} else {
@@ -434,7 +521,7 @@ final class Admin_Page {
 		wp_set_script_translations( 'flareo-admin', 'flareo', P21_FLAREO_DIR . '/languages' );
 		// 0.2.5: the screen's first requests are answered from the page (WordPress's own preloading, as the block
 		// editor does), so the app draws real content with no extra round trip, which boots WordPress again.
-		$preload = self::preload_paths( $screen );
+		$preload = self::preload_paths( $screen, $tab );
 		if ( $preload ) {
 			wp_add_inline_script(
 				'wp-api-fetch',
@@ -447,6 +534,7 @@ final class Admin_Page {
 			'window.FlareoAdmin=' . wp_json_encode(
 				array(
 					'canManage'  => current_user_can( 'manage_options' ),
+					'userLogin'  => wp_get_current_user()->user_login, // MCP Server's WP-CLI step: wp mcp-adapter serve --user=<login>.
 					'adminUrl'   => admin_url( 'admin.php' ),
 					'homeUrl'    => home_url( '/' ),
 					'restRoot'   => esc_url_raw( rest_url( 'p21-flareo/v1/' ) ),

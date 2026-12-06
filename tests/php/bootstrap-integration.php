@@ -39,6 +39,16 @@ tests_add_filter(
 		if ( ! has_filter( 'pre_http_request' ) ) {
 			require_once dirname( __DIR__ ) . '/env/mu-plugins/flareo-tests-http.php';
 		}
+		// tests/php/adapter: the real WordPress.org MCP Adapter, loaded as a plugin before Flareo
+		// (npm run test:adapter fetches it into tests/.cache/mcp-adapter).
+		if ( getenv( 'FLAREO_TESTS_MCP_ADAPTER' ) ) {
+			$p21_flareo_adapter = dirname( __DIR__ ) . '/.cache/mcp-adapter/mcp-adapter.php';
+			if ( ! file_exists( $p21_flareo_adapter ) ) {
+				echo 'The MCP Adapter is missing: run npm run test:adapter:fetch.' . PHP_EOL; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI.
+				exit( 1 );
+			}
+			require_once $p21_flareo_adapter;
+		}
 		require_once dirname( __DIR__, 2 ) . '/flareo.php';
 	}
 );

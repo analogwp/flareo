@@ -75,6 +75,18 @@ final class Features {
 			'includes/modules/class-chatbot.php',
 		),
 		'mcp'     => array(
+			'includes/mcp/class-mask.php',
+			'includes/mcp/class-context.php',
+			'includes/mcp/class-changes.php',
+			'includes/mcp/class-caps.php',
+			'includes/mcp/class-oauth.php',
+			'includes/mcp/class-consent.php',
+			'includes/mcp/class-approvals.php',
+			'includes/mcp/class-tools.php',
+			'includes/mcp/class-gateway.php',
+			'includes/mcp/class-server.php',
+			'includes/mcp/class-self-test.php',
+			'includes/mcp/class-rest-controller.php',
 			'includes/modules/class-mcp.php',
 		),
 	);
@@ -87,6 +99,7 @@ final class Features {
 	 */
 	public const CRONS = array(
 		'chatbot' => array( 'p21_flareo_refresh_avatars', 'p21_flareo_refresh_avatars_soon', 'p21_flareo_rebuild_corpus' ),
+		'mcp'     => array( 'p21_flareo_mcp_changes_daily', 'p21_flareo_mcp_grants_daily' ),
 	);
 
 	/**

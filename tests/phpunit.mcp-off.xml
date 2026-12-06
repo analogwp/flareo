@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- The plugin loaded with the MCP Server off (FLAREO_TESTS_MODULES_OFF=mcp), with the
+     real MCP Adapter loaded, so "no endpoint" means Flareo kept it off. Run with `npm run test:int:off`:
+     first everything but the uninstall group, then the uninstall group alone, because it drops the tables. -->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="php/bootstrap-integration.php"
+	cacheResultFile=".results/mcp-off.cache"
+	colors="true"
+	executionOrder="random"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
+	convertDeprecationsToExceptions="true"
+>
+	<testsuites>
+		<testsuite name="mcp-off">
+			<directory suffix="-test.php">php/mcp-off</directory>
+		</testsuite>
+	</testsuites>
+	<groups>
+		<exclude>
+			<group>uninstall</group>
+		</exclude>
+	</groups>
+	<logging>
+		<junit outputFile=".results/mcp-off.xml"/>
+	</logging>
+</phpunit>

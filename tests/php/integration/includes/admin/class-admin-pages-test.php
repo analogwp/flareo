@@ -11,6 +11,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Tests\Integration;
 
 use P21\Flareo\Admin\Admin_Page;
+use P21\Flareo\Admin\Setup;
 use P21\Flareo\Plugin;
 use P21\Flareo\Tests\Support\Integration_Test_Case;
 
@@ -66,7 +67,9 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		global $submenu;
 		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::PROVIDERS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
 		$this->assertSame( array( 'MCP Server', 'AI Chatbot', 'AI API Provider' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
-		foreach ( array( Admin_Page::SETUP, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $hidden ) {
+		$this->assertNotFalse( has_action( 'load-toplevel_page_' . Admin_Page::SLUG, array( Setup::class, 'maybe_redirect' ) ), 'D9: the one-time trip to Setup' );
+		$this->assertFalse( has_action( 'load-' . get_plugin_page_hookname( Admin_Page::SETUP, '' ), array( Admin_Page::class, 'redirect_hidden' ) ), 'Setup is a page of its own now' );
+		foreach ( array( Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $hidden ) {
 			$hook = get_plugin_page_hookname( $hidden, '' );
 			$this->assertNotFalse( has_action( 'load-' . $hook, array( Admin_Page::class, 'redirect_hidden' ) ), $hidden . ' redirects before any output' );
 			$this->assertTrue( user_can( get_current_user_id(), 'manage_options' ) );
@@ -82,8 +85,6 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		$this->assertSame( admin_url( 'admin.php?page=flareo-chatbot&tab=knowledge&edit=42' ), Admin_Page::hidden_target() );
 		$_GET = array( 'page' => Admin_Page::CONVERSATIONS );
 		$this->assertSame( admin_url( 'admin.php?page=flareo-chatbot&tab=conversations' ), Admin_Page::hidden_target(), 'a mailed #/<uuid> stays in the browser' );
-		$_GET = array( 'page' => Admin_Page::SETUP );
-		$this->assertSame( admin_url( 'admin.php?page=flareo-chatbot' ) . '#setup', Admin_Page::hidden_target() );
 		$_GET = array(
 			'page'  => Admin_Page::KNOWLEDGE,
 			'evil'  => array( 'x' ),
@@ -104,7 +105,7 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 			}
 		);
 		try {
-			foreach ( array( Admin_Page::SETUP, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $hidden ) {
+			foreach ( array( Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ) as $hidden ) {
 				$plugin_page = $hidden; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$pagenow     = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$title       = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -158,12 +159,20 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'MCP Server', $html );
 	}
 
-	public function test_the_app_loads_on_ai_chatbot_and_ai_api_provider_only(): void {
+	public function test_the_app_loads_on_the_plugin_pages_only(): void {
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh registry.
 		try {
-			Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
-			$this->assertFalse( wp_script_is( 'flareo-admin', 'registered' ), 'MCP Server: not yet (PR 4)' );
+			foreach ( array( 'index.php', 'edit.php', 'options-general.php', 'admin_page_' . Admin_Page::KNOWLEDGE ) as $other ) {
+				Admin_Page::enqueue( $other );
+				$this->assertFalse( wp_script_is( 'flareo-admin', 'registered' ), $other );
+			}
 			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+				Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'MCP Server (the module is on)' );
+				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::SETUP, '' ) );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'Setup (D9, Core)' );
+				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::PROVIDERS, Admin_Page::SLUG ) );
 				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'AI API Provider (D12, Core)' );
 				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

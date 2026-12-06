@@ -77,9 +77,9 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 	public function test_no_assets_blocks_or_shortcode(): void {
 		do_action( 'init' );
 		do_action( 'wp_enqueue_scripts' );
-		set_current_screen( 'toplevel_page_' . Admin_Page::SLUG );
+		// The AI Chatbot page only: MCP Server (on here) and AI API Provider load the app for their own screens.
+		set_current_screen( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		do_action( 'admin_menu' );
-		do_action( 'admin_enqueue_scripts', 'toplevel_page_' . Admin_Page::SLUG );
 		do_action( 'admin_enqueue_scripts', get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		foreach ( array( wp_scripts(), wp_styles() ) as $deps ) {
 			foreach ( array_keys( $deps->registered ) as $handle ) {

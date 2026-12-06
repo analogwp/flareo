@@ -271,6 +271,26 @@ final class Features_Test extends Integration_Test_Case {
 	}
 
 	/**
+	 * The same guard for the MCP Server (D11, PR 4a): every file in includes/mcp/ is in
+	 * Features::FILES['mcp']; its two Core files (the settings, the default-server filter) are not.
+	 */
+	public function test_mcp_folders_are_all_in_the_module(): void {
+		$owned = Features::FILES['mcp'];
+		$found = (array) glob( P21_FLAREO_DIR . '/includes/mcp/*.php' );
+		$this->assertNotEmpty( $found );
+		foreach ( $found as $file ) {
+			$this->assertContains( 'includes/mcp/' . basename( (string) $file ), $owned, basename( (string) $file ) . ' is in includes/mcp but not in Features::FILES[\'mcp\'].' );
+		}
+		$this->assertSame( 'includes/modules/class-mcp.php', end( $owned ), 'The module class loads last.' );
+		$main = (string) file_get_contents( P21_FLAREO_FILE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		foreach ( array( 'includes/class-mcp-options.php', 'includes/class-mcp-adapter.php' ) as $core ) {
+			$this->assertNotContains( $core, $owned );
+			$this->assertStringContainsString( "'/" . $core . "'", $main, $core . ' is Core.' );
+		}
+		$this->assertStringNotContainsString( "'/includes/mcp/", $main, 'Core loads nothing from includes/mcp/.' );
+	}
+
+	/**
 	 * Core's list of the chatbot's cron hooks matches the module's own.
 	 */
 	public function test_core_knows_the_chatbot_crons(): void {

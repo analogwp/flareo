@@ -52,6 +52,7 @@ const q = new URLSearchParams( location.search );
 const root = document.getElementById( 'flareo-admin' )!;
 const screen = q.get( 'screen' ) || 'knowledge';
 root.dataset.screen = screen;
+if ( screen === 'mcp' ) root.dataset.tab = q.get( 'tab' ) || 'connect';
 
 // The screen's first requests, answered from the page as Admin_Page::preload_paths() + rest_preload_api_request do
 // (?preload=0: no preload, every request goes to the "server").
@@ -63,6 +64,11 @@ const PRELOAD: Record< string, string[] > = {
 	conversations: [ '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' ],
 	// 1.1 (PR 3): the AI API Provider page, as asked of WPD's Admin_Page::preload_paths( 'providers' ).
 	providers: [ '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' ],
+	// 1.1 (PR 4a): MCP Server, per tab, as WPD's Admin_Page::preload_paths( 'mcp', $tab ).
+	mcp: [
+		'/p21-flareo/v1/admin/mcp',
+		q.get( 'tab' ) === 'approvals' ? '/p21-flareo/v1/admin/mcp/approvals' : q.get( 'tab' ) === 'changes' ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps',
+	],
 };
 ( async () => {
 	if ( q.get( 'preload' ) !== '0' && PRELOAD[ screen ] ) {

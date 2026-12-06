@@ -1,0 +1,43 @@
+name: Weekly MCP Adapter check
+# The MCP Server runs on the WordPress.org MCP Adapter, a separate plugin that updates on its own. CI pins
+# the version Flareo is tested with (Adapter::TESTED); this runs the same tests against the latest release
+# once a week, so a breaking adapter update shows here before users report it. No secrets, no outside
+# service beyond the download from WordPress.org.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: weekly-mcp-adapter
+  cancel-in-progress: true
+jobs:
+  latest:
+    if: github.repository == 'analogwp/flareo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: sodium
+          tools: composer
+      - name: Install Composer dependencies
+        run: composer install --no-dev --no-interaction --no-progress && npm run test:setup
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci && npm --prefix apps/widget ci
+      - name: Build
+        run: npm run build
+      - name: Latest MCP Adapter
+        run: node tests/bin/fetch-mcp-adapter.mjs latest
+      - name: Integration tests with the latest adapter
+        run: node tests/bin/ensure-setup.mjs && node tests/bin/int.mjs --adapter
+      - name: MCP off with the latest adapter (its default server stays off)
+        run: node tests/bin/int.mjs --mcp-off
