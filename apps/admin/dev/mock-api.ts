@@ -141,7 +141,7 @@ const PRESET_DEFS: [ string, string, string, boolean, boolean, boolean ][] = [
 	[ 'mistral', 'Mistral', 'https://api.mistral.ai/v1', false, true, true ],
 	[ 'xai', 'xAI', 'https://api.x.ai/v1', false, true, false ],
 	[ 'perplexity', 'Perplexity', 'https://api.perplexity.ai', false, true, false ],
-	[ 'azure', 'Azure OpenAI', '', true, true, true ],
+	[ 'azure', 'Azure OpenAI', '', true, true, false ], // embed: false in 1.1 (WPD #120)
 	[ 'ollama', 'Ollama (this server)', 'http://localhost:11434/v1', true, false, true ],
 	[ 'lmstudio', 'LM Studio (this server)', 'http://localhost:1234/v1', true, false, true ],
 ];
