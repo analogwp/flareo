@@ -25,8 +25,9 @@ final class Changes {
 	public const EXPIRED  = 'expired';
 	public const FAILED   = 'failed';
 	public const UNDONE   = 'undone';
+	public const RUNNING  = 'running'; // An approved request while it runs (claimed, so a second click can't run it too).
 
-	public const STATUSES = array( self::APPLIED, self::PENDING, self::DECLINED, self::EXPIRED, self::FAILED, self::UNDONE );
+	public const STATUSES = array( self::APPLIED, self::PENDING, self::DECLINED, self::EXPIRED, self::FAILED, self::UNDONE, self::RUNNING );
 
 	/** A pending request is declined after this long (design §3, 1 h). */
 	public const PENDING_TTL = HOUR_IN_SECONDS;
@@ -78,8 +79,32 @@ final class Changes {
 		if ( null === $data ) {
 			return null;
 		}
-		$json = (string) wp_json_encode( Mask::value( $data ) );
-		return strlen( $json ) > self::BODY_MAX ? (string) wp_json_encode( array( '_too_large' => strlen( $json ) ) ) : $json;
+		$data  = Mask::value( $data );
+		$flags = self::flags();
+		$json  = (string) wp_json_encode( $data, $flags );
+		if ( strlen( $json ) <= self::BODY_MAX ) {
+			return $json;
+		}
+		// Too large to keep: a marker, with the small fields undo's conflict check needs.
+		$marker = array( '_too_large' => strlen( $json ) );
+		if ( is_array( $data ) ) {
+			$marker += array_intersect_key( $data, array_flip( array( 'modified_gmt', 'status', 'title' ) ) );
+		}
+		return (string) wp_json_encode( $marker, $flags );
+	}
+
+	/**
+	 * JSON flags for stored bodies: unescaped unicode only where the table stores 4-byte characters (utf8mb4);
+	 * an older utf8 (3-byte) table would refuse an emoji, so there it stays escaped.
+	 */
+	private static function flags(): int {
+		static $flags = null;
+		if ( null === $flags ) {
+			global $wpdb;
+			$charset = $wpdb->get_col_charset( Schema::changes(), 'args' );
+			$flags   = JSON_UNESCAPED_SLASHES | ( 'utf8mb4' === $charset ? JSON_UNESCAPED_UNICODE : 0 );
+		}
+		return $flags;
 	}
 
 	/**
@@ -270,6 +295,8 @@ final class Changes {
 	public static function expire(): int {
 		global $wpdb;
 		$table = Schema::changes();
+		// An approval that never finished (a fatal error mid-run) leaves its row running: failed after an hour.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s WHERE status = %s AND updated_at < %s", self::FAILED, 'Stopped before it finished.', self::RUNNING, gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s, note = %s, updated_at = %s WHERE status = %s AND created_at < %s", self::EXPIRED, 'No answer within 1 hour.', current_time( 'mysql', true ), self::PENDING, gmdate( 'Y-m-d H:i:s', time() - self::PENDING_TTL ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 	}
 

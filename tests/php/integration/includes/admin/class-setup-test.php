@@ -175,6 +175,7 @@ final class Setup_Test extends Integration_Test_Case {
 		$this->assertSame( 400, $this->rest( 'POST', '/admin/setup', array( 'progress' => array( 'step' => 'nope' ) ) )->get_status() );
 		$this->assertSame( 400, $this->rest( 'POST', '/admin/setup', array( 'done' => 'yes' ) )->get_status() );
 		$this->assertSame( 400, $this->rest( 'POST', '/admin/setup', array() )->get_status() );
+		$this->assertSame( 400, $this->rest( 'POST', '/admin/setup', array( 'progress' => array( 'skipped' => array( array( 'mcp' ), 1 ) ) ) )->get_status(), 'non-strings: a clean 400, no warning' );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertSame( 403, $this->rest( 'GET', '/admin/setup' )->get_status() );

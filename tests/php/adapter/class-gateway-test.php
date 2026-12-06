@@ -112,6 +112,22 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array_keys( Tools::classes() ), array_column( self::all(), 'name' ), 'an administrator with every access sees them all' );
 	}
 
+	public function test_permanent_without_edit_reaches_only_the_permanent_abilities(): void {
+		// Consent lets the user untick Edit and keep Permanent: each class checks its own scope.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->app( array( 'flareo.read', 'flareo.destructive' ) );
+		$names = array_column( self::all(), 'name' );
+		foreach ( array( 'flareo/post-delete', 'flareo/plugin-install', 'flareo/term-delete' ) as $permanent ) {
+			$this->assertContains( $permanent, $names, $permanent );
+			$this->assertTrue( wp_get_ability( $permanent )->check_permissions(), $permanent . ': its own check agrees' );
+		}
+		foreach ( array( 'flareo/post-create', 'flareo/options-update', 'flareo/menu-item-add' ) as $write ) {
+			$this->assertNotContains( $write, $names, $write );
+			$this->assertNotTrue( wp_get_ability( $write )->check_permissions(), $write . ': refused by its own check too' );
+		}
+		$this->assertContains( 'flareo/posts-list', $names );
+	}
+
 	public function test_discover_follows_the_users_role(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->app( OAuth::SCOPES );

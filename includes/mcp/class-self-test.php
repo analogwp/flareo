@@ -208,27 +208,57 @@ final class Self_Test {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
 		$file = get_home_path() . '.htaccess';
-		return file_exists( $file ) && wp_is_writable( $file ) && ! str_contains( (string) file_get_contents( $file ), 'E=HTTP_AUTHORIZATION' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return file_exists( $file ) && wp_is_writable( $file ) && self::needs_block( (string) file_get_contents( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
 	}
 
 	/**
-	 * Add the line, only when the admin clicks (S-M4). Between markers, so it can be found and removed.
+	 * Whether the file needs Flareo's block added or moved: nobody else passes the header on, and the block
+	 * isn't already where it works (an older Flareo put it below WordPress's block, where it never runs).
+	 *
+	 * @param string $contents The file now.
+	 */
+	public static function needs_block( string $contents ): bool {
+		$others = (string) preg_replace( '/^' . preg_quote( '# BEGIN ' . self::MARKER, '/' ) . '$.*?^' . preg_quote( '# END ' . self::MARKER, '/' ) . '$/ms', '', $contents );
+		return ! str_contains( $others, 'E=HTTP_AUTHORIZATION' ) && self::place_block( $contents ) !== $contents;
+	}
+
+	/**
+	 * Add the line, only when the admin clicks (S-M4). Between markers, so it can be found and removed, and
+	 * above WordPress's own block: that block ends the rewrite for every request to index.php ([L]), so a line
+	 * after it would never run.
 	 */
 	public static function fix_htaccess(): bool {
 		if ( ! self::htaccess_fixable() ) {
 			return false;
 		}
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
-		return (bool) insert_with_markers(
-			get_home_path() . '.htaccess',
-			self::MARKER,
+		$file = get_home_path() . '.htaccess';
+		$now  = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return false !== file_put_contents( $file, self::place_block( $now ), LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The same file core's insert_with_markers() writes.
+	}
+
+	/**
+	 * The .htaccess contents with Flareo's block right above "# BEGIN WordPress" (or at the top), any earlier
+	 * copy of the block removed.
+	 *
+	 * @param string $contents The file now.
+	 */
+	public static function place_block( string $contents ): string {
+		$begin    = '# BEGIN ' . self::MARKER;
+		$end      = '# END ' . self::MARKER;
+		$contents = (string) preg_replace( '/^' . preg_quote( $begin, '/' ) . '$.*?^' . preg_quote( $end, '/' ) . '$\R*/ms', '', $contents );
+		$block    = implode(
+			"\n",
 			array(
+				$begin,
 				'<IfModule mod_rewrite.c>',
 				'RewriteEngine On',
 				'RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]',
 				'</IfModule>',
+				$end,
 			)
-		);
+		) . "\n\n";
+		$at       = strpos( $contents, '# BEGIN WordPress' );
+		return false === $at ? $block . ltrim( $contents, "\n" ) : substr( $contents, 0, $at ) . $block . substr( $contents, $at );
 	}
 
 	/**

@@ -75,16 +75,20 @@ final class Approvals {
 		if ( null === $row || Changes::PENDING !== $row['status'] ) {
 			return new \WP_Error( 'not_pending', __( 'This request was already answered or has expired.', 'flareo' ), array( 'status' => 409 ) );
 		}
+		// Claim it first: only the one request that moves it out of pending runs it.
+		if ( ! Changes::transition( $id, Changes::PENDING, Changes::RUNNING ) ) {
+			return new \WP_Error( 'not_pending', __( 'This request was already answered or has expired.', 'flareo' ), array( 'status' => 409 ) );
+		}
 		$admin = get_current_user_id();
 		$asker = (int) $row['user_id'];
 		if ( ! user_can( $asker, Caps::CONNECT ) ) {
-			Changes::transition( $id, Changes::PENDING, Changes::FAILED, array( 'note' => __( 'The user who asked can no longer connect apps.', 'flareo' ) ) );
+			Changes::transition( $id, Changes::RUNNING, Changes::FAILED, array( 'note' => __( 'The user who asked can no longer connect apps.', 'flareo' ) ) );
 			return self::answered( $id, $admin );
 		}
 		// An app connected over OAuth must still be connected (revoked since: nothing runs).
 		$client = (string) $row['client_id'];
 		if ( 1 === preg_match( '/^[a-f0-9]{16}$/', $client ) && ! OAuth::connected( $asker, $client ) ) {
-			Changes::transition( $id, Changes::PENDING, Changes::DECLINED, array( 'note' => __( 'The app was disconnected.', 'flareo' ) ) );
+			Changes::transition( $id, Changes::RUNNING, Changes::DECLINED, array( 'note' => __( 'The app was disconnected.', 'flareo' ) ) );
 			return self::answered( $id, $admin );
 		}
 		wp_set_current_user( $asker );
@@ -100,8 +104,9 @@ final class Approvals {
 			wp_set_current_user( $admin );
 		}
 		if ( is_wp_error( $result ) ) {
-			Changes::transition( $id, Changes::PENDING, Changes::FAILED, array( 'note' => $result->get_error_message() ) );
+			Changes::transition( $id, Changes::RUNNING, Changes::FAILED, array( 'note' => $result->get_error_message() ) );
 		}
+		Changes::transition( $id, Changes::RUNNING, Changes::APPLIED ); // It ran without a change to log (already so).
 		return self::answered( $id, $admin );
 	}
 

@@ -364,9 +364,9 @@ final class Tools {
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
 					'execute_callback'    => $def['callback'],
-					'permission_callback' => null === $def['cap']
-						? array( self::class, 'can_' . ( 'view' === $class ? 'view' : 'edit' ) )
-						: static fn(): bool => current_user_can( Caps::CONNECT ) && current_user_can( (string) $def['cap'] ),
+					// The app's access for this class (read, write or permanent: each on its own, as consent grants
+					// them), the connect capability, and the ability's own capability when it has one.
+					'permission_callback' => static fn(): bool => self::can( $class ) && ( null === $def['cap'] || current_user_can( (string) $def['cap'] ) ),
 					'meta'                => array(
 						'annotations'  => array(
 							'readonly'    => 'view' === $class,
@@ -382,17 +382,27 @@ final class Tools {
 	}
 
 	/**
+	 * Whether this connection may use a class: a connecting user, and the app's scope for that class
+	 * (Permanent without Edit is a valid grant: it reaches only the permanent abilities).
+	 *
+	 * @param string $kind view|edit|permanent.
+	 */
+	public static function can( string $kind ): bool {
+		return isset( self::SCOPE[ $kind ] ) && current_user_can( Caps::CONNECT ) && in_array( self::SCOPE[ $kind ], Context::scopes(), true );
+	}
+
+	/**
 	 * Read tools: a connecting user; each object is checked again inside.
 	 */
 	public static function can_view(): bool {
-		return current_user_can( Caps::CONNECT );
+		return current_user_can( Caps::CONNECT ) && in_array( self::SCOPE['view'], Context::scopes(), true );
 	}
 
 	/**
 	 * Write tools: as can_view(); the object checks (edit_post, delete_post) are inside, per post.
 	 */
 	public static function can_edit(): bool {
-		return current_user_can( Caps::CONNECT );
+		return current_user_can( Caps::CONNECT ) && in_array( self::SCOPE['edit'], Context::scopes(), true );
 	}
 
 	/* ----------------------------------------------------------------- read */
@@ -546,7 +556,7 @@ final class Tools {
 	public static function log( array $row ): int {
 		if ( self::$approving > 0 ) {
 			// The approved run's own before (what undo needs), over what the request saw when it was held.
-			Changes::transition( self::$approving, Changes::PENDING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after' ) ) ) + array( 'after' => null ) );
+			Changes::transition( self::$approving, Changes::RUNNING, Changes::APPLIED, array_intersect_key( $row, array_flip( array( 'before', 'after' ) ) ) + array( 'after' => null ) );
 			return self::$approving;
 		}
 		return Changes::add( $row );
@@ -837,6 +847,9 @@ final class Tools {
 		if ( null === $def || null === $def['undo'] ) {
 			return new \WP_Error( 'not_undoable', __( 'Permanent: can\'t undo.', 'flareo' ), array( 'status' => 400 ) );
 		}
+		if ( is_array( $row['before_data'] ) && isset( $row['before_data']['_too_large'] ) ) {
+			return new \WP_Error( 'not_undoable', __( 'The earlier version was too large to keep in the change log, so it can\'t be put back from here. Use the post\'s revisions.', 'flareo' ), array( 'status' => 400 ) );
+		}
 		$done = call_user_func( $def['undo'], $row, $force );
 		if ( is_wp_error( $done ) ) {
 			return $done;
@@ -888,6 +901,9 @@ final class Tools {
 			);
 		}
 		$before = (array) $row['before_data'];
+		if ( in_array( $row['ability'], array( 'flareo/post-create', 'flareo/post-trash' ), true ) && ! current_user_can( 'delete_post', $post->ID ) ) {
+			return new \WP_Error( 'forbidden', __( 'You can\'t move this post to or from the trash.', 'flareo' ), array( 'status' => 403 ) );
+		}
 		switch ( $row['ability'] ) {
 			case 'flareo/post-create':
 				$ok = (bool) wp_trash_post( $post->ID );
