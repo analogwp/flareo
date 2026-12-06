@@ -29,38 +29,36 @@
 	--flareo-a-radius-card: 18px; --flareo-a-radius-control: 12px; --flareo-a-radius-icon: 10px; --flareo-a-radius-full: 9999px;
 	--flareo-a-edge-w: 1.5px; --flareo-a-control-h: 40px; --flareo-a-control-h-sm: 32px;
 	--flareo-a-fast: 140ms; --flareo-a-curve: cubic-bezier(.22, 1, .36, 1);
-	--flareo-a-brand: #FFC531; --flareo-a-on-brand: #141B3C; --flareo-a-brand-hover: #F0B31A; --flareo-a-edge: #141B3C;
-	--flareo-a-band: #141B3C; --flareo-a-on-band: #FFFFFF; --flareo-a-on-band-muted: #C9CDE6; --flareo-a-band-hover: #222B5A;
-	--flareo-a-canvas: #F4F1E8; --flareo-a-surface: #FFFFFF; --flareo-a-sunken: #F7F5EF; --flareo-a-hover: #F1EEE5; --flareo-a-soft: #ECE9F7; --flareo-a-soft-hover: #DFDBF2;
-	--flareo-a-ink: #141B3C; --flareo-a-ink-muted: #565C78; --flareo-a-link: #3949AB; --flareo-a-border: #E4E0D4; --flareo-a-border-control: #7C8199;
-	--flareo-a-focus: #3949AB; --flareo-a-focus-on-band: #FFC531;
-	--flareo-a-danger: #B42318; --flareo-a-danger-hover: #93190F; --flareo-a-on-danger: #FFFFFF; --flareo-a-danger-soft: #FDECEA;
-	--flareo-a-warning: #7A5200; --flareo-a-warning-soft: #FFF1CC; --flareo-a-success: #11643C; --flareo-a-success-soft: #DDF3E6;
-	--flareo-a-info: #3949AB; --flareo-a-info-soft: #EEF0FA; --flareo-a-neutral-soft: #EFEDE6;
-	--flareo-a-chart: #141B3C; --flareo-a-check: #141B3C; --flareo-a-on-check: #FFC531;
-	/* raise, bar and danger-on-band: the same in both looks today; tokens so a palette swap is token-only (ARCH). */
-	--flareo-a-shadow-raise: 0 1px 3px rgb(20 27 60 / .14); --flareo-a-shadow-bar: 0 -8px 24px rgb(20 27 60 / .18); --flareo-a-danger-on-band: #FF8A7A;
-	--flareo-a-shadow-card: 0 1px 2px rgb(20 27 60 / .05); --flareo-a-shadow-pop: 0 18px 48px rgb(20 27 60 / .18); --flareo-a-scrim: rgb(13 18 48 / .45);
-	/* Field icons (select chevron, search, checkbox tick) drawn in the muted / on-check colours of each scheme. */
-	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565C78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
-	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565C78' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
+	/* D29 palette v3 "Warm ink" (DSGN design/palette-v3/tokens-3.css): no navy; yellow is the one accent. */
+	--flareo-a-brand: #FFC531; --flareo-a-on-brand: #1E1C18; --flareo-a-brand-hover: #F0B31A; --flareo-a-edge: #1E1C18; --flareo-a-band: #1E1C18;
+	--flareo-a-on-band: #F4F1E8; --flareo-a-on-band-muted: #C8C1B3; --flareo-a-band-hover: #302D27; --flareo-a-canvas: #F4F1E8;
+	--flareo-a-surface: #FFFFFF; --flareo-a-sunken: #F7F5EF; --flareo-a-hover: #F1EEE5; --flareo-a-soft: #EDE9DF; --flareo-a-soft-hover: #E1DCCF;
+	--flareo-a-ink: #1E1C18; --flareo-a-ink-muted: #5E584E; --flareo-a-link: #1E1C18; --flareo-a-border: #E4E0D4; --flareo-a-border-control: #827B6E;
+	--flareo-a-focus: #1E1C18; --flareo-a-focus-on-band: #FFC531; --flareo-a-danger: #B42318; --flareo-a-danger-hover: #93190F;
+	--flareo-a-on-danger: #FFFFFF; --flareo-a-danger-soft: #FDECEA; --flareo-a-warning: #7A5200; --flareo-a-warning-soft: #FFF1CC;
+	--flareo-a-success: #11643C; --flareo-a-success-soft: #DDF3E6; --flareo-a-info: #5E584E; --flareo-a-info-soft: #F2EEE4;
+	--flareo-a-neutral-soft: #EFEDE6; --flareo-a-chart: #1E1C18; --flareo-a-check: #1E1C18; --flareo-a-on-check: #FFC531;
+	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .05); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .18); --flareo-a-scrim: rgb(16 16 16 / .45);
+	--flareo-a-shadow-raise: 0 1px 3px rgb(30 28 24 / .14); --flareo-a-shadow-bar: 0 -8px 24px rgb(30 28 24 / .18); --flareo-a-danger-on-band: #FF8E7E;
+	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E584E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E584E' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
 	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFC531' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
 	--sticky-top: 32px;
 	color-scheme: light;
 }
 .flareo-admin[data-theme="dark"], body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin {
-	--flareo-a-brand-hover: #FFD25E; --flareo-a-band: #1F2A5C; --flareo-a-band-hover: #2A3470;
-	--flareo-a-canvas: #0D1230; --flareo-a-surface: #182046; --flareo-a-sunken: #121939; --flareo-a-hover: #1D2652; --flareo-a-soft: #2A3470; --flareo-a-soft-hover: #343F80;
-	--flareo-a-ink: #EEF0FA; --flareo-a-ink-muted: #AEB4D3; --flareo-a-link: #B7C0FF; --flareo-a-border: #29315C; --flareo-a-border-control: #7983B8;
-	--flareo-a-focus: #FFC531;
-	--flareo-a-danger: #FF8A7A; --flareo-a-danger-hover: #FFA699; --flareo-a-on-danger: #0D1230; --flareo-a-danger-soft: #3A1F2A;
-	--flareo-a-warning: #F2C25B; --flareo-a-warning-soft: #33291A; --flareo-a-success: #6FD3A0; --flareo-a-success-soft: #13352A;
-	--flareo-a-info: #B7C0FF; --flareo-a-info-soft: #232C5E; --flareo-a-neutral-soft: #222B5A;
-	--flareo-a-chart: #B7C0FF; --flareo-a-check: #B7C0FF; --flareo-a-on-check: #0D1230;
-	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .3); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .55); --flareo-a-scrim: rgb(0 0 0 / .55);
-	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AEB4D3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
-	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AEB4D3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
-	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230D1230' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+	/* Only what differs from the light block. */
+	--flareo-a-on-brand: #141311; --flareo-a-brand-hover: #FFD25E; --flareo-a-edge: #141311; --flareo-a-band: #0D0C0B; --flareo-a-on-band-muted: #B3AC9F;
+	--flareo-a-band-hover: #1F1D1A; --flareo-a-canvas: #141311; --flareo-a-surface: #1F1D1A; --flareo-a-sunken: #181714; --flareo-a-hover: #292723;
+	--flareo-a-soft: #2E2B26; --flareo-a-soft-hover: #3A3630; --flareo-a-ink: #F4F1E8; --flareo-a-ink-muted: #B3AC9F; --flareo-a-link: #F4F1E8;
+	--flareo-a-border: #35322C; --flareo-a-border-control: #857F73; --flareo-a-focus: #FFC531; --flareo-a-danger: #FF8E7E;
+	--flareo-a-danger-hover: #FFA99C; --flareo-a-on-danger: #141311; --flareo-a-danger-soft: #3A2023; --flareo-a-warning: #F6B062;
+	--flareo-a-warning-soft: #33281B; --flareo-a-success: #78D3A3; --flareo-a-success-soft: #183028; --flareo-a-info: #B3AC9F;
+	--flareo-a-info-soft: #28251F; --flareo-a-neutral-soft: #2A2722; --flareo-a-chart: #FFC531; --flareo-a-check: #FFC531; --flareo-a-on-check: #141311;
+	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .3); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .55); --flareo-a-scrim: rgb(0 0 0 / .6);
+	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3AC9F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3AC9F' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
+	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141311' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
 	color-scheme: dark;
 }
 /* Sticky settings tabs stop under the wp-admin bar (46px at its mobile width; it scrolls away below 600px). */
@@ -75,7 +73,8 @@
 /* The wrapper is a flex column, so the body grows and the save bar rests at the bottom. */
 .flareo-admin { display: flex; flex-direction: column; min-width: 0; margin: 0; font: var(--flareo-a-text-sm)/1.5 var(--flareo-a-font); color: var(--flareo-a-ink); background: var(--flareo-a-canvas); -webkit-font-smoothing: auto; scroll-padding-top: 56px; }
 .flareo-admin[data-scroll-locked] { overflow: hidden; }
-.flareo-admin.flareo-admin a { color: var(--flareo-a-link); }
+/* D29: links are ink, so they are underlined (WCAG 1.4.1: not colour alone); thicker on hover. */
+.flareo-admin.flareo-admin a { color: var(--flareo-a-link); text-decoration: underline; text-underline-offset: 2px; }
 .flareo-admin.flareo-admin a:hover { color: var(--flareo-a-link); text-decoration-thickness: 2px; }
 .flareo-admin.flareo-admin :is(a, button, summary, input, select, textarea):focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
 .flareo-admin.flareo-admin :is(a, summary):focus-visible { box-shadow: none; }

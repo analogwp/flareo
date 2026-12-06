@@ -18,8 +18,11 @@ async function current( page: Page, name: string, label: string ) {
 	await expect( t ).toHaveClass( /tabs__tab--current/ );
 	await expect.poll( async () => ( await look( page, name ) ).bg ).toBe( 'rgb(255, 197, 49)' ); // after the colour fade
 	const l = await look( page, name );
-	expect( l.color, label ).toBe( 'rgb(20, 27, 60)' );
-	expect( l.shadow, `${ label }: the inset midnight edge` ).toMatch( /rgb\(20, 27, 60\).*inset|inset.*rgb\(20, 27, 60\)/ );
+	// D29 warm ink: --flareo-a-on-brand and --flareo-a-edge (#1E1C18; #141311 in dark).
+	const ink = label === 'dark' ? 'rgb(20, 19, 17)' : 'rgb(30, 28, 24)';
+	expect( l.color, label ).toBe( ink );
+	expect( l.shadow, `${ label }: the inset ink edge` ).toContain( ink );
+	expect( l.shadow, `${ label }: the inset ink edge` ).toContain( 'inset' );
 	expect( l.radius, label ).toBe( '9999px' );
 	expect( l.height, label ).toBe( 36 );
 	expect( l.underline, `${ label }: no underline` ).toBe( 'none' );
@@ -32,7 +35,7 @@ test( 'the current tab is the yellow pill with the edge; the others are plain mu
 	await current( page, 'Chat box', 'light' );
 	const other = await look( page, 'Chatbot' );
 	expect( other.bg ).toBe( 'rgba(0, 0, 0, 0)' );
-	expect( other.color ).toBe( 'rgb(86, 92, 120)' ); // --flareo-a-ink-muted
+	expect( other.color ).toBe( 'rgb(94, 88, 78)' ); // --flareo-a-ink-muted
 	await tabNamed( page, 'Human support' ).click();
 	await current( page, 'Human support', 'light-human' );
 } );
@@ -42,14 +45,14 @@ test( 'the same in dark mode @mobile', async ( { page } ) => {
 	await page.goto( '/?screen=settings#agent' );
 	await expect( page.locator( '.flareo-admin[data-theme="dark"]' ) ).toBeVisible();
 	await current( page, 'Chatbot', 'dark' );
-	expect( ( await look( page, 'Chat box' ) ).color ).toBe( 'rgb(174, 180, 211)' ); // dark --flareo-a-ink-muted
+	expect( ( await look( page, 'Chat box' ) ).color ).toBe( 'rgb(179, 172, 159)' ); // dark --flareo-a-ink-muted
 } );
 
 test( 'another wp-admin colour scheme (Sunrise) changes nothing in the plugin band or the pills', async ( { page } ) => {
 	await page.addInitScript( () => document.addEventListener( 'DOMContentLoaded', () => document.documentElement.style.setProperty( '--wp-admin-theme-color', '#dd823b' ) ) );
 	await page.goto( '/?screen=settings#chat-box' );
 	await current( page, 'Chat box', 'sunrise' );
-	expect( await page.locator( '.plugin__topbar' ).evaluate( ( el ) => getComputedStyle( el ).backgroundColor ) ).toBe( 'rgb(20, 27, 60)' );
+	expect( await page.locator( '.plugin__topbar' ).evaluate( ( el ) => getComputedStyle( el ).backgroundColor ) ).toBe( 'rgb(30, 28, 24)' );
 } );
 
 test( 'after every switch, through the hash and React state, one pill is current @mobile', async ( { page } ) => {
@@ -66,9 +69,9 @@ test( 'hover: the soft fill and ink text, still a pill', async ( { page, isMobil
 	test.skip( isMobile, 'no hover on touch screens' );
 	await page.goto( '/?screen=settings#chat-box' );
 	await tabNamed( page, 'Human support' ).hover();
-	await expect.poll( async () => ( await look( page, 'Human support' ) ).bg ).toBe( 'rgb(236, 233, 247)' ); // --flareo-a-soft
+	await expect.poll( async () => ( await look( page, 'Human support' ) ).bg ).toBe( 'rgb(237, 233, 223)' ); // --flareo-a-soft
 	const h = await look( page, 'Human support' );
-	expect( [ h.color, h.radius ] ).toEqual( [ 'rgb(20, 27, 60)', '9999px' ] );
+	expect( [ h.color, h.radius ] ).toEqual( [ 'rgb(30, 28, 24)', '9999px' ] );
 	await tabNamed( page, 'Chat box' ).hover();
 	await current( page, 'Chat box', 'hover-current' ); // the current pill is unchanged by hover
 } );
@@ -84,9 +87,9 @@ test( 'keyboard: focus moves with Tab, Enter switches; the ring is the focus col
 	if ( browserName !== 'webkit' ) {
 		const ring = ( await look( page, 'Chatbot' ) ).shadow;
 		expect( ring ).toContain( 'rgb(244, 241, 232)' ); // the canvas gap
-		expect( ring ).toContain( 'rgb(57, 73, 171)' ); // --flareo-a-focus
+		expect( ring ).toContain( 'rgb(30, 28, 24)' ); // --flareo-a-focus
 	}
 	await page.keyboard.press( 'Enter' );
 	await current( page, 'Chatbot', 'focus-current' );
-	if ( browserName !== 'webkit' ) expect( ( await look( page, 'Chatbot' ) ).shadow ).toContain( 'rgb(57, 73, 171)' ); // edge + ring together
+	if ( browserName !== 'webkit' ) expect( ( await look( page, 'Chatbot' ) ).shadow ).toContain( 'rgb(30, 28, 24)' ); // edge + ring together
 } );

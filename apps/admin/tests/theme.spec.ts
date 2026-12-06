@@ -109,8 +109,8 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 
 	await toggle( page ).click();
 	await expect( page.locator( '.flareo-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect.poll( appBg ).toBe( 'rgb(13, 18, 48)' );
-	await expect.poll( bodyBg ).toBe( 'rgb(13, 18, 48)' ); // the page itself, the same as the app's canvas
+	await expect.poll( appBg ).toBe( 'rgb(20, 19, 17)' );
+	await expect.poll( bodyBg ).toBe( 'rgb(20, 19, 17)' ); // the page itself, the same as the app's canvas
 	// The bottom of the window, below the app's box on this tall viewport: what paints there is the body, dark.
 	const below = await page.evaluate( () => {
 		const app = document.querySelector( '.flareo-admin' ) as HTMLElement;
@@ -122,7 +122,7 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 	expect( below.hit ).toBe( 'page' );
 
 	await page.reload();
-	await expect.poll( bodyBg ).toBe( 'rgb(13, 18, 48)' ); // also right after a reload
+	await expect.poll( bodyBg ).toBe( 'rgb(20, 19, 17)' ); // also right after a reload
 
 	await toggle( page ).click();
 	await expect( page.locator( '.flareo-admin[data-theme="light"]' ) ).toBeVisible();
