@@ -87,7 +87,7 @@ export type ConnectionsTab = 'mcp' | 'providers' | 'changes';
 export const connectionsUrl = ( tab: ConnectionsTab = 'mcp', extra: Record< string, string | number > = {} ): string => adminPage( 'flareo', { tab, ...extra } );
 
 /** Connections → API Providers (D19; the old flareo-providers page redirects here): every key and connection. */
-export const providersUrl = (): string => connectionsUrl( 'providers' );
+export const providersUrl = ( extra: Record< string, string | number > = {} ): string => connectionsUrl( 'providers', extra ); // D27: { add: 1 } opens Add provider, { provider: id } that row
 
 /** D19: Context (`page=flareo-context`, Core): Abilities · Skills · Rules (the last two are "Coming soon" in 1.1). */
 export type ContextTab = 'abilities' | 'skills' | 'rules';

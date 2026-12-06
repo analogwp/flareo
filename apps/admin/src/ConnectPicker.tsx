@@ -180,7 +180,7 @@ export function PlatformSteps( { platform, url, login }: { platform: Platform; u
 			return (
 				<ol className="steps">
 					<Step text={ __( 'For local and development sites. Run this on the server:', 'flareo' ) }>
-						<CodeBlock code={ `wp mcp-adapter serve --server=flareo --user=${ login }` } label={ copyCommand } />
+						<CodeBlock code={ `wp mcp-adapter serve --server=flareo --user=${ /^[\w.@-]+$/.test( login ) ? login : `'${ login.replace( /'/g, `'\\''` ) }'` }` } label={ copyCommand } />
 					</Step>
 					<Step text={ __( 'Set it as your app\'s STDIO command. The app acts as the user you name after --user. If the app runs outside your WordPress folder, add --path=/path/to/your/site.', 'flareo' ) } />
 				</ol>
@@ -243,7 +243,8 @@ export function ConnectPicker( { platform, onPick, name }: { platform: Platform;
 		<fieldset className="field">
 			<legend className="field__label">{ __( 'Pick your app', 'flareo' ) }</legend>
 			<div className="app-picker">
-			<div className="platforms" role="radiogroup" aria-label={ __( 'Pick your app', 'flareo' ) }>
+			{ /* The fieldset is the group, named by its legend (WPD: a role and label here named it twice). */ }
+			<div className="platforms">
 				{ PLATFORMS.map( ( [ id, label, kind, was ] ) => (
 					<label key={ id } className={ `platform${ platform === id ? ' is-on' : '' }` } data-platform={ id }>
 						<input className="platform__input" type="radio" name={ name } checked={ platform === id } onChange={ () => onPick( id ) } />
