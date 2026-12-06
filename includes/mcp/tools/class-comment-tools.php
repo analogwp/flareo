@@ -65,7 +65,7 @@ final class Comment_Tools extends Group {
 			'flareo/comment-moderate' => Tools::def(
 				'edit',
 				__( 'Moderate a comment', 'flareo' ),
-				'Approve, hold, mark as spam or trash a comment.',
+				'Approve, hold, mark as spam or trash a comment. Can be undone, but a spam report already sent to an anti-spam service (such as Akismet) stays sent.',
 				array(
 					'id'     => self::id(),
 					'status' => array(

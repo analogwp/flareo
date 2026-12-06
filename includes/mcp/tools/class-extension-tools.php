@@ -44,9 +44,9 @@ final class Extension_Tools extends Group {
 			'flareo/plugin-activate'   => self::needs(
 				'activate_plugins',
 				Tools::def(
-					'edit',
+					'permanent',
 					__( 'Activate a plugin', 'flareo' ),
-					'Activate an installed plugin. Can be undone (deactivates it).',
+					'Activate an installed plugin: its code runs from then on, and its activation step runs once. Waits for an administrator\'s approval. Undo deactivates it (what its activation did stays).',
 					$plugin,
 					array( 'plugin' ),
 					array( self::class, 'activate' ),
@@ -56,9 +56,9 @@ final class Extension_Tools extends Group {
 			'flareo/plugin-deactivate' => self::needs(
 				'activate_plugins',
 				Tools::def(
-					'edit',
+					'permanent',
 					__( 'Deactivate a plugin', 'flareo' ),
-					'Deactivate a plugin (its data stays). Can be undone. Flareo AI and the MCP Adapter can\'t be deactivated this way.',
+					'Deactivate a plugin; its deactivation step runs (most keep their data). Waits for an administrator\'s approval. Undo activates it again. Flareo AI, the MCP Adapter and plugins others depend on can\'t be deactivated this way.',
 					$plugin,
 					array( 'plugin' ),
 					array( self::class, 'deactivate' ),
@@ -101,9 +101,9 @@ final class Extension_Tools extends Group {
 			'flareo/theme-activate'    => self::needs(
 				'switch_themes',
 				Tools::def(
-					'edit',
+					'permanent',
 					__( 'Switch the theme', 'flareo' ),
-					'Switch to an installed theme. Can be undone (switches back).',
+					'Switch to an installed theme. Waits for an administrator\'s approval. Undo switches back.',
 					$theme,
 					array( 'theme' ),
 					array( self::class, 'switch_theme' ),
@@ -152,6 +152,22 @@ final class Extension_Tools extends Group {
 	 */
 	private static function protected_plugins(): array {
 		return array( plugin_basename( P21_FLAREO_FILE ), Mcp_Adapter::BASENAME );
+	}
+
+	/**
+	 * Whether a given slug or file names Flareo AI or the MCP Adapter (checked before the lookup: they may
+	 * sit outside the plugins folder).
+	 *
+	 * @param string $given Slug or file.
+	 */
+	private static function is_protected( string $given ): bool {
+		$given = trim( $given );
+		foreach ( self::protected_plugins() as $kept ) {
+			if ( $given === $kept || dirname( $kept ) === $given ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -231,7 +247,16 @@ final class Extension_Tools extends Group {
 				'active' => true,
 			);
 		}
-		$done = activate_plugin( $file, '', false, true );
+		if ( is_multisite() && is_network_only_plugin( $file ) ) {
+			return new \WP_Error( 'network', __( 'This plugin can only be activated for the whole network, in the network admin.', 'flareo' ), array( 'status' => 403 ) );
+		}
+		/* translators: %s: a plugin name. */
+		$summary = sprintf( __( 'Activate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
+		$held    = Tools::hold( self::held_row( 'flareo/plugin-activate', 'plugin', $summary, array( 'plugin' => $file ) ) );
+		if ( null !== $held ) {
+			return $held;
+		}
+		$done = activate_plugin( $file, '', false, false ); // Not silent: its activation step runs (tables, roles, rewrite rules).
 		if ( is_wp_error( $done ) ) {
 			return $done;
 		}
@@ -240,8 +265,7 @@ final class Extension_Tools extends Group {
 				'ability'     => 'flareo/plugin-activate',
 				'object_type' => 'plugin',
 				'object_id'   => 0,
-				/* translators: %s: a plugin name. */
-				'summary'     => sprintf( __( 'Activate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] ),
+				'summary'     => $summary,
 				'args'        => array( 'plugin' => $file ),
 				'before'      => array(
 					'plugin' => $file,
@@ -267,10 +291,8 @@ final class Extension_Tools extends Group {
 	 */
 	public static function deactivate( $input ) {
 		$given = trim( (string) ( (array) $input )['plugin'] );
-		foreach ( self::protected_plugins() as $kept ) {
-			if ( $given === $kept || dirname( $kept ) === $given ) {
-				return new \WP_Error( 'protected', __( 'Flareo AI and the MCP Adapter carry this connection, so they can\'t be deactivated from it. Do it in wp-admin.', 'flareo' ), array( 'status' => 403 ) );
-			}
+		if ( self::is_protected( $given ) ) {
+			return new \WP_Error( 'protected', __( 'Flareo AI and the MCP Adapter carry this connection, so they can\'t be deactivated from it. Do it in wp-admin.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		$file = self::plugin_file( $given );
 		if ( is_wp_error( $file ) ) {
@@ -291,14 +313,22 @@ final class Extension_Tools extends Group {
 		if ( is_plugin_active_for_network( $file ) ) {
 			return new \WP_Error( 'network', __( 'This plugin is active for the whole network; change it in the network admin.', 'flareo' ), array( 'status' => 403 ) );
 		}
+		if ( class_exists( '\WP_Plugin_Dependencies' ) && \WP_Plugin_Dependencies::has_active_dependents( $file ) ) {
+			return new \WP_Error( 'has_dependents', __( 'Other active plugins need this one. Deactivate them first.', 'flareo' ), array( 'status' => 409 ) );
+		}
+		/* translators: %s: a plugin name. */
+		$summary = sprintf( __( 'Deactivate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] );
+		$held    = Tools::hold( self::held_row( 'flareo/plugin-deactivate', 'plugin', $summary, array( 'plugin' => $file ) ) );
+		if ( null !== $held ) {
+			return $held;
+		}
 		deactivate_plugins( $file, false, false );
 		Tools::log(
 			array(
 				'ability'     => 'flareo/plugin-deactivate',
 				'object_type' => 'plugin',
 				'object_id'   => 0,
-				/* translators: %s: a plugin name. */
-				'summary'     => sprintf( __( 'Deactivate the plugin %s', 'flareo' ), (string) get_plugins()[ $file ]['Name'] ),
+				'summary'     => $summary,
 				'args'        => array( 'plugin' => $file ),
 				'before'      => array(
 					'plugin' => $file,
@@ -334,15 +364,40 @@ final class Extension_Tools extends Group {
 		if ( ! current_user_can( $cap ) ) {
 			return self::forbidden( __( 'install or update plugins and themes', 'flareo' ) );
 		}
-		return Tools::hold(
-			array(
-				'ability'     => $ability,
-				'object_type' => $type,
-				'object_id'   => 0,
-				'summary'     => $summary,
-				'args'        => $input,
-			)
+		return Tools::hold( self::held_row( $ability, $type, $summary, $input ) );
+	}
+
+	/**
+	 * A held request's row.
+	 *
+	 * @param string               $ability Ability.
+	 * @param string               $type    plugin or theme.
+	 * @param string               $summary Summary.
+	 * @param array<string, mixed> $input   Input.
+	 * @return array<string, mixed>
+	 */
+	private static function held_row( string $ability, string $type, string $summary, array $input ): array {
+		return array(
+			'ability'     => $ability,
+			'object_type' => $type,
+			'object_id'   => 0,
+			'summary'     => $summary,
+			'args'        => $input,
 		);
+	}
+
+	/**
+	 * Whether a package comes from WordPress.org (plugins_api and themes_api answers can be filtered).
+	 *
+	 * @param string $url Download link.
+	 * @return true|\WP_Error
+	 */
+	private static function from_wporg( string $url ) {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' ) || 'downloads.wordpress.org' !== strtolower( (string) ( $parts['host'] ?? '' ) ) ) {
+			return new \WP_Error( 'not_wporg', __( 'Only packages from downloads.wordpress.org can be installed this way.', 'flareo' ), array( 'status' => 403 ) );
+		}
+		return true;
 	}
 
 	/**
@@ -391,6 +446,10 @@ final class Extension_Tools extends Group {
 		if ( is_wp_error( $api ) ) {
 			return new \WP_Error( 'not_found', __( 'There is no plugin with that slug on WordPress.org.', 'flareo' ), array( 'status' => 404 ) );
 		}
+		$from = self::from_wporg( (string) ( $api->download_link ?? '' ) );
+		if ( is_wp_error( $from ) ) {
+			return $from;
+		}
 		$done = self::upgrade( static fn( $skin ) => ( new \Plugin_Upgrader( $skin ) )->install( $api->download_link ) );
 		if ( is_wp_error( $done ) ) {
 			return $done;
@@ -422,9 +481,20 @@ final class Extension_Tools extends Group {
 	 */
 	public static function update_plugin( $input ) {
 		$input = (array) $input;
-		$file  = self::plugin_file( (string) $input['plugin'] );
+		$file  = self::is_protected( (string) $input['plugin'] ) ? plugin_basename( P21_FLAREO_FILE ) : self::plugin_file( (string) $input['plugin'] );
 		if ( is_wp_error( $file ) ) {
 			return $file;
+		}
+		if ( self::is_protected( $file ) ) {
+			return new \WP_Error( 'protected', __( 'Flareo AI and the MCP Adapter carry this connection, so they can\'t be updated from it. Update them in wp-admin.', 'flareo' ), array( 'status' => 403 ) );
+		}
+		$known = get_site_transient( 'update_plugins' );
+		if ( ! isset( $known->response[ $file ] ) ) {
+			return new \WP_Error( 'up_to_date', __( 'WordPress knows of no update for this plugin (as of its last update check).', 'flareo' ), array( 'status' => 409 ) );
+		}
+		$package = (string) ( $known->response[ $file ]->package ?? '' );
+		if ( '' !== $package && is_wp_error( self::from_wporg( $package ) ) ) {
+			return new \WP_Error( 'not_wporg', __( 'This plugin updates from somewhere other than WordPress.org; update it in wp-admin.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		$before = (string) get_plugins()[ $file ]['Version'];
 		/* translators: %s: a plugin name. */
@@ -503,14 +573,19 @@ final class Extension_Tools extends Group {
 		if ( $before === $theme->get_stylesheet() ) {
 			return array( 'theme' => $before );
 		}
+		/* translators: %s: a theme name. */
+		$summary = sprintf( __( 'Switch the theme to %s', 'flareo' ), (string) $theme->get( 'Name' ) );
+		$held    = Tools::hold( self::held_row( 'flareo/theme-activate', 'theme', $summary, array( 'theme' => $theme->get_stylesheet() ) ) );
+		if ( null !== $held ) {
+			return $held;
+		}
 		switch_theme( $theme->get_stylesheet() );
 		Tools::log(
 			array(
 				'ability'     => 'flareo/theme-activate',
 				'object_type' => 'theme',
 				'object_id'   => 0,
-				/* translators: %s: a theme name. */
-				'summary'     => sprintf( __( 'Switch the theme to %s', 'flareo' ), (string) $theme->get( 'Name' ) ),
+				'summary'     => $summary,
 				'before'      => array( 'theme' => $before ),
 				'after'       => array( 'theme' => $theme->get_stylesheet() ),
 			)
@@ -542,6 +617,10 @@ final class Extension_Tools extends Group {
 		);
 		if ( is_wp_error( $api ) ) {
 			return new \WP_Error( 'not_found', __( 'There is no theme with that slug on WordPress.org.', 'flareo' ), array( 'status' => 404 ) );
+		}
+		$from = self::from_wporg( (string) ( $api->download_link ?? '' ) );
+		if ( is_wp_error( $from ) ) {
+			return $from;
 		}
 		$done = self::upgrade( static fn( $skin ) => ( new \Theme_Upgrader( $skin ) )->install( $api->download_link ) );
 		if ( is_wp_error( $done ) ) {
@@ -578,7 +657,15 @@ final class Extension_Tools extends Group {
 		if ( ! $theme->exists() ) {
 			return self::not_found( __( 'installed theme', 'flareo' ) );
 		}
-		$slug   = $theme->get_stylesheet();
+		$slug  = $theme->get_stylesheet();
+		$known = get_site_transient( 'update_themes' );
+		if ( ! isset( $known->response[ $slug ] ) ) {
+			return new \WP_Error( 'up_to_date', __( 'WordPress knows of no update for this theme (as of its last update check).', 'flareo' ), array( 'status' => 409 ) );
+		}
+		$package = (string) ( $known->response[ $slug ]['package'] ?? '' );
+		if ( '' !== $package && is_wp_error( self::from_wporg( $package ) ) ) {
+			return new \WP_Error( 'not_wporg', __( 'This theme updates from somewhere other than WordPress.org; update it in wp-admin.', 'flareo' ), array( 'status' => 403 ) );
+		}
 		$before = (string) $theme->get( 'Version' );
 		/* translators: %s: a theme name. */
 		$summary = sprintf( __( 'Update the theme %s', 'flareo' ), (string) $theme->get( 'Name' ) );
@@ -654,7 +741,7 @@ final class Extension_Tools extends Group {
 			if ( ! current_user_can( 'activate_plugin', $file ) ) {
 				return self::forbidden( __( 'activate plugins', 'flareo' ) );
 			}
-			$done = activate_plugin( $file, '', false, true );
+			$done = activate_plugin( $file, '', false, false );
 			return is_wp_error( $done ) ? $done : true;
 		}
 		if ( in_array( $file, self::protected_plugins(), true ) || ! current_user_can( 'deactivate_plugin', $file ) ) {
