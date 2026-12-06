@@ -30,6 +30,9 @@ final class Uninstall_Mcp_Off_Test extends \WP_UnitTestCase {
 		wp_set_current_user( $admin );
 
 		Settings::update( array( 'delete_on_uninstall' => false ) );
+		$post = self::factory()->post->create();
+		update_post_meta( $post, '_p21_flareo_seo_title', 'Own title' );
+		update_post_meta( $post, '_yoast_wpseo_title', 'Yoast title' );
 		Mcp_Options::update( array( 'bypass_approvals' => true ) );
 		update_user_meta( $admin, 'p21_flareo_oauth_grant_0123456789abcdef', array( 'client_name' => 'Claude' ) );
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
@@ -54,12 +57,15 @@ final class Uninstall_Mcp_Off_Test extends \WP_UnitTestCase {
 		$this->assertSame( '', get_user_meta( $admin, 'p21_flareo_oauth_grant_0123456789abcdef', true ) );
 		$this->assertFalse( wp_next_scheduled( 'p21_flareo_mcp_changes_daily' ) );
 		$this->assertNotFalse( get_option( Mcp_Options::OPTION ), 'the settings stay unless the data goes' );
+		$this->assertSame( 'Own title', get_post_meta( $post, '_p21_flareo_seo_title', true ), 'kept data keeps the SEO fields' );
 
 		// On: everything.
 		Settings::update( array( 'delete_on_uninstall' => true ) );
 		include P21_FLAREO_DIR . '/uninstall.php';
 		wp_cache_flush();
 		$this->assertFalse( get_option( Mcp_Options::OPTION ) );
+		$this->assertSame( '', get_post_meta( $post, '_p21_flareo_seo_title', true ), 'Flareo\'s SEO fields go with the data' );
+		$this->assertSame( 'Yoast title', get_post_meta( $post, '_yoast_wpseo_title', true ), 'an SEO plugin\'s fields stay' );
 		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', Schema::changes() ) ), 'the change log is dropped' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		$included = array_map( 'wp_normalize_path', get_included_files() );

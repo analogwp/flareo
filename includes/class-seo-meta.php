@@ -62,7 +62,7 @@ final class Seo_Meta {
 		} elseif ( '' !== self::other() ) {
 			$plugin = 'other';
 		}
-		$plugin = (string) apply_filters( 'p21_flareo_seo_plugin', $plugin );
+		$plugin = (string) Hooks::filter( 'seo_plugin', $plugin );
 		if ( 'aioseo' === $plugin && ! class_exists( '\AIOSEO\Plugin\Common\Models\Post' ) ) {
 			$plugin = 'other'; // Not the All in One SEO Flareo knows.
 		}
