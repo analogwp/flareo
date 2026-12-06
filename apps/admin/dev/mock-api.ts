@@ -262,10 +262,11 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 		const notReady = ( id: unknown ) => typeof id === 'string' && [ 'anthropic', 'openai', 'google', 'compatible' ].includes( id ) && ! ( id === 'compatible' ? compatibleConfigured() : st[ id + '_key' ].set );
 		if ( 'provider' in body && body.provider !== st.provider && notReady( body.provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'provider' );
 		if ( 'embed_provider' in body && body.embed_provider !== st.embed_provider && notReady( body.embed_provider ) ) throw fail( 400, 'provider_not_ready', 'Set up this provider on AI API Provider first.', 'embed_provider' );
-		if ( body.compatible && typeof body.compatible === 'object' ) body.compatible = { ...st.compatible, ...( body.compatible as object ) };
+		// Merge into the stored profile without touching the request (the test log keeps a reference to it).
+		if ( body.compatible && typeof body.compatible === 'object' ) st.compatible = { ...st.compatible, ...( body.compatible as object ) };
 		if ( typeof body.budget_month_usd === 'number' ) pluginState.budget_month_usd = body.budget_month_usd;
 		if ( typeof body.delete_on_uninstall === 'boolean' ) pluginState.delete_on_uninstall = body.delete_on_uninstall;
-		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
+		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && k !== 'compatible' && ! k.endsWith( '_key' ) && k in settingsState.settings ) settingsState.settings[ k ] = v;
 		return JSON.parse( JSON.stringify( settingsState ) );
 	}
 	if ( p === '/admin/providers' && method === 'GET' ) return providersList();
