@@ -38,8 +38,13 @@ const checkPlace = async ( p: Page ) => {
 			await settled( t );
 			const b = ( await t.boundingBox() )!;
 			const where = `${ width } px, menu ${ state }`;
+			// D34: on a screen with the save bar, toasts sit 16 px above it (and above the preview launcher, if any).
+			const bar = ( await p.locator( '.save-bar' ).count() ) ? await p.locator( '.save-bar' ).boundingBox() : null;
+			const clear = bar ? await p.locator( '.flareo-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).getPropertyValue( '--preview-clear-block' ) ) || 0 ) : 0;
+			const bottom = bar ? bar.height + clear + 16 : gap;
 			expect( Math.abs( width - ( b.x + b.width ) - gap ), `end inset at ${ where }` ).toBeLessThanOrEqual( 2 );
-			expect( Math.abs( height - ( b.y + b.height ) - gap ), `bottom inset at ${ where }` ).toBeLessThanOrEqual( 2 );
+			expect( Math.abs( height - ( b.y + b.height ) - bottom ), `bottom inset at ${ where }` ).toBeLessThanOrEqual( 2 );
+			if ( bar ) expect( bar.y - ( b.y + b.height ), `above the save bar at ${ where }` ).toBeGreaterThanOrEqual( 16 );
 			if ( width <= 600 ) expect( Math.abs( b.x - 16 ), `start inset at ${ where }` ).toBeLessThanOrEqual( 2 );
 			const menu = await p.locator( '#adminmenuwrap' ).boundingBox();
 			if ( ! menu ) continue; // hidden (closed mobile menu)
@@ -109,10 +114,17 @@ const SCREENS: { name: string; fire: ( p: Page ) => Promise< void >; text: strin
 		},
 	},
 	{
-		name: 'Chatbot settings',
-		text: 'Changes saved.',
+		name: 'Chatbot settings (a failed save, above the save bar)',
+		text: 'Couldn\'t save. Your changes are still here, so try again.',
 		fire: async ( p ) => {
-			await p.goto( '/?screen=settings#chat-box' );
+			await p.goto( '/?screen=settings&settings=fail#chat-box' );
+			// The D34 spot (above the bar and launcher); savebar.spec covers the open preview panel.
+			await expect( p.locator( 'body > flareo-chat' ) ).toBeAttached();
+			await p.evaluate( () => {
+				const h = document.querySelector( 'body > flareo-chat' ) as HTMLElement;
+				if ( h.hasAttribute( 'data-open' ) ) h.shadowRoot!.querySelector< HTMLElement >( '.flareo-launcher' )!.click();
+			} );
+			await expect( p.locator( 'body > flareo-chat' ) ).not.toHaveAttribute( 'data-open', /.*/ );
 			await p.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 			await p.getByRole( 'button', { name: 'Save changes' } ).click();
 		},

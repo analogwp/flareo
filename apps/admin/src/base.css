@@ -440,15 +440,36 @@
 .flareo-admin.flareo-admin :is(.drawer__footer, .modal__footer) { display: flex; flex: none; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--flareo-a-border); background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .drawer__footer { border-end-start-radius: var(--flareo-a-radius-card); }
 
-/* ---------- save bar ---------- */
-.flareo-admin.flareo-admin .save-bar { position: sticky; bottom: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 28px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); box-shadow: var(--flareo-a-shadow-bar); }
-.flareo-admin.flareo-admin .save-bar__message { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-.flareo-admin.flareo-admin .save-bar__message .icon { color: var(--flareo-a-brand); }
-.flareo-admin.flareo-admin .save-bar__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-inline-start: auto; }
+/* ---------- save bar (D34, DSGN design/savebar): always shown on page-level-save screens, fixed to the viewport bottom,
+   from the WP menu's edge. --save-bar-h lives on the root while a bar is on the page: the preview chat box (a sibling of
+   the app) reads it too. ---------- */
+html:has(.flareo-admin .save-bar) { --save-bar-h: 64px; scroll-padding-block-end: calc(var(--save-bar-h) + 16px); }
+.flareo-admin.flareo-admin .save-bar { position: fixed; inset-block-end: 0; inset-inline: 160px 0; z-index: 99; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: var(--save-bar-h); padding: 12px 28px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); box-shadow: var(--flareo-a-shadow-bar); }
+body.folded .flareo-admin.flareo-admin .save-bar { inset-inline-start: 36px; }
+@media (max-width: 960px) { body.auto-fold .flareo-admin.flareo-admin .save-bar { inset-inline-start: 36px; } }
+@media (max-width: 782px) { body .flareo-admin.flareo-admin .save-bar.save-bar { inset-inline-start: 0; } } /* beats folded and auto-fold */
+.flareo-admin.flareo-admin .save-bar__message { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.flareo-admin.flareo-admin .save-bar__message .icon { flex: none; color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .save-bar--clean .save-bar__message { color: var(--flareo-a-on-band-muted); font-weight: 400; }
+.flareo-admin.flareo-admin .save-bar--clean .save-bar__message .icon { color: inherit; }
+.flareo-admin.flareo-admin .save-bar__actions { display: flex; gap: 8px; margin-inline-start: auto; }
 .flareo-admin.flareo-admin .save-bar .button:not(.button--primary) { background: transparent; color: var(--flareo-a-on-band); box-shadow: inset 0 0 0 1.5px var(--flareo-a-on-band-muted); }
 .flareo-admin.flareo-admin .save-bar .button:not(.button--primary):hover { background: var(--flareo-a-band-hover); }
-.flareo-admin.flareo-admin .save-bar .button--primary:disabled { background: var(--flareo-a-band-hover); color: var(--flareo-a-on-band-muted); }
+.flareo-admin.flareo-admin .save-bar .button[aria-disabled="true"] { background: transparent; color: var(--flareo-a-on-band-muted); box-shadow: inset 0 0 0 1.5px var(--flareo-a-band-hover); cursor: default; }
+.flareo-admin.flareo-admin .save-bar .button--primary[aria-disabled="true"] { background: var(--flareo-a-band-hover); box-shadow: none; }
 .flareo-admin.flareo-admin .save-bar :focus-visible { outline-color: var(--flareo-a-focus-on-band); }
+.flareo-admin.flareo-admin:has(.save-bar)::after { content: ""; display: block; block-size: calc(var(--save-bar-h) + 24px); }
+.flareo-admin.flareo-admin:has(.save-bar) .toast-region { inset-block-end: calc(var(--save-bar-h) + var(--preview-clear-block, 0px) + 16px); }
+/* While the preview panel is open on the bar's side (Preview.tsx measures it), toasts go to the other bottom corner. */
+.flareo-admin.flareo-admin[data-toast-away]:has(.save-bar) .toast-region { inset-inline: var(--toast-start) auto; inset-block-end: calc(var(--save-bar-h) + 16px); width: min(360px, var(--toast-room)); }
+body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--save-bar-h); } /* the preview sits above the bar */
+@media (max-width: 600px) {
+	html:has(.flareo-admin .save-bar) { --save-bar-h: 108px; }
+	.flareo-admin.flareo-admin .save-bar { flex-wrap: wrap; gap: 8px; padding: 10px 16px; }
+	.flareo-admin.flareo-admin .save-bar__actions { flex: 1 0 100%; }
+	.flareo-admin.flareo-admin .save-bar__actions .button { flex: 1; }
+}
+@media (forced-colors: active) { .flareo-admin.flareo-admin .save-bar { border-block-start: 1px solid CanvasText; } }
 
 /* ---------- Windows forced colours: shapes drawn with fills keep an outline ---------- */
 @media (forced-colors: active) {

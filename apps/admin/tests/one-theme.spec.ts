@@ -19,7 +19,7 @@ test( 'a stored theme goes back to the server unchanged on save (kept for a roll
 	await page.goto( '/?screen=settings#chat-box' );
 	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 	await saveBtn( page ).click();
-	await expect( page.getByText( 'Changes saved.' ).first() ).toBeVisible();
+	await expect( page.locator( '.save-bar__message' ) ).toHaveText( 'All changes saved' );
 	// The settings screen sends only what changed: the theme isn't part of it, so the server keeps "clean".
 	const stored = await page.evaluate( async () => ( await ( window as any ).wp.apiFetch( { path: '/p21-flareo/v1/admin/settings' } ) ).settings.theme );
 	expect( stored ).toBe( 'clean' );
