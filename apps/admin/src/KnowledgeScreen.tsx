@@ -156,17 +156,9 @@ export function KnowledgeScreen() {
 		<Shell tab="knowledge">
 			<div className="plugin__body plugin__body--full">
 				<AppNotices />
-				{ /* A7: the search index (rest-v1 §3.1): mode, why, progress, Rebuild. */ }
-				<section className="card index-card" aria-labelledby="flareo-index-title">
-					<div className="card__header">
-						<h2 className="card__title" id="flareo-index-title">
-							{ __( 'Search index', 'flareo' ) }
-						</h2>
-					</div>
-					<div className="card__body">
-						<IndexPanelView state={ ixState } provider="" />
-					</div>
-				</section>
+				{ /* D17: entries first; the search index in a sidebar, as on MCP Server → Connect (below the entries ≤ 960 px). */ }
+				<div className="columns knowledge-columns">
+				<div className="columns__main">
 				<section className="card card--flush">
 					<div className="card__header">
 						<header className="page-header">
@@ -345,6 +337,8 @@ export function KnowledgeScreen() {
 														>
 															{ e.title }
 														</a>
+														{ /* D17: ≤ 600 px the Source, Length and Updated columns hide; their values show here instead. */ }
+														<p className="knowledge__row-meta">{ [ e.source || __( 'Written here', 'flareo' ), formatWords( e.words ), minute( e.updated_at ) ].join( ' · ' ) }</p>
 														<div className="list-table__actions">
 															<a
 																className="list-table__action"
@@ -419,6 +413,22 @@ export function KnowledgeScreen() {
 						)
 					) }
 				</section>
+				</div>
+				<aside className="columns__aside" aria-labelledby="flareo-index-title">
+					{ /* A7: the search index (rest-v1 §3.1): mode, why, progress, Rebuild. */ }
+					{ /* The aside is the landmark (named by the heading); the card stays a plain section, so it isn't named twice. */ }
+					<section className="card index-card">
+						<div className="card__header">
+							<h2 className="card__title" id="flareo-index-title">
+								{ __( 'Search index', 'flareo' ) }
+							</h2>
+						</div>
+						<div className="card__body">
+							<IndexPanelView state={ ixState } provider="" />
+						</div>
+					</section>
+				</aside>
+				</div>
 			</div>
 			{ toast && (
 				<div className="knowledge__toast">

@@ -109,6 +109,24 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .index-status .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .flareo-admin.flareo-admin .index-status .facts__item { padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin :is(.usage__models, .usage__table) th[scope="row"] { text-align: start; font-weight: 400; }
+/* D17 (DSGN knowledge-spec): Knowledge's Search index in the aside. Facts stack with dividers, Rebuild full width; below
+   the entries (601–960) the facts sit side by side and Rebuild is one row. */
+.flareo-admin.flareo-admin .columns__aside .index-status .facts { display: flex; flex-direction: column; gap: 0; }
+.flareo-admin.flareo-admin .columns__aside .index-status .facts__item { padding: 10px 0; border-top: 1px solid var(--flareo-a-border); border-radius: 0; background: none; }
+.flareo-admin.flareo-admin .columns__aside .index-status .facts__item:first-child { border-top: 0; padding-top: 0; }
+.flareo-admin.flareo-admin .columns__aside .index-status :is(dd, .index-status__why) { font-size: var(--flareo-a-text-sm); }
+.flareo-admin.flareo-admin .columns__aside .index-status__rebuild { flex-direction: column; align-items: stretch; gap: 6px; }
+.flareo-admin.flareo-admin .knowledge__row-meta { display: none; }
+@media (max-width: 960px) and (min-width: 601px) {
+	.flareo-admin.flareo-admin .columns__aside .index-status .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; }
+	.flareo-admin.flareo-admin .columns__aside .index-status .facts__item { padding: 0; border: 0; }
+	.flareo-admin.flareo-admin .columns__aside .index-status__rebuild { flex-direction: row; align-items: center; }
+}
+/* ≤ 600: the entries keep Title and Status (as WordPress's list tables do); Source, Length and Updated show under the title. */
+@media (max-width: 600px) {
+	.flareo-admin.flareo-admin .knowledge-table-wrap :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
+	.flareo-admin.flareo-admin .knowledge__row-meta { display: block; margin: 2px 0 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); overflow-wrap: anywhere; }
+}
 
 /* D5: a citation in a transcript answer, numbered 1, 2, 3… by first use (like the chat box's chips). */
 .flareo-admin.flareo-admin .chat__cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 2px; padding: 0 4px; border-radius: 9px; background: var(--flareo-a-brand); box-shadow: inset 0 0 0 1px var(--flareo-a-edge); color: var(--flareo-a-on-brand); font: 700 11px/1 var(--flareo-a-font); vertical-align: 1px; white-space: nowrap; cursor: default; }

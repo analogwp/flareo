@@ -159,7 +159,7 @@ export function IndexPanelView( { state, provider, compact }: { state: ReturnTyp
 					</div>
 				</dl>
 			) }
-			<div className="setting__inline">
+			<div className="setting__inline index-status__rebuild">
 				<button type="button" className="button" disabled={ busy || live } onClick={ rebuild }>
 					{ busy ? __( 'Starting…', 'flareo' ) : __( 'Rebuild now', 'flareo' ) }
 				</button>
