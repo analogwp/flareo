@@ -75,6 +75,34 @@ final class Features_Test extends Integration_Test_Case {
 	}
 
 	/**
+	 * Forced off by the filter: "Turn on" is refused with 409 and the page says why, with no button.
+	 */
+	public function test_forced_off(): void {
+		$off = static fn( array $f ): array => array( 'chatbot' => false ) + $f;
+		add_filter( 'p21_flareo_features', $off );
+		$this->assertTrue( Features::forced_off( 'chatbot' ) );
+		$this->assertFalse( Features::forced_off( 'mcp' ) );
+		$this->assertSame( 'forced_off', Features::set( 'chatbot', true )->get_error_code() );
+		$post = $this->rest(
+			'POST',
+			'/features',
+			array(
+				'module' => 'chatbot',
+				'on'     => true,
+			)
+		);
+		$this->assertSame( 409, $post->get_status() );
+		$this->assertFalse( get_option( Features::OPTION ) );
+		ob_start();
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', 'flareo' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'configuration keeps it off', $html );
+		$this->assertStringNotContainsString( '<form', $html );
+		$this->assertTrue( Features::set( 'chatbot', false ), 'Turning it off is still allowed.' );
+		remove_filter( 'p21_flareo_features', $off );
+	}
+
+	/**
 	 * On → off → on: the jobs stop when it goes off and come back on the next load; the data is untouched.
 	 */
 	public function test_off_and_on_keeps_the_data_and_restarts_the_jobs(): void {

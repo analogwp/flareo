@@ -112,6 +112,48 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Pending chatbot jobs left in Action Scheduler's table are deleted once per change (another plugin's
+	 * Action Scheduler would run them with no callback); other plugins' jobs stay.
+	 */
+	public function test_pending_jobs_are_cleared_once(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'actionscheduler_actions';
+		$made  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table; // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) ); // A real table: SHOW TABLES doesn't list temporary ones.
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		if ( $made ) {
+			$wpdb->query( "CREATE TABLE {$table} ( action_id bigint(20) unsigned NOT NULL AUTO_INCREMENT, hook varchar(191) NOT NULL, status varchar(20) NOT NULL, PRIMARY KEY (action_id) )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		$add   = static fn( string $hook ): bool => (bool) $wpdb->insert(
+			$table,
+			array(
+				'hook'   => $hook,
+				'status' => 'pending',
+			)
+		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$count = static fn( string $hook ): int => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE hook = %s AND status = 'pending'", $hook ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		try {
+			delete_option( Features::JOBS_CLEARED );
+			$add( 'p21_flareo_index_rebuild' );
+			$add( 'woocommerce_cleanup_draft_orders' );
+			Features::clear_off_crons();
+			$this->assertSame( 0, $count( 'p21_flareo_index_rebuild' ) );
+			$this->assertSame( 1, $count( 'woocommerce_cleanup_draft_orders' ) );
+			$this->assertSame( '1', get_option( Features::JOBS_CLEARED ) );
+			$add( 'p21_flareo_index_rebuild' );
+			Features::clear_off_crons();
+			$this->assertSame( 1, $count( 'p21_flareo_index_rebuild' ), 'Once per change, not on every request.' );
+		} finally {
+			if ( $made ) {
+				$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			} else {
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE hook IN (%s, %s)", 'p21_flareo_index_rebuild', 'woocommerce_cleanup_draft_orders' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+			delete_option( Features::JOBS_CLEARED );
+		}
+	}
+
+	/**
 	 * Its screens show the off-state page with "Turn on"; Knowledge and Conversations leave the menu.
 	 */
 	public function test_off_page_and_menu(): void {
@@ -129,7 +171,9 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 			Admin_Page::render();
 			$html = (string) ob_get_clean();
 			$this->assertStringContainsString( 'AI Chatbot is turned off', $html, $page );
-			$this->assertStringContainsString( 'name="module" value="chatbot"', $html );
+			// Off by the constant here: the page says so and offers no "Turn on" that can't work.
+			$this->assertStringContainsString( 'configuration keeps it off', $html );
+			$this->assertStringNotContainsString( '<form', $html );
 			$this->assertStringNotContainsString( 'flareo-admin', $html, 'No app root: the app is not loaded.' );
 		}
 		unset( $_GET['page'] );
@@ -153,9 +197,8 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		$this->assertArrayHasKey( 'flareo', apply_filters( 'wp_privacy_personal_data_exporters', array() ) );
 		$this->assertArrayHasKey( 'flareo', apply_filters( 'wp_privacy_personal_data_erasers', array() ) );
 
-		$this->assertTrue( Features::set( 'chatbot', true ) );
-		$this->assertTrue( (bool) get_option( Features::OPTION )['chatbot'] );
-		$this->assertFalse( Features::loaded( 'chatbot' ), 'It loads on the next request, not this one.' );
-		delete_option( Features::OPTION );
+		$this->assertTrue( Features::forced_off( 'chatbot' ) );
+		$this->assertSame( 'forced_off', Features::set( 'chatbot', true )->get_error_code() );
+		$this->assertFalse( get_option( Features::OPTION ) );
 	}
 }

@@ -94,7 +94,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		foreach ( array( 'p21_flareo_options', 'p21_flareo_db_version', 'p21_flareo_previous_db_version', 'p21_flareo_queue_flush_rewrite_rules' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
-		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features' ) as $p21_flareo_option ) {
+		foreach ( array( 'p21_flareo_settings', 'p21_flareo_corpus', 'p21_flareo_corpus_meta', 'p21_flareo_index', 'p21_flareo_index_rebuild', 'p21_flareo_kb_block', 'p21_flareo_knowledge_rev', 'p21_flareo_fulltext_optimized', 'p21_flareo_stream_test', 'p21_flareo_models_live', 'p21_flareo_cf_seen', 'p21_flareo_mail_status', 'p21_flareo_version', 'p21_flareo_bot_avatar_copy', 'p21_flareo_bot_avatar_status', 'p21_flareo_settings_rev', 'p21_flareo_features', 'p21_flareo_features_jobs_cleared' ) as $p21_flareo_option ) {
 			delete_option( $p21_flareo_option );
 		}
 		foreach ( array( 'p21_flareo_chat_name', 'p21_flareo_chat_avatar', 'p21_flareo_avatar_copy', 'p21_flareo_avatar_status', 'p21_flareo_optin_state' ) as $p21_flareo_meta ) {

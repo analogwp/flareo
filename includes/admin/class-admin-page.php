@@ -64,6 +64,15 @@ final class Admin_Page {
 	}
 
 	/**
+	 * The plugin's page slugs.
+	 *
+	 * @return list<string>
+	 */
+	public static function slugs(): array {
+		return array( self::SLUG, self::KNOWLEDGE, self::CONVERSATIONS );
+	}
+
+	/**
 	 * The off-state page (D11), drawn by Core with none of the module's code: what is kept, and "Turn on"
 	 * for those who may. DSGN's design replaces the markup; the form stays.
 	 *
@@ -76,7 +85,9 @@ final class Admin_Page {
 		/* translators: %s: a feature name such as "AI Chatbot". */
 		echo '<h1>' . esc_html( sprintf( __( '%s is turned off', 'flareo' ), $label ) ) . '</h1>';
 		echo '<p>' . esc_html__( 'Its code is not running on your site. Its settings and data are kept, so it comes back as it was.', 'flareo' ) . '</p>';
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( Features::forced_off( $module ) ) {
+			echo '<p>' . esc_html__( 'This site\'s configuration keeps it off (the p21_flareo_features filter or the P21_FLAREO_DISABLE_MODULES constant), so it can\'t be turned on here. Ask whoever manages the site\'s code.', 'flareo' ) . '</p>';
+		} elseif ( current_user_can( 'manage_options' ) ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( Features::ACTION . '_' . $module );
 			echo '<input type="hidden" name="action" value="' . esc_attr( Features::ACTION ) . '" />';

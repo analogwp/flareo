@@ -75,7 +75,7 @@ if ( files.length ) {
 	// The known mismatches stay out here too, unless a group is asked for (as in the main config).
 	const groups = options.includes( '--group' ) || options.some( ( o ) => o.startsWith( '--group=' ) )
 		? ''
-		: '\n\t<groups>\n\t\t<exclude>\n\t\t\t<group>known-mismatch</group>\n\t\t</exclude>\n\t</groups>';
+		: `\n\t<groups>\n\t\t<exclude>\n\t\t\t<group>known-mismatch</group>${ modulesOff ? '\n\t\t\t<group>uninstall</group>' : '' }\n\t\t</exclude>\n\t</groups>`;
 	writeFileSync(
 		join( ROOT, 'tests/.results/related.xml' ),
 		`<?xml version="1.0"?>

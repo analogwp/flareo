@@ -21,6 +21,9 @@ final class Features {
 	/** The switches: `{ "mcp": bool, "chatbot": bool, "assistant": bool }`. */
 	public const OPTION = 'p21_flareo_features';
 
+	/** Set while the chatbot is off and its pending background jobs were deleted. */
+	public const JOBS_CLEARED = 'p21_flareo_features_jobs_cleared';
+
 	/** The admin-post action of the off-state page's "Turn on". */
 	public const ACTION = 'p21_flareo_features';
 
@@ -111,8 +114,18 @@ final class Features {
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
-		$out    = self::DEFAULTS;
-		foreach ( is_array( $stored ) ? $stored : array() as $module => $on ) {
+		return self::resolve( is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * The switches from a stored value, through the filter and the constant.
+	 *
+	 * @param array<string, mixed> $stored Stored switches.
+	 * @return array<string, bool>
+	 */
+	private static function resolve( array $stored ): array {
+		$out = self::DEFAULTS;
+		foreach ( $stored as $module => $on ) {
 			if ( isset( $out[ $module ] ) ) {
 				$out[ $module ] = (bool) $on;
 			}
@@ -135,6 +148,20 @@ final class Features {
 			$out[ $module ] = $on && isset( self::FILES[ $module ] );
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether the site's configuration (the filter or the constant) keeps a module off whatever is stored,
+	 * so "Turn on" can't work here.
+	 *
+	 * @param string $module Module.
+	 */
+	public static function forced_off( string $module ): bool {
+		if ( ! isset( self::FILES[ $module ] ) ) {
+			return false;
+		}
+		$on = array_fill_keys( array_keys( self::DEFAULTS ), true );
+		return ! ( self::resolve( $on )[ $module ] ?? false );
 	}
 
 	/**
@@ -196,6 +223,9 @@ final class Features {
 		if ( $on && ! isset( self::FILES[ $module ] ) ) {
 			return new \WP_Error( 'not_available', __( 'This feature is not in this version of Flareo AI yet.', 'flareo' ), array( 'status' => 400 ) );
 		}
+		if ( $on && self::forced_off( $module ) ) {
+			return new \WP_Error( 'forced_off', __( 'This site\'s configuration keeps this feature off (the p21_flareo_features filter or the P21_FLAREO_DISABLE_MODULES constant).', 'flareo' ), array( 'status' => 409 ) );
+		}
 		if ( ! $on && self::loaded( $module ) ) {
 			call_user_func( array( self::CLASSES[ $module ], 'stop' ) );
 		}
@@ -218,7 +248,8 @@ final class Features {
 	}
 
 	/**
-	 * No cron event of a module that is off. Cheap: the cron array is autoloaded.
+	 * No cron event or pending background job of a module that is off. Cheap: the cron array is autoloaded,
+	 * and the Action Scheduler rows are cleared once per change (a marker option, kept only while off).
 	 */
 	public static function clear_off_crons(): void {
 		foreach ( self::CRONS as $module => $hooks ) {
@@ -231,6 +262,30 @@ final class Features {
 				}
 			}
 		}
+		$cleared = get_option( self::JOBS_CLEARED );
+		if ( self::loaded( 'chatbot' ) ) {
+			if ( false !== $cleared ) {
+				delete_option( self::JOBS_CLEARED ); // On again: clear again after the next off.
+			}
+			return;
+		}
+		if ( false === $cleared ) {
+			self::clear_jobs();
+			update_option( self::JOBS_CLEARED, '1', true );
+		}
+	}
+
+	/**
+	 * Delete the chatbot's pending Action Scheduler jobs straight from its table. Action Scheduler isn't loaded
+	 * while the chatbot is off, but another plugin's copy would otherwise run them with no callback.
+	 */
+	private static function clear_jobs(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'actionscheduler_actions';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return;
+		}
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE hook LIKE %s AND status = 'pending'", $wpdb->esc_like( 'p21_flareo_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name is the site prefix and a constant.
 	}
 
 	/**
@@ -277,25 +332,27 @@ final class Features {
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
-		$all                                = self::all();
-		$all[ (string) $request['module'] ] = (bool) $request['on'];
-		return new \WP_REST_Response( $all );
+		return new \WP_REST_Response( self::all() );
 	}
 
 	/**
 	 * The off-state page's "Turn on" (admin-post.php, nonce and manage_options), then back to the page.
 	 */
 	public static function admin_post(): void {
-		$module = isset( $_POST['module'] ) ? sanitize_key( wp_unslash( (string) $_POST['module'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked next, against this module.
+		$module = isset( $_POST['module'] ) && is_string( $_POST['module'] ) ? sanitize_key( wp_unslash( $_POST['module'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked next, against this module.
 		check_admin_referer( self::ACTION . '_' . $module );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to change Flareo AI features.', 'flareo' ), '', array( 'response' => 403 ) );
 		}
 		$result = self::set( $module, true );
 		if ( is_wp_error( $result ) ) {
-			wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => 400 ) );
+			$data = (array) $result->get_error_data();
+			wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => (int) ( $data['status'] ?? 400 ) ) );
 		}
-		$back = isset( $_POST['back'] ) ? sanitize_key( wp_unslash( (string) $_POST['back'] ) ) : Admin\Admin_Page::SLUG; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+		$back = isset( $_POST['back'] ) && is_string( $_POST['back'] ) ? sanitize_key( wp_unslash( $_POST['back'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+		if ( ! in_array( $back, Admin\Admin_Page::slugs(), true ) ) {
+			$back = Admin\Admin_Page::SLUG;
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=' . $back ) );
 		exit;
 	}
