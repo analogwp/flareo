@@ -11,13 +11,6 @@
 .wrap:has(> #flareo-admin) { margin: 0; }
 .wrap:has(> #flareo-admin) > .notice { margin: 16px 20px 0; }
 
-/* Live preview: the save bar keeps its buttons clear of the corner where the preview chat box sits
-   (Preview.tsx sets --preview-clear-left / --preview-clear-right from the launcher's side and offset). */
-.flareo-admin.flareo-admin .save-bar {
-	padding-left: max(28px, var(--preview-clear-left, 0px)); /* physical: the preview's corner is physical too */
-	padding-right: max(28px, var(--preview-clear-right, 0px));
-}
-
 /* Chat box logo preview in Settings: the image at a readable size, never stretched. */
 .flareo-admin.flareo-admin .logo-preview { width: 36px; height: 36px; flex: none; object-fit: contain; border-radius: var(--flareo-a-radius-icon); }
 

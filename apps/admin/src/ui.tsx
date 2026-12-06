@@ -70,6 +70,54 @@ export function ChatbotNav( { current }: { current: ChatbotTab } ) {
 }
 
 /** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar, and on the AI Chatbot page its tabs. */
+/**
+ * D34: the page-level save bar. Always rendered, fixed to the bottom of the viewport; only its state changes (clean,
+ * dirty, saving). The buttons use aria-disabled, so they stay in the tab order and are announced; a click does nothing
+ * then. The status line is a polite live region. While dirty, leaving the page asks first.
+ */
+export function SaveBar( { dirty, busy, onDiscard, onSave }: { dirty: boolean; busy: boolean; onDiscard: () => void; onSave: () => void } ) {
+	useEffect( () => {
+		if ( ! dirty ) return;
+		const warn = ( e: BeforeUnloadEvent ) => {
+			e.preventDefault();
+			e.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', warn );
+		return () => window.removeEventListener( 'beforeunload', warn );
+	}, [ dirty ] );
+	const off = busy || ! dirty;
+	const state = busy ? 'saving' : dirty ? 'dirty' : 'clean';
+	// SMM 18 §16: announce "Saving changes…" and, after a save, "All changes saved"; never on load, and never "Unsaved
+	// changes". A failed save is announced by its danger toast (an alert).
+	const [ said, setSaid ] = useState( '' );
+	const wasBusy = useRef( false );
+	useEffect( () => {
+		if ( busy ) setSaid( __( 'Saving changes…', 'flareo' ) );
+		else if ( wasBusy.current ) setSaid( dirty ? '' : __( 'All changes saved', 'flareo' ) );
+		else if ( dirty ) setSaid( '' );
+		wasBusy.current = busy;
+	}, [ busy, dirty ] );
+	return (
+		<div className={ `save-bar save-bar--${ state }` }>
+			<span className="save-bar__message">
+				<Icon name={ state === 'clean' ? 'circle-check' : 'alert-circle' } />
+				{ busy ? __( 'Saving changes…', 'flareo' ) : dirty ? __( 'Unsaved changes', 'flareo' ) : __( 'All changes saved', 'flareo' ) }
+			</span>
+			<span className="screen-reader-text" role="status">
+				{ said }
+			</span>
+			<div className="save-bar__actions">
+				<button className="button" type="button" aria-disabled={ off } onClick={ () => ! off && onDiscard() }>
+					{ __( 'Discard', 'flareo' ) }
+				</button>
+				<button className="button button--primary" type="button" aria-disabled={ off } aria-busy={ busy || undefined } onClick={ () => ! off && onSave() }>
+					{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save changes', 'flareo' ) }
+				</button>
+			</div>
+		</div>
+	);
+}
+
 /** `nav`: another page's own tabs (MCP Server); `tab` draws the AI Chatbot's. */
 export function Shell( { children, topbar = true, tab, nav }: { children: ReactNode; topbar?: boolean; tab?: ChatbotTab; nav?: ReactNode } ) {
 	const [ theme, setTheme ] = useState< '' | 'dark' >( readTheme );

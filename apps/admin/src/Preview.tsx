@@ -185,14 +185,17 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 		return () => window.clearTimeout( t );
 	}, [ json ] );
 
-	// Keep the save bar's buttons out of the launcher's corner: launcher 56 px + its offset + 16 px space.
+	// D34: the launcher sits above the save bar (the widget adds --flareo-reserve-block, set in base.css), and toasts
+	// stack above the launcher: --preview-clear-block = its offset + 56 px + 8 px. On phones the widget pins it at 20 px.
 	useEffect( () => {
 		const wrap = document.querySelector< HTMLElement >( '.flareo-admin' );
 		if ( ! wrap ) return;
-		const clear = visible ? `${ Math.max( 0, s.offset_x ) + 56 + 16 }px` : '0px';
-		wrap.style.setProperty( '--preview-clear-right', s.position === 'left' ? '0px' : clear );
-		wrap.style.setProperty( '--preview-clear-left', s.position === 'left' ? clear : '0px' );
-	}, [ visible, s.position, s.offset_x ] );
+		const phone = window.matchMedia( '(max-width: 480px)' );
+		const apply = () => wrap.style.setProperty( '--preview-clear-block', visible ? `${ ( phone.matches ? 20 : Math.max( 0, s.offset_y ) ) + 64 }px` : '0px' );
+		apply();
+		phone.addEventListener( 'change', apply );
+		return () => phone.removeEventListener( 'change', apply );
+	}, [ visible, s.offset_y ] );
 
 	// Shown on the settings tabs only (not on first-run setup), and hidden while a wp-admin modal is open
 	// (the Media Library adds body.modal-open): the chat box sits at the top z-index, as on the site.

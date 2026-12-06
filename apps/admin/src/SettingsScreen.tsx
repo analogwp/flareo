@@ -4,7 +4,7 @@ import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } fr
 import { LivePreview, pickedThumbs } from './Preview';
 import type { IconName } from './icons';
 import type { CheckStep, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, SaveBar, Sections, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
 import { ProviderPicker } from './Providers';
 import { IndexPanel, SearchRows } from './IndexStatus';
 import { UsageRows } from './Usage';
@@ -100,11 +100,11 @@ export function SettingsScreen() {
 		try {
 			const next = await post< SettingsResponse >( '/admin/settings', changes );
 			setData( next );
-			setDraft( {} );
-			setSaved( __( 'Changes saved.', 'flareo' ) );
+			setDraft( {} ); // D34: the bar says "All changes saved"; no toast.
 			return true;
 		} catch ( e ) {
-			setError( errorText( e ) );
+			// D34: the bar stays dirty; the toast sits above it until dismissed.
+			showToast( { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ), detail: errorText( e ) } );
 			return false;
 		} finally {
 			setBusy( false );
@@ -159,22 +159,7 @@ export function SettingsScreen() {
 					</aside>
 				</div>
 			</div>
-			{ dirty && (
-				<div className="save-bar">
-					<span className="save-bar__message">
-						<Icon name="alert-circle" />
-						{ __( 'Unsaved changes', 'flareo' ) }
-					</span>
-					<div className="save-bar__actions">
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'flareo' ) }
-						</button>
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save changes', 'flareo' ) }
-						</button>
-					</div>
-				</div>
-			) }
+			<SaveBar dirty={ dirty } busy={ busy } onDiscard={ () => setDraft( {} ) } onSave={ () => void save() } />
 		</Shell>
 	);
 }

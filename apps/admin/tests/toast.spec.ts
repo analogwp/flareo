@@ -25,7 +25,7 @@ const overlaps = ( a: Box, b: Box ) => a.x < b.x + b.width && b.x < a.x + a.widt
 /** The toast sits in the viewport's end corner and never over the admin menu: 1280 and 375, menu expanded and folded. */
 const checkPlace = async ( p: Page ) => {
 	const t = newest( p );
-	await t.hover(); // pauses its timer while we measure
+	await t.hover( { force: true } ); // pauses its timer while we measure (the open preview panel may sit on top: D34 open point)
 	for ( const [ width, height ] of [ [ 1280, 800 ], [ 375, 740 ] ] ) {
 		await p.setViewportSize( { width, height } );
 		const gap = width <= 600 ? 16 : 24;
@@ -38,8 +38,13 @@ const checkPlace = async ( p: Page ) => {
 			await settled( t );
 			const b = ( await t.boundingBox() )!;
 			const where = `${ width } px, menu ${ state }`;
+			// D34: on a screen with the save bar, toasts sit 16 px above it (and above the preview launcher, if any).
+			const bar = ( await p.locator( '.save-bar' ).count() ) ? await p.locator( '.save-bar' ).boundingBox() : null;
+			const clear = bar ? await p.locator( '.flareo-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).getPropertyValue( '--preview-clear-block' ) ) || 0 ) : 0;
+			const bottom = bar ? bar.height + clear + 16 : gap;
 			expect( Math.abs( width - ( b.x + b.width ) - gap ), `end inset at ${ where }` ).toBeLessThanOrEqual( 2 );
-			expect( Math.abs( height - ( b.y + b.height ) - gap ), `bottom inset at ${ where }` ).toBeLessThanOrEqual( 2 );
+			expect( Math.abs( height - ( b.y + b.height ) - bottom ), `bottom inset at ${ where }` ).toBeLessThanOrEqual( 2 );
+			if ( bar ) expect( bar.y - ( b.y + b.height ), `above the save bar at ${ where }` ).toBeGreaterThanOrEqual( 16 );
 			if ( width <= 600 ) expect( Math.abs( b.x - 16 ), `start inset at ${ where }` ).toBeLessThanOrEqual( 2 );
 			const menu = await p.locator( '#adminmenuwrap' ).boundingBox();
 			if ( ! menu ) continue; // hidden (closed mobile menu)
@@ -109,10 +114,10 @@ const SCREENS: { name: string; fire: ( p: Page ) => Promise< void >; text: strin
 		},
 	},
 	{
-		name: 'Chatbot settings',
-		text: 'Changes saved.',
+		name: 'Chatbot settings (a failed save, above the save bar)',
+		text: 'Couldn\'t save. Your changes are still here, so try again.',
 		fire: async ( p ) => {
-			await p.goto( '/?screen=settings#chat-box' );
+			await p.goto( '/?screen=settings&settings=fail#chat-box' );
 			await p.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 			await p.getByRole( 'button', { name: 'Save changes' } ).click();
 		},
