@@ -35,6 +35,7 @@ if ( ! function_exists( 'p21_flareo_uninstall_site' ) ) :
 		delete_metadata( 'user', 0, 'p21_flareo_dismissed_notices', '', true );
 		delete_metadata( 'user', 0, 'p21_flareo_review_ask', '', true );
 		delete_option( 'p21_flareo_mcp_intro' ); // The 1.0.x upgrade notice (1.1).
+		delete_option( 'p21_flareo_provider_tests' ); // D27: last tests, with a salted hash of the key: goes like the keys.
 		delete_metadata( 'user', 0, 'p21_flareo_mcp_intro_dismissed', '', true );
 		delete_metadata( 'user', 0, 'p21_flareo_mcp_intro_off', '', true );
 

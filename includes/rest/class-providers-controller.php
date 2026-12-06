@@ -137,6 +137,7 @@ final class Providers_Controller {
 				'used_by'    => Providers::used_by( $id ), // D8 §7.
 				'ready'      => Providers::ready( $id ), // Callable now (the Test button).
 				'configured' => Providers::configured( $id ), // What a ProviderPicker offers: the model is the feature's choice.
+				'test'       => Providers::last_test( $id ), // D27: {ok, at (ISO 8601 UTC), code} or null (never, or the key/address changed).
 			);
 			if ( 'compatible' === $id ) {
 				$item['connection'] = array_intersect_key( array_map( 'strval', (array) Settings::get( 'compatible' ) ), array_flip( Providers::CONNECTION ) ); // Never the key.
@@ -298,6 +299,7 @@ final class Providers_Controller {
 		$latency  = (int) round( ( microtime( true ) - $started ) * 1000 );
 		if ( $result instanceof Answer ) {
 			Usage::record( $result->usage, Pricing::cost( $result->model, $result->usage ), $result->model );
+			Providers::record_test( $id, true, 'ok' );
 			return self::result( true, 'ok', __( 'Connected.', 'flareo' ), $latency );
 		}
 		$data   = (array) $result->get_error_data();
@@ -306,8 +308,10 @@ final class Providers_Controller {
 			Usage::record( (array) $data['usage'], Pricing::cost( (string) ( $data['usage_model'] ?? $model ), (array) $data['usage'] ), (string) ( $data['usage_model'] ?? $model ) );
 		}
 		if ( in_array( $reason, array( 'length', 'empty' ), true ) || 'ai_refused' === $result->get_error_code() ) {
+			Providers::record_test( $id, true, 'ok' );
 			return self::result( true, 'ok', __( 'Connected (the model answered, without text, inside the 16-token test).', 'flareo' ), $latency );
 		}
+		Providers::record_test( $id, false, $reason ); // Only a request that was made: "fill in the URL first" isn't a failed test.
 		return self::result( false, $reason, self::explain( $reason ), $latency );
 	}
 
