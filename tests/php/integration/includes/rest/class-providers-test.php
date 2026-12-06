@@ -26,6 +26,7 @@ final class Providers_Test extends Integration_Test_Case {
 		putenv( 'ANTHROPIC_API_KEY' );
 		putenv( 'GOOGLE_API_KEY' );
 		delete_option( Registry::LIVE_OPTION );
+		delete_option( \P21\Flareo\AI\Providers::TESTS_OPTION );
 		parent::tear_down();
 	}
 
@@ -112,6 +113,83 @@ final class Providers_Test extends Integration_Test_Case {
 		$before = count( $this->http );
 		$this->assertFalse( $this->rest( 'POST', '/admin/providers/openai/test' )->get_data()['ok'] );
 		$this->assertCount( $before, $this->http, 'no key: no request' );
+	}
+
+	/**
+	 * D27: each provider carries its last test for the row badge ({ok, at, code} or null), and a new key or
+	 * address makes it null again ("Saved · not tested").
+	 */
+	public function test_the_last_test_is_kept_per_provider_until_the_key_or_address_changes(): void {
+		$test = static fn( array $data, string $id ) => array_column( $data['providers'], null, 'id' )[ $id ]['test'];
+		$list = fn() => $this->rest( 'GET', '/admin/providers' )->get_data();
+		$this->assertNull( $test( $list(), 'google' ), 'never tested' );
+
+		$this->settings( array( 'google_key' => 'AIza-test-key-0000' ) );
+		$this->answer_http(
+			fn() => self::json(
+				200,
+				array(
+					'candidates'    => array(
+						array(
+							'content'      => array( 'parts' => array( array( 'text' => 'OK' ) ) ),
+							'finishReason' => 'STOP',
+						),
+					),
+					'usageMetadata' => array(
+						'promptTokenCount'     => 20,
+						'candidatesTokenCount' => 1,
+					),
+				)
+			)
+		);
+		$before = time();
+		$this->assertTrue( $this->rest( 'POST', '/admin/providers/google/test' )->get_data()['ok'] );
+		$last = $test( $list(), 'google' );
+		$this->assertSame( array( 'ok', 'at', 'code' ), array_keys( $last ) );
+		$this->assertTrue( $last['ok'] );
+		$this->assertSame( 'ok', $last['code'] );
+		$this->assertMatchesRegularExpression( '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/', $last['at'], 'ISO 8601, UTC' );
+		$this->assertGreaterThanOrEqual( $before, strtotime( $last['at'] ) );
+		$this->assertNull( $test( $list(), 'openai' ), 'per provider' );
+		$stored = (string) wp_json_encode( get_option( \P21\Flareo\AI\Providers::TESTS_OPTION ) );
+		$this->assertStringNotContainsString( 'AIza-test-key-0000', $stored, 'never the key' );
+		$this->assertStringNotContainsString( '0000', $stored );
+
+		$this->answer_http( fn() => self::json( 401, array( 'error' => array( 'status' => 'UNAUTHENTICATED' ) ) ) );
+		$this->rest( 'POST', '/admin/providers/google/test' );
+		$failed = $test( $list(), 'google' );
+		$this->assertFalse( $failed['ok'] );
+		$this->assertSame( 'status_401', $failed['code'] );
+
+		$this->settings( array( 'google_key' => 'AIza-other-key-1111' ) );
+		$this->assertNull( $test( $list(), 'google' ), 'a new key: not tested' );
+
+		// No request (no key): nothing recorded.
+		$this->rest( 'POST', '/admin/providers/openai/test' );
+		$this->assertNull( $test( $list(), 'openai' ) );
+	}
+
+	public function test_a_compatible_test_resets_when_its_address_changes(): void {
+		$this->settings(
+			array(
+				'compatible'     => array(
+					'preset'     => 'openrouter',
+					'base_url'   => 'https://openrouter.ai/api/v1',
+					'test_model' => 'openai/gpt-5-mini',
+				),
+				'compatible_key' => 'sk-or-test-0000',
+			)
+		);
+		$this->answer_http( fn() => self::chat_ok( 'openai/gpt-5-mini' ) );
+		$this->assertTrue( $this->rest( 'POST', '/admin/providers/compatible/test' )->get_data()['ok'] );
+		$last = fn() => array_column( $this->rest( 'GET', '/admin/providers' )->get_data()['providers'], null, 'id' )['compatible']['test'];
+		$this->assertTrue( $last()['ok'] );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'test_model' => 'openai/gpt-5' ) );
+		Settings::flush();
+		$this->assertTrue( $last()['ok'], 'another test model is the same connection' );
+		$this->rest( 'POST', '/admin/providers/compatible', array( 'base_url' => 'https://example.com/v1' ) );
+		Settings::flush();
+		$this->assertNull( $last(), 'a new address: not tested' );
 	}
 
 	/**
