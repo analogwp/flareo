@@ -109,8 +109,8 @@ final class Admin_Page {
 			81
 		);
 		add_submenu_page( self::SLUG, __( 'MCP Server', 'flareo' ), __( 'MCP Server', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
-		self::$screens['chatbot'] = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
-		add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
+		self::$screens['chatbot']   = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
+		self::$screens['providers'] = (string) add_submenu_page( self::SLUG, __( 'AI API Provider', 'flareo' ), __( 'AI API Provider', 'flareo' ), 'manage_options', self::PROVIDERS, array( self::class, 'render_providers' ) );
 		// Hidden pages (D10, D12): no menu item, the same capability. Each redirects before any output.
 		foreach ( array( self::SETUP, self::KNOWLEDGE, self::CONVERSATIONS ) as $hidden ) {
 			$hook = add_submenu_page( '', __( 'Flareo AI', 'flareo' ), '', 'manage_options', $hidden, '__return_null' );
@@ -182,9 +182,17 @@ final class Admin_Page {
 	 * AI API Provider (D8). WAD's screen (PR 3) replaces this; until then keys stay on AI Chatbot.
 	 */
 	public static function render_providers(): void {
-		echo '<div class="wrap flareo-providers"><h1>' . esc_html__( 'AI API Provider', 'flareo' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Your AI provider keys, in one place. Until this screen is ready, they stay on the AI Chatbot page.', 'flareo' ) . '</p>';
-		echo '<p><a class="button" href="' . esc_url( self::url( self::CHATBOT ) . '#agent' ) . '">' . esc_html__( 'AI Chatbot', 'flareo' ) . '</a></p></div>';
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
+		}
+		// Core (D12): the app runs here whatever the chatbot module's state.
+		printf(
+			'<div class="wrap">%3$s<div id="flareo-admin" data-screen="providers">%1$s</div><noscript>%2$s</noscript></div>',
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'providers' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
+			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		);
+		self::frame_script();
 	}
 
 	/**
@@ -313,6 +321,13 @@ final class Admin_Page {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
 				. $title( __( 'Knowledge', 'flareo' ), __( 'Notes the chatbot reads before it answers: prices, policies, how-tos. Write them in Markdown, or import .md files.', 'flareo' ) )
 				. '<div class="knowledge__notice">' . $rows( 6, __( 'Loading entries', 'flareo' ) ) . '</div></section></div>';
+		} elseif ( 'providers' === $screen ) {
+			// Main column and the side panel, as ProvidersScreen draws them (.columns, MakerCard): no sideways shift.
+			$body = '<div class="plugin__body"><div class="columns"><div class="columns__main"><section class="card card--flush">'
+				. $title( __( 'AI API Provider', 'flareo' ), __( 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.', 'flareo' ) )
+				. '<div class="card__body">' . $rows( 6, __( 'Loading providers', 'flareo' ) ) . '</div></section></div>'
+				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
+			return '<div class="flareo-admin">' . $header . $body . '</div>'; // Not the AI Chatbot page: no page tabs.
 		} else {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
 				. $title( __( 'Conversations', 'flareo' ), __( 'Read-only transcripts.', 'flareo' ) )
@@ -378,6 +393,8 @@ final class Admin_Page {
 				return $paths;
 			case 'conversations':
 				return array( '/p21-flareo/v1/admin/conversations?page=1&per_page=20&search=&status=' );
+			case 'providers':
+				return array( '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/plugin' );
 		}
 		return array();
 	}
@@ -388,11 +405,15 @@ final class Admin_Page {
 	 * @param string $hook Screen hook suffix.
 	 */
 	public static function enqueue( $hook ): void {
-		if ( ( self::$screens['chatbot'] ?? '' ) !== $hook || ! Features::loaded( 'chatbot' ) ) {
-			return; // Only the AI Chatbot page runs the app; its off-state page needs no assets.
+		if ( ( self::$screens['providers'] ?? '' ) === $hook ) {
+			$screen = 'providers'; // Core (D12): whatever the chatbot's state.
+		} elseif ( ( self::$screens['chatbot'] ?? '' ) === $hook && Features::loaded( 'chatbot' ) ) {
+			$screen = self::screen();
+		} else {
+			return; // No app here; the chatbot's off-state page needs no assets.
 		}
-		$screen = self::screen();
-		$js     = P21_FLAREO_DIR . '/build/admin/admin.js';
+		$chatbot = Features::loaded( 'chatbot' );
+		$js      = P21_FLAREO_DIR . '/build/admin/admin.js';
 		if ( ! is_readable( $js ) ) {
 			return;
 		}
@@ -430,7 +451,7 @@ final class Admin_Page {
 					'nonce'      => wp_create_nonce( 'wp_rest' ),
 					'botIcon'    => Bot_Icon::header_icon(),
 					'botName'    => \P21\Flareo\Settings::bot_name(), // The AI's label in transcripts (no hard-coded name, 0.2.1).
-					'widgetI18n' => (object) \P21\Flareo\Widget_Strings::translated(), // The live preview's chat box strings (§19.3).
+					'widgetI18n' => $chatbot ? (object) \P21\Flareo\Widget_Strings::translated() : new \stdClass(), // The live preview's chat box strings (§19.3); the chatbot's code.
 					'notices'    => Notices::for_screen( $screen ), // Shown in the content column, not by admin_notices (0.2.5).
 				),
 				Plugin::INLINE_JSON

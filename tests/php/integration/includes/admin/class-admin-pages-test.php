@@ -158,13 +158,15 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'MCP Server', $html );
 	}
 
-	public function test_only_the_chatbot_page_loads_the_app(): void {
+	public function test_the_app_loads_on_ai_chatbot_and_ai_api_provider_only(): void {
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh registry.
 		try {
 			Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
-			Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::PROVIDERS, Admin_Page::SLUG ) );
-			$this->assertFalse( wp_script_is( 'flareo-admin', 'registered' ) );
+			$this->assertFalse( wp_script_is( 'flareo-admin', 'registered' ), 'MCP Server: not yet (PR 4)' );
 			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::PROVIDERS, Admin_Page::SLUG ) );
+				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ), 'AI API Provider (D12, Core)' );
+				$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 				$this->assertTrue( wp_script_is( 'flareo-admin', 'enqueued' ) );
 			}

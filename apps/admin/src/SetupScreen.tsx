@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { errorText, post } from './api';
 import type { Draft, SetFn } from './SettingsScreen';
 import type { Settings, SettingsResponse } from './types';
 import { Check, Icon, Notice, Toggle } from './ui';
@@ -12,9 +13,26 @@ const STEPS = [ __( 'AI provider', 'flareo' ), __( 'Knowledge', 'flareo' ), __( 
  */
 export function SetupScreen( { data, s, draft, set, save, busy, error }: { data: SettingsResponse; s: Settings; draft: Draft; set: SetFn; save: ( changes?: Draft ) => Promise< boolean >; busy: boolean; error: string } ) {
 	const [ step, setStep ] = useState( 0 );
+	const [ key, setKey ] = useState( '' );
+	const [ keyError, setKeyError ] = useState( '' );
+	const [ saving, setSaving ] = useState( false );
 	const last = step === STEPS.length - 1;
 
 	const next = async () => {
+		// 1.1 (D8): a key is saved to the provider store (AI API Provider), before the chatbot points at it.
+		if ( step === 0 && key.trim() && provider !== 'mock' ) {
+			setSaving( true );
+			setKeyError( '' );
+			try {
+				await post( `/admin/providers/${ provider }`, { key: key.trim() } );
+				setKey( '' );
+			} catch ( e ) {
+				setKeyError( errorText( e ) );
+				return;
+			} finally {
+				setSaving( false );
+			}
+		}
 		if ( Object.keys( draft ).length > 0 && ! ( await save() ) ) {
 			return;
 		}
@@ -26,7 +44,6 @@ export function SetupScreen( { data, s, draft, set, save, busy, error }: { data:
 	};
 
 	const provider = s.provider;
-	const keyField = provider === 'openai' ? 'openai_key' : 'anthropic_key';
 	const keyStatus = provider === 'openai' ? data.settings.openai_key : data.settings.anthropic_key;
 
 	return (
@@ -65,8 +82,9 @@ export function SetupScreen( { data, s, draft, set, save, busy, error }: { data:
 										<label className="field__label" htmlFor="flareo-setup-key">
 											{ __( 'API key', 'flareo' ) }
 										</label>
-										<input id="flareo-setup-key" className="field__input field__input--wide" type="password" autoComplete="off" placeholder={ keyStatus.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (…%s). Type to replace.', 'flareo' ), keyStatus.last4 ) : __( 'Paste the key', 'flareo' ) } value={ ( draft[ keyField ] as string ) ?? '' } onChange={ ( e ) => set( keyField, e.target.value ) } />
+										<input id="flareo-setup-key" className="field__input field__input--wide" type="password" autoComplete="off" placeholder={ keyStatus.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (…%s). Type to replace.', 'flareo' ), keyStatus.last4 ) : __( 'Paste the key', 'flareo' ) } value={ key } onChange={ ( e ) => setKey( e.target.value ) } aria-invalid={ keyError ? true : undefined } />
 										<p className="field__hint">{ __( 'Stored encrypted. It is never shown again or sent to the browser.', 'flareo' ) }</p>
+										{ keyError && <Notice kind="danger">{ keyError }</Notice> }
 									</div>
 								) ) }
 						</>
@@ -125,8 +143,8 @@ export function SetupScreen( { data, s, draft, set, save, busy, error }: { data:
 						<button className="button" type="button" disabled={ step === 0 || busy } onClick={ () => setStep( step - 1 ) }>
 							{ __( 'Back', 'flareo' ) }
 						</button>
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void next() }>
-							{ busy ? __( 'Saving…', 'flareo' ) : last ? __( 'Finish', 'flareo' ) : __( 'Continue', 'flareo' ) }
+						<button className="button button--primary" type="button" disabled={ busy || saving } onClick={ () => void next() }>
+							{ busy || saving ? __( 'Saving…', 'flareo' ) : last ? __( 'Finish', 'flareo' ) : __( 'Continue', 'flareo' ) }
 						</button>
 						<a className="button button--link" href="#chat-box">
 							{ __( 'Skip setup', 'flareo' ) }

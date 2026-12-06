@@ -129,6 +129,7 @@ require_once __DIR__ . '/includes/ai/class-google-embedder.php';
 require_once __DIR__ . '/includes/ai/class-mock-embedder.php';
 require_once __DIR__ . '/includes/privacy/class-privacy.php';
 require_once __DIR__ . '/includes/rest/class-providers-controller.php';
+require_once __DIR__ . '/includes/rest/class-plugin-controller.php';
 require_once __DIR__ . '/includes/admin/class-bot-icon.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-review-ask.php';
