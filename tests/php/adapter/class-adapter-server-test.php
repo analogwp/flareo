@@ -202,16 +202,16 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 			wp_set_current_user( 0 );
 		}
 
-		// An Application Password: View and Edit.
+		// An Application Password: Read and Edit, as OAuth with both ticked (D22).
 		wp_set_current_user( $admin );
 		do_action( 'application_password_did_authenticate', wp_get_current_user(), array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
 		try {
 			Server::reset();
 			$this->assertTrue( Server::can_connect() );
-			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes() );
+			$this->assertSame( array( 'read', 'edit' ), Context::scopes() );
 			$session = $this->session();
 			$post    = self::factory()->post->create();
-			$denied  = $this->call_tool(
+			$done    = $this->call_tool(
 				$session,
 				'execute-ability',
 				array(
@@ -219,21 +219,21 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 					'input'   => array( 'id' => $post ),
 				)
 			);
-			$this->assertStringContainsString( 'an Application Password never has it', (string) wp_json_encode( $denied ) );
-			$this->assertNotNull( get_post( $post ) );
+			$this->assertFalse( (bool) ( $done['result']['isError'] ?? isset( $done['error'] ) ), (string) wp_json_encode( $done ) );
+			$this->assertNull( get_post( $post ), 'every ability, as OAuth' );
 		} finally {
 			unset( $GLOBALS['wp_actions']['application_password_did_authenticate'] ); // Other tests run without it.
 		}
 
-		// WP-CLI (mcp-adapter serve): everything; shell access is full trust.
-		$this->assertSame( OAuth::SCOPES, Context::scopes_for( 'wp-cli' ) );
+		// WP-CLI (mcp-adapter serve): Read and Edit too.
+		$this->assertSame( array( 'read', 'edit' ), Context::scopes_for( 'wp-cli' ) );
 		$this->assertSame( array(), Context::scopes_for( 'wp-admin' ) );
 		Server::reset();
 	}
 
 	/**
 	 * Register, code, token, then the whole MCP conversation with the bearer: initialize, tools/list
-	 * filtered by the grant's scopes, a write that's logged, and a delete refused without Permanent access.
+	 * filtered by the grant's access, a write that's logged, then Read only (D22): the next call is refused.
 	 */
 	public function test_the_oauth_flow_and_tools_through_the_adapter(): void {
 		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
@@ -261,7 +261,7 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 				'redirect_uri'   => self::REDIRECT,
 				'code_challenge' => rtrim( strtr( base64_encode( hash( 'sha256', $verifier, true ) ), '+/', '-_' ), '=' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 				'resource'       => OAuth::resource(),
-				'scope'          => array( 'flareo.read', 'flareo.write' ),
+				'scope'          => array( 'flareo.read', 'flareo.edit' ),
 				'user_id'        => $editor,
 			)
 		);
@@ -292,7 +292,7 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		foreach ( array( 'flareo/post-create', 'flareo/post-find-replace', 'flareo/post-get', 'flareo/post-trash', 'flareo/post-update', 'flareo/posts-list', 'flareo/site-info' ) as $name ) {
 			$this->assertContains( $name, $found );
 		}
-		$this->assertNotContains( 'flareo/post-delete', $found, 'View and Edit: no permanent delete (trash can be undone)' );
+		$this->assertContains( 'flareo/post-delete', $found, 'D21: Edit is every change, no Permanent tier' );
 		$this->assertNotContains( 'flareo/options-update', $found, 'an editor can\'t change site settings' );
 
 		$created = $this->call_tool(
@@ -313,20 +313,24 @@ final class Adapter_Server_Test extends \WP_UnitTestCase {
 		$this->assertSame( 'Claude', $row['client_name'] );
 		$this->assertSame( Changes::APPLIED, $row['status'] );
 
+		// The administrator unticks Edit (Connections → MCP Server): the app's next call, same token, can't change.
+		$app = OAuth::grants( get_current_user_id() )[0];
+		$this->assertSame( array( 'read' ), OAuth::set_access( get_current_user_id(), $app['id'], array( 'read' ) )['scope'] );
+		wp_set_current_user( (int) apply_filters( 'determine_current_user', false ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Core's filter. The app's next request.
 		$denied = $this->call_tool(
 			$session,
 			'execute-ability',
 			array(
-				'ability' => 'flareo/post-delete',
+				'ability' => 'flareo/post-trash',
 				'input'   => array( 'id' => (int) $row['object_id'] ),
 			)
 		);
-		$this->assertStringContainsString( 'needs Permanent access', (string) wp_json_encode( $denied ), 'D18: refused without Permanent' );
-		$this->assertNotNull( get_post( (int) $row['object_id'] ), 'a tool outside the grant never runs' );
+		$this->assertStringContainsString( 'Read access only', (string) wp_json_encode( $denied ) );
+		$this->assertSame( 'draft', get_post_status( (int) $row['object_id'] ), 'a change outside the grant never runs' );
 		$this->assertTrue( isset( $denied['error'] ) || ! empty( $denied['result']['isError'] ), (string) wp_json_encode( $denied ) );
 	}
 
-	public function test_a_permanent_change_runs_at_once_with_permanent_access(): void {
+	public function test_a_change_that_cant_be_undone_runs_at_once_with_edit(): void {
 		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $editor );
 		OAuth::set_grant(

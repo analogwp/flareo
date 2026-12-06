@@ -206,14 +206,55 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 		);
 	}
 
-	public function test_drafts_only(): void {
-		$live  = self::product();
+	/**
+	 * D20: a product can be published, unpublished or made private; undo puts the status back; the bulk change
+	 * takes status too.
+	 */
+	public function test_publish_a_product_and_undo(): void {
 		$draft = self::product( array( 'status' => 'draft' ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/woo-product-update', array( 'id' => $draft->get_id() ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/woo-product-update', array( 'id' => $live->get_id() ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/woo-products-bulk-update', array( 'items' => array( array( 'id' => $draft->get_id() ), array( 'id' => $live->get_id() ) ) ) ), 'one live product in the batch' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/woo-products-bulk-update', array( 'items' => array( array( 'id' => $draft->get_id() ) ) ) ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/woo-products-list', array() ) );
+		$out   = self::ability(
+			'flareo/woo-product-update',
+			array(
+				'id'     => $draft->get_id(),
+				'status' => 'publish',
+			)
+		);
+		$this->assertSame( 'publish', $out['status'] );
+		$this->assertSame( 'publish', get_post_status( $draft->get_id() ), 'live in the shop' );
+		$this->assertStringContainsString( 'status', \P21\Flareo\Mcp\Changes::query( array( 'per_page' => 1 ) )['items'][0]['summary'] );
+		Tools::undo( \P21\Flareo\Mcp\Changes::query( array( 'per_page' => 1 ) )['items'][0]['id'] );
+		clean_post_cache( $draft->get_id() );
+		$this->assertSame( 'draft', get_post_status( $draft->get_id() ), 'undo unpublishes' );
+
+		$this->assertSame( 'bad_value', self::ability( 'flareo/woo-product-update', array( 'id' => $draft->get_id(), 'status' => 'future' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$live  = self::product();
+		$batch = self::ability(
+			'flareo/woo-products-bulk-update',
+			array(
+				'dry_run' => false,
+				'items'   => array(
+					array(
+						'id'     => $draft->get_id(),
+						'status' => 'publish',
+					),
+					array(
+						'id'     => $live->get_id(),
+						'status' => 'private',
+					),
+				),
+			)
+		);
+		$this->assertNotWPError( $batch );
+		$this->assertSame( array( 'publish', 'private' ), array( get_post_status( $draft->get_id() ), get_post_status( $live->get_id() ) ) );
+
+		// WordPress's own rule: someone who can edit products but not publish them can't publish through Flareo.
+		$role = add_role( 'flareo_test_product_editor', 'Product editor', array( 'read' => true, 'edit_products' => true, 'edit_others_products' => true, 'edit_published_products' => true, 'p21_flareo_mcp_connect' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other = self::product( array( 'status' => 'draft' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'flareo_test_product_editor' ) ) );
+		$this->assertSame( 'bad_value', self::ability( 'flareo/woo-product-update', array( 'id' => $other->get_id(), 'status' => 'publish' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'pending', self::ability( 'flareo/woo-product-update', array( 'id' => $other->get_id(), 'status' => 'pending' ) )['status'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		remove_role( 'flareo_test_product_editor' );
+		$this->assertNotNull( $role );
 	}
 
 	public function test_bulk_dry_run_then_the_batch_then_one_undo(): void {

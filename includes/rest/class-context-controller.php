@@ -11,6 +11,8 @@ declare( strict_types=1 );
 namespace P21\Flareo\Rest;
 
 use P21\Flareo\Features;
+use P21\Flareo\Mcp\Gateway;
+use P21\Flareo\Mcp\Others;
 use P21\Flareo\Mcp\Tools;
 use P21\Flareo\Plugin;
 
@@ -36,12 +38,6 @@ final class Context_Controller {
 	);
 
 	/**
-	 * Writes that "Drafts only" allows whatever their input, though they have a drafts check: an upload that
-	 * is attached to no live post. Shown as allowed (its check still runs on each call).
-	 */
-	private const DRAFTS_ALLOWED = array( 'flareo/media-upload' );
-
-	/**
 	 * Routes, from Plugin::register_routes(): manage_options and the REST nonce, as every Flareo admin route.
 	 */
 	public static function routes(): void {
@@ -64,8 +60,9 @@ final class Context_Controller {
 	}
 
 	/**
-	 * GET: { items: [{ name, label, description, area, access, drafts }], mcp, assistant }. Only the groups
-	 * available on this site (WooCommerce, the chatbot) are listed.
+	 * GET: { items: [{ name, label, description, area, readonly, plugin? }], mcp, assistant }. Only the groups
+	 * available on this site (WooCommerce, the chatbot) are listed, then other plugins' abilities that the
+	 * site allows (area other, with their plugin: D24's sub-rows). readonly: what a Read connection can run (D22).
 	 */
 	public static function abilities(): \WP_REST_Response {
 		$mcp = Features::loaded( 'mcp' );
@@ -79,9 +76,9 @@ final class Context_Controller {
 	}
 
 	/**
-	 * The rows, in the order the tools are defined.
+	 * The rows: Flareo's in the order the tools are defined, then other plugins' by name.
 	 *
-	 * @return list<array<string, string>>
+	 * @return list<array<string, mixed>>
 	 */
 	private static function items(): array {
 		$areas = array();
@@ -98,24 +95,28 @@ final class Context_Controller {
 				'label'       => (string) $def['label'],
 				'description' => (string) $def['description'],
 				'area'        => $areas[ $name ] ?? ( 'flareo/site-info' === $name ? 'site' : 'posts' ),
-				'access'      => (string) $def['class'],
-				'drafts'      => self::drafts( (string) $name, $def ),
+				'readonly'    => 'view' === $def['class'],
+			);
+		}
+		$plugins = array_column( Others::state()['sources'], 'label', 'id' );
+		foreach ( Gateway::catalog() as $name => $class ) {
+			if ( ! Others::is_other( (string) $name ) ) {
+				continue;
+			}
+			$ability = wp_get_ability( (string) $name );
+			$source  = Others::source( (string) $name );
+			$items[] = array(
+				'name'        => (string) $name,
+				'label'       => $ability ? (string) $ability->get_label() : (string) $name,
+				'description' => $ability ? (string) $ability->get_description() : '',
+				'area'        => 'other',
+				'readonly'    => 'view' === $class,
+				'plugin'      => array(
+					'id'    => $source,
+					'label' => (string) ( $plugins[ $source ] ?? $source ),
+				),
 			);
 		}
 		return $items;
-	}
-
-	/**
-	 * Under "Drafts only", as Tools::drafts_allow() decides: allowed (reads, and writes that never touch live
-	 * content), drafts (on drafts only), not_allowed (a write with no drafts check: always live).
-	 *
-	 * @param string               $name Ability.
-	 * @param array<string, mixed> $def  Its definition.
-	 */
-	private static function drafts( string $name, array $def ): string {
-		if ( 'view' === $def['class'] || '__return_true' === $def['drafts'] || in_array( $name, self::DRAFTS_ALLOWED, true ) ) {
-			return 'allowed';
-		}
-		return null === $def['drafts'] ? 'not_allowed' : 'drafts';
 	}
 }

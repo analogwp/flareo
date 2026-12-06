@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin and theme abilities: list; activate and deactivate a plugin, switch the theme (undoable); install
- * from WordPress.org and update (Permanent access). Never Flareo AI or the MCP Adapter themselves.
+ * from WordPress.org and update (no undo). Never Flareo AI or the MCP Adapter themselves.
  *
  * @package P21\Flareo
  */

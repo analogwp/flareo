@@ -61,8 +61,8 @@ final class Gateway {
 	public static function instructions(): string {
 		return 'Flareo AI on this WordPress site. Call get-started first: it says what this connection may do. '
 			. 'Then discover-abilities (search, category) to find an ability, get-ability-info for its input schema, '
-			. 'and execute-ability with { ability, input } to run it. Every change is logged and most can be undone '
-			. 'by an administrator. Changes that can\'t be undone run only if this app was given Permanent access.';
+			. 'and execute-ability with { ability, input } to run it. You act as the user who connected you and can do '
+			. 'what they can. Every change is logged, and most can be undone by an administrator.';
 	}
 
 	/**
@@ -78,7 +78,7 @@ final class Gateway {
 		$defs    = array(
 			'flareo/get-started'        => array(
 				__( 'Get started', 'flareo' ),
-				'Start here. What this site is, who you act as, what this connection may do (read, write, permanent), how undo works, and what to call next.',
+				'Start here. What this site is, who you act as, what this connection may do (read, edit or both), how undo works, and what to call next.',
 				array(),
 				array(),
 				'get_started',
@@ -130,7 +130,7 @@ final class Gateway {
 			),
 			'flareo/execute-ability'    => array(
 				__( 'Execute ability', 'flareo' ),
-				'Run one ability: { "ability": "flareo/post-create", "input": { ... } }. Only abilities that discover-abilities lists for this connection run. A permanent change runs at once when this connection has Permanent access, and is refused with needs_permanent_access when it hasn\'t.',
+				'Run one ability: { "ability": "flareo/post-create", "input": { ... } }. Only abilities that discover-abilities lists for this connection run. A connection with Read access only gets read_only_connection on a change; one with Edit access only gets edit_only_connection on a read.',
 				array(
 					'ability' => array(
 						'type'        => 'string',
@@ -193,7 +193,8 @@ final class Gateway {
 	}
 
 	/**
-	 * Whether this connection may use an ability: its class within the app's access, and the user's role.
+	 * Whether this connection may use an ability: the app's access (D22: Read for read abilities, Edit for the
+	 * rest), and the user's role (WordPress capabilities).
 	 *
 	 * @param string     $name  Ability name.
 	 * @param array|null $input The input, at execute time: an ability whose permission depends on it (another
@@ -210,15 +211,12 @@ final class Gateway {
 				sprintf( __( 'There is no ability named "%s" here. Call discover-abilities to see what this connection can use.', 'flareo' ), $name )
 			);
 		}
-		$class = $catalog[ $name ];
-		if ( ! in_array( Tools::SCOPE[ $class ], Context::scopes(), true ) ) {
-			// D18: Permanent access is the only gate on what can't be undone.
-			if ( 'permanent' !== $class ) {
-				return new \WP_Error( 'insufficient_scope', __( 'This connection may only read. Reconnect and allow Edit to use this ability.', 'flareo' ) );
-			}
-			return null === OAuth::grant()
-				? new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which only an app connected through OAuth with Permanent ticked has (an Application Password never has it). Use an undoable option instead (for example, move to the trash), or connect this app through OAuth with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) )
-				: new \WP_Error( 'needs_permanent_access', __( 'This can\'t be undone, so it needs Permanent access, which this app doesn\'t have. Use an undoable option instead (for example, move to the trash), or ask a site administrator to reconnect this app with Permanent ticked.', 'flareo' ), array( 'status' => 403 ) );
+		$need = Tools::SCOPE[ $catalog[ $name ] ];
+		if ( ! in_array( $need, Context::scopes(), true ) ) {
+			// D22: SMM's wording (18 §8).
+			return 'read' === $need
+				? new \WP_Error( 'edit_only_connection', __( 'This app has Edit access only, so it can\'t read from this site. Ask a site administrator to tick Read for it in Flareo AI → Connections → MCP Server.', 'flareo' ), array( 'status' => 403 ) )
+				: new \WP_Error( 'read_only_connection', __( 'This app has Read access only, so it can\'t change anything on this site. Ask a site administrator to tick Edit for it in Flareo AI → Connections → MCP Server.', 'flareo' ), array( 'status' => 403 ) );
 		}
 		if ( true !== $ability->check_permissions( null === $input || array() === $input ? null : $input ) ) {
 			return new \WP_Error( 'not_allowed', __( 'Your account on this site can\'t use this ability.', 'flareo' ) );
@@ -233,13 +231,7 @@ final class Gateway {
 	 */
 	public static function get_started(): array {
 		$user   = wp_get_current_user();
-		$scopes = Context::scopes();
-		$access = array();
-		foreach ( Tools::SCOPE as $class => $scope ) {
-			if ( in_array( $scope, $scopes, true ) ) {
-				$access[] = self::KIND[ $class ];
-			}
-		}
+		$access = Context::scopes();
 		$counts = array_count_values( array_map( static fn( string $c ): string => self::KIND[ $c ], self::visible() ) );
 		return array(
 			'site'         => array(
@@ -252,22 +244,20 @@ final class Gateway {
 				'name'  => $user->display_name,
 				'roles' => array_values( $user->roles ),
 			),
-			'access'       => $access,
-			'drafts_only'  => in_array( OAuth::DRAFTS_ONLY, $scopes, true ),
+			'access'       => $access, // D22: read, edit or both.
 			'abilities'    => $counts,
 			'how_it_works' => array(
 				'Find abilities with discover-abilities, read one with get-ability-info, run it with execute-ability.',
-				'You act as this user: you can only do what their role allows on this site.',
-				'Every change is written to the site\'s change log, with this app\'s name.',
-				'Write abilities change content at once; an administrator can undo them from the change log.',
-				'Permanent abilities can\'t be undone. They run only with Permanent access; without it they return needs_permanent_access. Then offer an undoable option (such as moving to the trash) or tell the user an administrator can reconnect this app with Permanent ticked. Do not retry.',
+				'You act as this user: you can do what their role allows on this site, and nothing more.',
+				'access read runs the read abilities; access edit runs every other one. Without read, reads return edit_only_connection; without edit, changes return read_only_connection. Do not retry: tell the user an administrator can tick it in Flareo AI → Connections → MCP Server.',
+				'Every change is written to the site\'s change log, with this app\'s name. Changes apply at once; an administrator can undo most of them from the change log.',
+				'Destructive abilities (kind destructive, such as deleting for good or installing a plugin) can\'t be undone. Ask the user before you run one; prefer an undoable option (such as moving to the trash).',
 				'Hidden values (shown as a placeholder) can\'t be written back.',
-				'Abilities from other plugins (not flareo/…) that change anything need Permanent access: Flareo can\'t undo them.',
-				'With drafts_only true, writes work only on drafts and new media uploads; anything live is refused.',
+				'Abilities from other plugins (not flareo/…) are logged, but Flareo can\'t undo their changes.',
 			),
-			'next'         => in_array( 'write', $access, true )
+			'next'         => in_array( 'read', $access, true )
 				? 'Call discover-abilities, then e.g. flareo/posts-list to see the content before you change anything.'
-				: 'This connection may only read. Call discover-abilities, then e.g. flareo/site-info or flareo/posts-list.',
+				: 'This connection may only change things, not read them. Call discover-abilities to see what it can run.',
 		);
 	}
 
@@ -370,14 +360,11 @@ final class Gateway {
 			return $allowed;
 		}
 		$other = Others::is_other( $name );
-		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && 'view' !== self::catalog()[ $name ] && ( $other || ! Tools::drafts_allow( $name, $args ) ) ) {
-			return new \WP_Error( 'drafts_only', __( 'This connection may only work on drafts: it can\'t change or publish live content, or change anything outside posts except new media uploads. Ask the user to reconnect without "Drafts only" for this.', 'flareo' ) );
-		}
 		if ( Mask::carries_placeholder( $args ) ) {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
 		}
 		if ( $other ) {
-			return Others::execute( $name, $args ); // Reads under View; writes only reach here with Permanent access.
+			return Others::execute( $name, $args ); // Reads with Read access, writes with Edit (D22).
 		}
 		return wp_get_ability( $name )->execute( $args );
 	}

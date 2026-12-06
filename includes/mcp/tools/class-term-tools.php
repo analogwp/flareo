@@ -95,8 +95,7 @@ final class Term_Tools extends Group {
 				),
 				array( 'id', 'terms' ),
 				array( self::class, 'set_post_terms' ),
-				self::undoer( 'undo' ),
-				array( self::class, 'drafts_terms' )
+				self::undoer( 'undo' )
 			),
 			'flareo/term-delete'    => self::needs(
 				'manage_categories',
@@ -376,29 +375,7 @@ final class Term_Tools extends Group {
 	}
 
 	/**
-	 * Under "Drafts only": a draft post, and only terms that exist (no new site-wide tags).
-	 *
-	 * @param array<string, mixed> $input Input.
-	 */
-	public static function drafts_terms( $input ): bool {
-		$input = (array) $input;
-		if ( ! Tools::draft_post( $input ) ) {
-			return false;
-		}
-		$tax = get_taxonomy( sanitize_key( (string) ( $input['taxonomy'] ?? 'category' ) ) );
-		if ( ! $tax ) {
-			return false;
-		}
-		foreach ( (array) ( $input['terms'] ?? array() ) as $t ) {
-			if ( ! is_int( $t ) && ! get_term_by( 'name', sanitize_text_field( (string) $t ), $tax->name ) ) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	/**
-	 * Delete permanently (needs Permanent access).
+	 * Delete permanently (can't be undone).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error

@@ -592,34 +592,4 @@ final class Tool_Groups_Test extends Integration_Test_Case {
 		Tools::undo( self::last()['id'] );
 		$this->assertSame( $current, get_stylesheet(), 'undo switches back' );
 	}
-
-	public function test_drafts_only(): void {
-		$draft     = self::factory()->post->create( array( 'post_status' => 'draft' ) );
-		$published = self::factory()->post->create( array( 'post_status' => 'publish' ) );
-		$scheduled = self::factory()->post->create(
-			array(
-				'post_status' => 'future',
-				'post_date'   => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
-			)
-		);
-		$this->assertTrue( Tools::drafts_allow( 'flareo/post-create', array( 'title' => 'x' ) ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/post-update', array( 'id' => $draft ) ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $draft ) ), 'a draft\'s categories and tags' );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $published ) ) );
-		foreach ( array( $published, $scheduled ) as $live ) {
-			foreach ( array( 'flareo/post-update', 'flareo/post-find-replace', 'flareo/post-trash', 'flareo/post-delete' ) as $ability ) {
-				$this->assertFalse( Tools::drafts_allow( $ability, array( 'id' => $live ) ), $ability . ' on live content' );
-			}
-		}
-		$this->assertTrue( Tools::drafts_allow( 'flareo/media-upload', array() ), 'drafts need images' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/media-upload', array( 'post' => $draft ) ), 'attached to a draft' );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/media-upload', array( 'post' => $published ) ), 'not attached to a live post (its galleries change)' );
-		$tag = self::factory()->tag->create( array( 'name' => 'Known' ) );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $draft, 'taxonomy' => 'post_tag', 'terms' => array( 'Known', $tag ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$this->assertFalse( Tools::drafts_allow( 'flareo/post-terms-set', array( 'id' => $draft, 'taxonomy' => 'post_tag', 'terms' => array( 'Brand new' ) ) ), 'no new site-wide tags under Drafts only' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		foreach ( array( 'flareo/media-update', 'flareo/media-delete', 'flareo/term-create', 'flareo/menu-item-add', 'flareo/comment-moderate', 'flareo/options-update', 'flareo/plugin-activate', 'flareo/theme-activate' ) as $ability ) {
-			$this->assertFalse( Tools::drafts_allow( $ability, array( 'id' => $draft ) ), $ability . ': outside posts counts as live' );
-		}
-		$this->assertTrue( Tools::drafts_allow( 'flareo/media-list', array() ), 'reads are never limited' );
-	}
 }

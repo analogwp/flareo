@@ -1,7 +1,7 @@
 <?php
 /**
  * Flareo's MCP tools, as Abilities (core since WP 6.9). PR 4 ships the posts set: site info, list, read,
- * create (a draft), update, find-and-replace, trash and permanent delete. Stable argument names (S-M4):
+ * create, update (content, status, date), find-and-replace, trash and permanent delete. Stable argument names (S-M4):
  * content, title, excerpt, find, replace.
  *
  * @package P21\Flareo
@@ -15,13 +15,13 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Every tool runs as the connected user, with that user's capabilities (D3), and is never more powerful
- * than wp-admin. Each write is logged with before and after. Permanent changes need the app's Permanent access.
+ * than wp-admin. Each write is logged with before and after; permanent ones (no undo) too.
  */
 final class Tools {
 
 	public const CATEGORY = 'flareo';
 
-	/** The posts tools' classes: view (read), edit (reversible write), permanent (can't be undone: needs Permanent access). */
+	/** The posts tools' classes: view (read), edit (a change that can be undone), permanent (can't be undone). Not access tiers (D21). */
 	public const CLASSES = array(
 		'flareo/site-info'         => 'view',
 		'flareo/posts-list'        => 'view',
@@ -33,12 +33,19 @@ final class Tools {
 		'flareo/post-delete'       => 'permanent',
 	);
 
-	/** The OAuth scope each class needs. */
+	/**
+	 * The access each class needs (D22): read abilities need Read, every other one Edit. The class still says
+	 * what an ability is (read-only, undoable, or not undoable) for its MCP annotations and the change log; it
+	 * is no access tier (D21).
+	 */
 	public const SCOPE = array(
-		'view'      => 'flareo.read',
-		'edit'      => 'flareo.write',
-		'permanent' => 'flareo.destructive',
+		'view'      => 'read',
+		'edit'      => 'edit',
+		'permanent' => 'edit',
 	);
+
+	/** The statuses post-create and post-update can set (D20). */
+	public const STATUSES = array( 'draft', 'publish', 'future', 'pending', 'private' );
 
 	/** Batch tools return at most this many items per call, with a cursor (PLAN-MCP §8). */
 	public const PAGE_MAX = 50;
@@ -124,11 +131,9 @@ final class Tools {
 	 * @param string[]             $required    Required properties.
 	 * @param callable             $callback    Runs the tool: ( array $input ) => array|WP_Error.
 	 * @param callable|null        $undo        Undoes a logged change: ( array $row, bool $force ) => true|WP_Error.
-	 * @param callable|null        $drafts      For a write: ( array $input ) => bool, whether it may run under "Drafts only"
-	 *                                          (it touches no live content). Without it, a write is live: refused there.
 	 * @return array<string, mixed>
 	 */
-	public static function def( string $kind, string $label, string $description, array $properties, array $required, callable $callback, ?callable $undo = null, ?callable $drafts = null ): array {
+	public static function def( string $kind, string $label, string $description, array $properties, array $required, callable $callback, ?callable $undo = null ): array {
 		return array(
 			'class'       => $kind,
 			'label'       => $label,
@@ -137,30 +142,8 @@ final class Tools {
 			'required'    => $required,
 			'callback'    => $callback,
 			'undo'        => $undo,
-			'drafts'      => $drafts,
 			'cap'         => null, // A capability the user's role needs for this ability to be listed and run (Group::needs()).
 		);
-	}
-
-	/**
-	 * Under "Drafts only": a post that isn't live (not published, scheduled or private).
-	 *
-	 * @param array<string, mixed> $input Input with id.
-	 */
-	public static function draft_post( $input ): bool {
-		$post = get_post( (int) ( ( (array) $input )['id'] ?? 0 ) );
-		return $post instanceof \WP_Post && ! in_array( $post->post_status, array( 'publish', 'future', 'private' ), true );
-	}
-
-	/**
-	 * Whether a write may run under "Drafts only" (Gateway::execute()).
-	 *
-	 * @param string               $ability Ability.
-	 * @param array<string, mixed> $input   Input.
-	 */
-	public static function drafts_allow( string $ability, array $input ): bool {
-		$def = self::defs()[ $ability ] ?? null;
-		return null !== $def && ( 'view' === $def['class'] || ( null !== $def['drafts'] && (bool) call_user_func( $def['drafts'], $input ) ) );
 	}
 
 	/**
@@ -223,6 +206,16 @@ final class Tools {
 			'maxLength'   => $max,
 		);
 		$types  = self::post_types();
+		$status = array(
+			'type'        => 'string',
+			'enum'        => self::STATUSES,
+			'description' => 'draft, publish (live now), future (scheduled: give date), pending (for review) or private.',
+		);
+		$date   = array(
+			'type'        => 'string',
+			'format'      => 'date-time',
+			'description' => 'The publish date, in the site\'s time zone (e.g. 2026-12-24T09:00:00) or with an offset. A future date with status publish or future schedules it.',
+		);
 		$tools  = array(
 			'flareo/site-info'         => array(
 				__( 'Site info', 'flareo' ),
@@ -269,8 +262,8 @@ final class Tools {
 				'post_get',
 			),
 			'flareo/post-create'       => array(
-				__( 'Create a draft', 'flareo' ),
-				'Creates a new post or page as a draft (never published) and returns its ID and edit link. content is HTML or block markup.',
+				__( 'Create a post', 'flareo' ),
+				'Creates a post, page or other content type and returns its ID, status and links. content is HTML or block markup. status: draft (the default when left out), publish, future (with date), pending or private. Undo moves it to the trash.',
 				array(
 					'title'     => $text( 'The title.', 200 ) + array( 'minLength' => 1 ),
 					'content'   => $text( 'The body: HTML or block markup.', 200000 ),
@@ -280,18 +273,22 @@ final class Tools {
 						'enum'    => $types,
 						'default' => 'post',
 					),
+					'status'    => $status,
+					'date'      => $date,
 				),
 				array( 'title', 'content' ),
 				'post_create',
 			),
 			'flareo/post-update'       => array(
 				__( 'Update a post', 'flareo' ),
-				'Replaces the title, content or excerpt of a post (send only what changes). WordPress keeps a revision; the change can be undone in Flareo AI.',
+				'Changes a post\'s title, content, excerpt, status or date (send only what changes): publish, schedule (future with date), unpublish (draft), send for review (pending) or make private. WordPress keeps a revision; undo puts back the earlier content, status and date.',
 				array(
 					'id'      => $id,
 					'title'   => $text( 'The new title.', 200 ),
 					'content' => $text( 'The new body: HTML or block markup.', 200000 ),
 					'excerpt' => $text( 'The new excerpt.', 2000 ),
+					'status'  => $status,
+					'date'    => $date,
 				),
 				array( 'id' ),
 				'post_update',
@@ -328,12 +325,9 @@ final class Tools {
 		);
 		$out    = array();
 		$undo   = array( self::class, 'undo_post' );
-		$drafts = array(
-			'flareo/post-create' => '__return_true', // Always a draft.
-		);
 		foreach ( $tools as $name => list( $label, $description, $properties, $required, $callback ) ) {
 			$class        = self::CLASSES[ $name ];
-			$out[ $name ] = self::def( $class, $label, $description, $properties, $required, array( self::class, $callback ), 'permanent' === $class ? null : $undo, 'view' === $class ? null : ( $drafts[ $name ] ?? array( self::class, 'draft_post' ) ) );
+			$out[ $name ] = self::def( $class, $label, $description, $properties, $required, array( self::class, $callback ), 'permanent' === $class ? null : $undo );
 		}
 		return $out;
 	}
@@ -360,8 +354,8 @@ final class Tools {
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
 					'execute_callback'    => $def['callback'],
-					// The app's access for this class (read, write or permanent: each on its own, as consent grants
-					// them), the connect capability, and the ability's own capability when it has one.
+					// The app's access for this class (D22: Read for read abilities, Edit for the rest), the connect
+					// capability, and the ability's own capability when it has one.
 					'permission_callback' => static fn(): bool => self::can( $class ) && ( null === $def['cap'] || current_user_can( (string) $def['cap'] ) ),
 					'meta'                => array(
 						'annotations'  => array(
@@ -378,8 +372,7 @@ final class Tools {
 	}
 
 	/**
-	 * Whether this connection may use a class: a connecting user, and the app's scope for that class
-	 * (Permanent without Edit is a valid grant: it reaches only the permanent abilities).
+	 * Whether this connection may use a class: a connecting user, and the app's access for it (D22).
 	 *
 	 * @param string $kind view|edit|permanent.
 	 */
@@ -540,8 +533,55 @@ final class Tools {
 			'content'      => $post->post_content,
 			'excerpt'      => $post->post_excerpt,
 			'status'       => $post->post_status,
+			'date'         => $post->post_date,
+			'date_gmt'     => $post->post_date_gmt,
 			'modified_gmt' => $post->post_modified_gmt,
 		);
+	}
+
+	/**
+	 * The status and date fields for wp_insert_post / wp_update_post (D20), checked against the user's rights:
+	 * publishing, scheduling and making private need the type's publish capability, as in wp-admin.
+	 *
+	 * @param \WP_Post_Type        $type  The content type.
+	 * @param array<string, mixed> $input  status, date.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private static function status_fields( \WP_Post_Type $type, array $input ) {
+		$out    = array();
+		$status = isset( $input['status'] ) ? (string) $input['status'] : null;
+		if ( null !== $status ) {
+			if ( ! in_array( $status, self::STATUSES, true ) ) {
+				return new \WP_Error( 'bad_status', __( 'status must be draft, publish, future, pending or private.', 'flareo' ) );
+			}
+			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ! current_user_can( $type->cap->publish_posts ) ) {
+				return new \WP_Error( 'forbidden', __( 'Your account on this site can\'t publish this content type. Use status draft or pending.', 'flareo' ) );
+			}
+			$out['post_status'] = $status;
+		}
+		if ( isset( $input['date'] ) && '' !== (string) $input['date'] ) {
+			$dates = rest_get_date_with_gmt( (string) $input['date'] );
+			if ( ! is_array( $dates ) ) {
+				return new \WP_Error( 'bad_date', __( 'date must be a date and time like 2026-12-24T09:00:00.', 'flareo' ) );
+			}
+			$out['post_date']     = $dates[0];
+			$out['post_date_gmt'] = $dates[1];
+			$out['edit_date']     = true;
+		}
+		if ( 'future' === $status && ( ! isset( $out['post_date_gmt'] ) || strtotime( $out['post_date_gmt'] . ' UTC' ) <= time() ) ) {
+			return new \WP_Error( 'bad_date', __( 'Scheduling (status future) needs a date in the future.', 'flareo' ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * A status's label, for the change log.
+	 *
+	 * @param string $status A post status.
+	 */
+	private static function status_label( string $status ): string {
+		$object = get_post_status_object( $status );
+		return $object ? (string) $object->label : $status;
 	}
 
 	/**
@@ -554,7 +594,7 @@ final class Tools {
 	}
 
 	/**
-	 * Create a draft.
+	 * Create a post with a status (draft when none is given) and an optional date (D20).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -566,14 +606,20 @@ final class Tools {
 		if ( ! $obj || ! in_array( $type, self::post_types(), true ) || ! current_user_can( $obj->cap->create_posts ) ) {
 			return new \WP_Error( 'forbidden', __( 'You can\'t create that content type.', 'flareo' ) );
 		}
+		$when = self::status_fields( $obj, $input );
+		if ( is_wp_error( $when ) ) {
+			return $when;
+		}
 		$id = wp_insert_post(
-			array(
-				'post_type'    => $type,
-				'post_status'  => 'draft',
-				'post_title'   => sanitize_text_field( (string) $input['title'] ),
-				'post_content' => (string) $input['content'], // kses runs in wp_insert_post for users without unfiltered_html.
-				'post_excerpt' => (string) ( $input['excerpt'] ?? '' ),
-				'post_author'  => get_current_user_id(),
+			wp_slash(
+				array_diff_key( $when, array( 'edit_date' => true ) ) + array(
+					'post_type'    => $type,
+					'post_status'  => 'draft', // D20: only when no status is given.
+					'post_title'   => sanitize_text_field( (string) $input['title'] ),
+					'post_content' => (string) $input['content'], // kses runs in wp_insert_post for users without unfiltered_html.
+					'post_excerpt' => (string) ( $input['excerpt'] ?? '' ),
+					'post_author'  => get_current_user_id(),
+				)
 			),
 			true
 		);
@@ -586,8 +632,8 @@ final class Tools {
 				'ability'     => 'flareo/post-create',
 				'object_type' => $type,
 				'object_id'   => $id,
-				/* translators: %s: a post title. */
-				'summary'     => sprintf( __( 'Created draft “%s”', 'flareo' ), $post->post_title ),
+				/* translators: 1: a post title, 2: its status, e.g. Published. */
+				'summary'     => sprintf( __( 'Created “%1$s” (%2$s)', 'flareo' ), $post->post_title, self::status_label( $post->post_status ) ),
 				'after'       => self::snapshot( $post ),
 			)
 		);
@@ -595,7 +641,7 @@ final class Tools {
 	}
 
 	/**
-	 * Update title, content or excerpt.
+	 * Update title, content, excerpt, status or date (D20).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -607,15 +653,24 @@ final class Tools {
 			return $post;
 		}
 		$fields = array_intersect_key( $input, array_flip( array( 'title', 'content', 'excerpt' ) ) );
-		if ( array() === $fields ) {
-			return new \WP_Error( 'nothing_to_change', __( 'Send a title, content or excerpt.', 'flareo' ) );
+		if ( array() === $fields && ! isset( $input['status'] ) && ! isset( $input['date'] ) ) {
+			return new \WP_Error( 'nothing_to_change', __( 'Send a title, content, excerpt, status or date.', 'flareo' ) );
 		}
-		$update = array( 'ID' => $post->ID );
+		$when = self::status_fields( get_post_type_object( $post->post_type ), $input );
+		if ( is_wp_error( $when ) ) {
+			return $when;
+		}
+		$update = array( 'ID' => $post->ID ) + $when;
 		foreach ( $fields as $field => $value ) {
 			$update[ 'post_' . $field ] = 'title' === $field ? sanitize_text_field( (string) $value ) : (string) $value;
 		}
-		/* translators: %s: a post title. */
-		return self::save( $post, $update, 'flareo/post-update', sprintf( __( 'Edited “%s”', 'flareo' ), $post->post_title ) );
+		$status  = $when['post_status'] ?? $post->post_status;
+		$summary = $status !== $post->post_status
+			/* translators: 1: a post title, 2: its new status, e.g. Published. */
+			? sprintf( __( 'Edited “%1$s” (now %2$s)', 'flareo' ), $post->post_title, self::status_label( $status ) )
+			/* translators: %s: a post title. */
+			: sprintf( __( 'Edited “%s”', 'flareo' ), $post->post_title );
+		return self::save( $post, $update, 'flareo/post-update', $summary );
 	}
 
 	/**
@@ -733,7 +788,7 @@ final class Tools {
 	}
 
 	/**
-	 * Delete permanently (the gateway let it through only with Permanent access).
+	 * Delete permanently (can't be undone).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -769,7 +824,7 @@ final class Tools {
 	/* ----------------------------------------------------------------- undo */
 
 	/**
-	 * Undo a logged change: restore the "before" (or untrash, or trash a created draft). Refuses with
+	 * Undo a logged change: restore the "before" (or untrash, or trash a created post). Refuses with
 	 * `conflict` (409) when the object changed since, unless forced (design §4: "Undo anyway").
 	 *
 	 * @param int  $id    Change row.
@@ -856,19 +911,22 @@ final class Tools {
 				if ( isset( $before['_too_large'] ) ) {
 					return new \WP_Error( 'too_large', __( 'Couldn\'t undo: the earlier version was too large to keep. Restore it from the post\'s revisions.', 'flareo' ), array( 'status' => 400 ) );
 				}
-				$ok = ! is_wp_error(
-					wp_update_post(
-						wp_slash(
-							array(
-								'ID'           => $post->ID,
-								'post_title'   => (string) $before['title'],
-								'post_content' => (string) $before['content'],
-								'post_excerpt' => (string) $before['excerpt'],
-							)
-						),
-						true
-					)
+				// D20: the earlier status and date too (an unpublish is undone by publishing again, on its old date).
+				$restore = array(
+					'ID'           => $post->ID,
+					'post_title'   => (string) $before['title'],
+					'post_content' => (string) $before['content'],
+					'post_excerpt' => (string) $before['excerpt'],
 				);
+				if ( isset( $before['status'] ) ) {
+					$restore['post_status'] = (string) $before['status'];
+				}
+				if ( isset( $before['date'], $before['date_gmt'] ) ) {
+					$restore['post_date']     = (string) $before['date'];
+					$restore['post_date_gmt'] = (string) $before['date_gmt'];
+					$restore['edit_date']     = '0000-00-00 00:00:00' !== $before['date_gmt']; // A draft with no date stays undated.
+				}
+				$ok = ! is_wp_error( wp_update_post( wp_slash( $restore ), true ) );
 		}
 		if ( ! $ok ) {
 			return new \WP_Error( 'failed', __( 'Couldn\'t undo: WordPress refused the change.', 'flareo' ), array( 'status' => 500 ) );

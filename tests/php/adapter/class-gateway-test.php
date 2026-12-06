@@ -1,7 +1,7 @@
 <?php
 /**
  * D14: the four tools. Discover is filtered by the app's access and the user's role; execute refuses anything
- * discover doesn't list; Permanent access (D18) and undo work through execute; an unknown ability is a clean error.
+ * discover doesn't list; Read and Edit access (D22) and undo work through execute; an unknown ability is a clean error.
  *
  * @package P21\Flareo\Tests
  */
@@ -103,33 +103,57 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'flareo/execute-ability', Gateway::catalog(), 'never lists itself' );
 	}
 
+	/**
+	 * D22: Read lists the read abilities, Edit every other one, both everything (no Permanent tier, D21).
+	 */
 	public function test_discover_follows_the_apps_access(): void {
-		$this->app( array( 'flareo.read' ) );
-		$kinds = static fn(): array => array_values( array_unique( array_column( self::all(), 'kind' ) ) );
-		$this->assertSame( array( 'read' ), $kinds(), 'View only: the read abilities' );
-		$this->assertContains( 'flareo/posts-list', array_column( self::all(), 'name' ) );
-		$this->app( array( 'flareo.read', 'flareo.write' ) );
-		$this->assertNotContains( 'destructive', $kinds() );
-		$this->assertContains( 'flareo/post-create', array_column( self::all(), 'name' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->app( OAuth::SCOPES );
-		$this->assertEqualsCanonicalizing( array_keys( Tools::classes() ), array_column( self::all(), 'name' ), 'an administrator with every access sees them all' );
+		$readonly = static fn(): array => array_values( array_unique( array_map( static fn( array $a ): bool => 'read' === $a['kind'], self::all() ) ) );
+		$this->app( array( 'flareo.read' ) );
+		$this->assertSame( array( true ), $readonly(), 'Read only: the read abilities' );
+		$this->assertContains( 'flareo/posts-list', array_column( self::all(), 'name' ) );
+		$this->app( array( 'flareo.edit' ) );
+		$this->assertSame( array( false ), $readonly(), 'Edit only: every change, no reads' );
+		foreach ( array( 'flareo/post-create', 'flareo/post-delete', 'flareo/plugin-install', 'flareo/options-update' ) as $name ) {
+			$this->assertContains( $name, array_column( self::all(), 'name' ), $name . ': no other tiers' );
+		}
+		$this->app( array( 'flareo.read', 'flareo.edit' ) );
+		$this->assertEqualsCanonicalizing( array_keys( Tools::classes() ), array_column( self::all(), 'name' ), 'both: every ability' );
+		$this->app( array( 'flareo.read', 'flareo.destructive' ) );
+		$this->assertSame( array( true ), $readonly(), 'an old Permanent scope gives nothing more' );
 	}
 
-	public function test_permanent_without_edit_reaches_only_the_permanent_abilities(): void {
-		// Consent lets the user untick Edit and keep Permanent: each class checks its own scope.
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->app( array( 'flareo.read', 'flareo.destructive' ) );
-		$names = array_column( self::all(), 'name' );
-		foreach ( array( 'flareo/post-delete', 'flareo/plugin-install', 'flareo/term-delete' ) as $permanent ) {
-			$this->assertContains( $permanent, $names, $permanent );
-			$this->assertTrue( wp_get_ability( $permanent )->check_permissions(), $permanent . ': its own check agrees' );
-		}
-		foreach ( array( 'flareo/post-create', 'flareo/options-update', 'flareo/menu-item-add' ) as $write ) {
-			$this->assertNotContains( $write, $names, $write );
-			$this->assertNotTrue( wp_get_ability( $write )->check_permissions(), $write . ': refused by its own check too' );
-		}
-		$this->assertContains( 'flareo/posts-list', $names );
+	/**
+	 * D22: each scope on its own, through execute and the abilities' own checks.
+	 */
+	public function test_read_only_and_edit_only_connections_are_refused_the_other_kind(): void {
+		$post = self::factory()->post->create(
+			array(
+				'post_author' => $this->editor,
+				'post_title'  => 'Keep',
+			)
+		);
+		$this->app( array( 'flareo.read' ) );
+		$r = Gateway::execute(
+			array(
+				'ability' => 'flareo/post-update',
+				'input'   => array(
+					'id'    => $post,
+					'title' => 'Changed',
+				),
+			)
+		);
+		$this->assertSame( 'read_only_connection', $r->get_error_code() );
+		$this->assertStringContainsString( 'tick Edit', $r->get_error_message() );
+		$this->assertNotTrue( wp_get_ability( 'flareo/post-update' )->check_permissions(), 'its own check agrees' );
+		$this->assertSame( 'Keep', get_post( $post )->post_title, 'nothing ran' );
+
+		$this->app( array( 'flareo.edit' ) );
+		$r = Gateway::execute( array( 'ability' => 'flareo/post-get', 'input' => array( 'id' => $post ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 'edit_only_connection', $r->get_error_code() );
+		$this->assertStringContainsString( 'tick Read', $r->get_error_message() );
+		$this->assertNotTrue( wp_get_ability( 'flareo/post-get' )->check_permissions() );
+		$this->assertSame( 'Changed', Gateway::execute( array( 'ability' => 'flareo/post-update', 'input' => array( 'id' => $post, 'title' => 'Changed' ) ) )['title'], 'Edit only still changes things' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
 	public function test_discover_follows_the_users_role(): void {
@@ -178,18 +202,8 @@ final class Gateway_Test extends \WP_UnitTestCase {
 			)
 		);
 		$this->app( array( 'flareo.read' ) );
-		$r = Gateway::execute(
-			array(
-				'ability' => 'flareo/post-update',
-				'input'   => array(
-					'id'    => $post,
-					'title' => 'Changed',
-				),
-			)
-		);
-		$this->assertSame( 'insufficient_scope', $r->get_error_code() );
-		$this->assertSame( 'Keep', get_post( $post )->post_title, 'nothing ran' );
-		$this->assertSame( 'insufficient_scope', Gateway::info( array( 'ability' => 'flareo/post-update' ) )->get_error_code() );
+		$this->assertNotContains( 'flareo/post-update', array_column( self::all(), 'name' ) );
+		$this->assertSame( 'read_only_connection', Gateway::info( array( 'ability' => 'flareo/post-update' ) )->get_error_code() );
 		$this->assertSame( 'Keep', Gateway::execute( array( 'ability' => 'flareo/post-get', 'input' => array( 'id' => $post ) ) )['title'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
@@ -213,75 +227,58 @@ final class Gateway_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * D18: every permanent ability (each one an approval used to hold) is refused without Permanent access,
-	 * with needs_permanent_access, and runs at once with it.
+	 * D21/D22: an Edit connection runs every ability, those that can't be undone included, at once; an editor's
+	 * app is still refused what the editor's role can't do (WordPress capabilities, not scopes).
 	 */
-	public function test_permanent_abilities_need_permanent_access_and_then_run_at_once(): void {
+	public function test_edit_runs_every_ability_and_the_role_still_counts(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->app( array( 'flareo.read', 'flareo.write' ) );
-		$permanent = array_keys( array_filter( Gateway::catalog(), static fn( string $class ): bool => 'permanent' === $class ) );
-		foreach ( array( 'flareo/post-delete', 'flareo/media-delete', 'flareo/term-delete', 'flareo/comment-delete', 'flareo/plugin-install', 'flareo/plugin-update', 'flareo/plugin-activate', 'flareo/plugin-deactivate', 'flareo/theme-install', 'flareo/theme-update', 'flareo/theme-activate', 'flareo/knowledge-delete', 'flareo/knowledge-reindex' ) as $name ) {
-			$this->assertContains( $name, $permanent, $name . ' needs Permanent' );
+		$this->app( array( 'flareo.edit' ) );
+		foreach ( array_keys( array_filter( Gateway::catalog(), static fn( string $class ): bool => 'view' !== $class ) ) as $name ) {
+			$this->assertTrue( Gateway::allowed( $name ), $name . ': no other tier' );
 		}
-		$this->assertSame( 'edit', Gateway::catalog()['flareo/post-trash'], 'an undoable delete stays under Edit' );
-		foreach ( $permanent as $name ) {
-			$refused = Gateway::execute(
-				array(
-					'ability' => $name,
-					'input'   => array( 'id' => 1 ),
-				)
-			);
-			$this->assertWPError( $refused, $name );
-			$this->assertSame( 'needs_permanent_access', $refused->get_error_code(), $name );
-			$this->assertSame( 403, $refused->get_error_data()['status'] ?? 0, $name );
-			$this->assertStringContainsString( 'Permanent access', $refused->get_error_message() );
-		}
-
 		$post = self::factory()->post->create();
-		$this->app( OAuth::SCOPES );
 		$done = Gateway::execute(
 			array(
 				'ability' => 'flareo/post-delete',
 				'input'   => array( 'id' => $post ),
 			)
 		);
-		$this->assertTrue( $done['deleted'], 'with Permanent: runs at once' );
+		$this->assertTrue( $done['deleted'], 'runs at once' );
 		$this->assertNull( get_post( $post ) );
 		$row = Changes::query( array( 'per_page' => 1 ) )['items'][0];
 		$this->assertSame( array( 'flareo/post-delete', Changes::APPLIED, 'Claude' ), array( $row['ability'], $row['status'], $row['client_name'] ), 'logged, as the app' );
+
+		wp_set_current_user( $this->editor );
+		$this->app( array( 'flareo.read', 'flareo.edit' ) );
+		foreach ( array( 'flareo/plugin-install', 'flareo/options-update', 'flareo/user-role-set' ) as $admin_only ) {
+			if ( isset( Gateway::catalog()[ $admin_only ] ) ) {
+				$this->assertSame( 'not_allowed', Gateway::allowed( $admin_only )->get_error_code(), $admin_only . ': an editor can\'t' );
+			}
+		}
 	}
 
-	public function test_only_an_oauth_grant_or_wp_cli_has_permanent_access(): void {
+	public function test_an_application_password_is_read_and_edit(): void {
 		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $admin );
 		OAuth::set_grant( null );
-		$this->assertSame( array(), Context::scopes(), 'D18, default deny: no grant, no access (cookie calls, other auth plugins)' );
+		$this->assertSame( array(), Context::scopes(), 'default deny: no grant, no access (cookie calls, other auth plugins)' );
 		$post = self::factory()->post->create();
 		do_action( 'application_password_did_authenticate', wp_get_current_user(), array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
 		try {
 			$this->assertSame( 'app-password', Context::client()['via'] );
-			$this->assertSame( array( 'flareo.read', 'flareo.write' ), Context::scopes(), 'an Application Password: View and Edit only' );
-			$refused = Gateway::execute(
+			$this->assertSame( array( 'read', 'edit' ), Context::scopes(), 'D22: as OAuth with both ticked' );
+			$this->assertSame( 'Keep', Gateway::execute( array( 'ability' => 'flareo/post-update', 'input' => array( 'id' => $post, 'title' => 'Keep' ) ) )['title'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$done = Gateway::execute(
 				array(
 					'ability' => 'flareo/post-delete',
 					'input'   => array( 'id' => $post ),
 				)
 			);
-			$this->assertWPError( $refused );
-			$this->assertSame( 'needs_permanent_access', $refused->get_error_code() );
-			$this->assertStringContainsString( 'Application Password', $refused->get_error_message() );
-			$this->assertInstanceOf( \WP_Post::class, get_post( $post ), 'nothing deleted' );
-			$trashed = Gateway::execute(
-				array(
-					'ability' => 'flareo/post-trash',
-					'input'   => array( 'id' => $post ),
-				)
-			);
-			$this->assertNotWPError( $trashed, 'an undoable write still runs' );
-			$this->assertSame( 'trash', get_post_status( $post ) );
+			$this->assertTrue( $done['deleted'], 'every ability, as OAuth' );
 		} finally {
 			unset( $GLOBALS['wp_actions']['application_password_did_authenticate'] ); // Other tests run without it.
 		}
+		$this->assertSame( array( 'read', 'edit' ), Context::scopes_for( 'wp-cli' ) );
 	}
 
 	/**
@@ -309,7 +306,7 @@ final class Gateway_Test extends \WP_UnitTestCase {
 					'input'   => array( 'id' => $post ),
 				)
 			);
-			$this->assertSame( 'needs_permanent_access', $refused->get_error_code() );
+			$this->assertSame( 'read_only_connection', $refused->get_error_code(), 'no access at all: the first gate it meets' );
 			$this->assertInstanceOf( \WP_Post::class, get_post( $post ) );
 		} finally {
 			remove_filter( 'determine_current_user', $auth, 30 );
@@ -332,39 +329,28 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertInstanceOf( \WP_Error::class, Gateway::execute( array( 'ability' => 'flareo/post-get', 'input' => array( 'nope' => 1 ) ) ), 'the ability\'s own schema still applies' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
-	public function test_drafts_only_is_enforced_in_execute(): void {
-		$this->app( array( 'flareo.read', 'flareo.write', OAuth::DRAFTS_ONLY ) );
-		$draft     = self::factory()->post->create(
-			array(
-				'post_author' => $this->editor,
-				'post_status' => 'draft',
-				'post_title'  => 'Draft',
-			)
-		);
+	public function test_no_drafts_only_limit_is_left(): void {
+		$this->assertFalse( method_exists( Tools::class, 'drafts_allow' ) || method_exists( Tools::class, 'draft_post' ) );
+		$this->assertFalse( defined( OAuth::class . '::DRAFTS_ONLY' ) );
+		$this->assertArrayNotHasKey( 'drafts', Tools::defs()['flareo/post-update'] );
+		$this->app( array( 'flareo.read', 'flareo.edit', 'flareo.drafts' . '_only' ) );
 		$published = self::factory()->post->create(
 			array(
 				'post_author' => $this->editor,
 				'post_status' => 'publish',
-				'post_title'  => 'Live',
 			)
 		);
-		$edit      = static fn( int $id ) => Gateway::execute(
-			array(
-				'ability' => 'flareo/post-update',
-				'input'   => array(
-					'id'    => $id,
-					'title' => 'Changed',
-				),
-			)
-		);
-		$this->assertIsArray( $edit( $draft ), 'a draft can be edited' );
-		$this->assertSame( 'drafts_only', $edit( $published )->get_error_code(), 'live content is refused' );
-		$this->assertSame( 'Live', get_post( $published )->post_title );
-		$this->assertSame( 'drafts_only', Gateway::execute( array( 'ability' => 'flareo/post-trash', 'input' => array( 'id' => $published ) ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$this->assertSame( 'drafts_only', Gateway::execute( array( 'ability' => 'flareo/term-create', 'input' => array( 'name' => 'X' ) ) )->get_error_code(), 'outside posts counts as live' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$this->assertIsArray( Gateway::execute( array( 'ability' => 'flareo/post-create', 'input' => array( 'title' => 'New', 'content' => 'x' ) ) ), 'new drafts are fine' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$this->assertIsArray( Gateway::execute( array( 'ability' => 'flareo/posts-list' ) ), 'reads are never limited' );
-		$this->assertTrue( Gateway::get_started()['drafts_only'] );
+		$this->assertSame( 'Live edit', Gateway::execute( array( 'ability' => 'flareo/post-update', 'input' => array( 'id' => $published, 'title' => 'Live edit' ) ) )['title'], 'an old drafts scope limits nothing' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertArrayNotHasKey( 'drafts_only', Gateway::get_started() );
+		$files = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( P21_FLAREO_DIR . '/includes', \FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $files as $file ) {
+			if ( 'php' === $file->getExtension() ) {
+				$code = (string) file_get_contents( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading the plugin's own code.
+				foreach ( array( 'drafts_only', 'DRAFTS_ONLY', 'drafts_allow', 'needs_permanent_access', 'flareo.destructive' ) as $gone ) {
+					$this->assertStringNotContainsString( $gone, $code, $file->getFilename() . ': ' . $gone );
+				}
+			}
+		}
 	}
 
 	public function test_get_started_says_what_this_connection_may_do(): void {
@@ -372,9 +358,12 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$brief = Gateway::get_started();
 		$this->assertSame( array( 'read' ), $brief['access'] );
 		$this->assertSame( array( 'read' => count( self::all() ) ), $brief['abilities'], 'what discover lists for this user' );
-		$this->assertStringContainsString( 'only read', $brief['next'] );
+		$this->app( array( 'flareo.edit' ) );
+		$this->assertSame( array( 'edit' ), Gateway::get_started()['access'] );
+		$this->assertStringContainsString( 'not read', Gateway::get_started()['next'] );
 		$this->app( OAuth::SCOPES );
-		$this->assertSame( array( 'read', 'write', 'destructive' ), Gateway::get_started()['access'] );
+		$this->assertSame( array( 'read', 'edit' ), Gateway::get_started()['access'] );
+		$this->assertStringNotContainsString( 'Permanent', implode( ' ', Gateway::get_started()['how_it_works'] ) . Gateway::instructions() );
 		$this->assertStringContainsString( 'get-started', Gateway::instructions() );
 	}
 }

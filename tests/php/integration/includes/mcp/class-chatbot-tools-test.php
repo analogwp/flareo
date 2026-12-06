@@ -124,19 +124,12 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		$this->assertNull( Knowledge_Base::find( $made['id'] ), 'undoing the add deletes it' );
 	}
 
-	public function test_knowledge_checks_and_drafts_only(): void {
+	public function test_knowledge_checks(): void {
 		$this->assertSame( 'invalid_entry', self::ability( 'flareo/knowledge-create', array( 'title' => '', 'content' => 'x' ) )->get_error_code() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->assertSame( 'not_found', self::ability( 'flareo/knowledge-get', array( 'id' => self::factory()->post->create() ) )->get_error_code(), 'a post is no entry' );
 		$draft  = Knowledge_Base::create( 'Draft', 'Text', false );
 		$active = Knowledge_Base::create( 'Live', 'Text', true );
 		$this->assertSame( 'bad_value', self::ability( 'flareo/knowledge-update', array( 'id' => $draft ) )->get_error_code(), 'nothing to change' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/knowledge-create', array( 'title' => 'a' ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/knowledge-create', array( 'active' => true ) ), 'a live entry answers visitors' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/knowledge-update', array( 'id' => $draft ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/knowledge-update', array( 'id' => $draft, 'active' => true ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$this->assertFalse( Tools::drafts_allow( 'flareo/knowledge-update', array( 'id' => $active ) ) );
-		$this->assertFalse( Tools::drafts_allow( 'flareo/bot-settings-update', array( 'greeting' => 'Hi' ) ), 'the bot\'s texts are live' );
-		$this->assertTrue( Tools::drafts_allow( 'flareo/conversations-list', array() ) );
 	}
 
 	public function test_delete_and_reindex_run_at_once_logged_without_undo(): void {

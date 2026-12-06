@@ -50,17 +50,16 @@ final class Admin_Ui {
 	}
 
 	/**
-	 * Access, as the consent screen names it.
+	 * Access, as the consent screen names it (D22): Read, Edit, or Read + Edit.
 	 *
-	 * @param string[] $scope Scopes.
+	 * @param string[] $access read, edit (OAuth::grants()).
 	 */
-	private static function access( array $scope ): string {
+	private static function access( array $access ): string {
 		$labels = array(
-			'flareo.read'        => __( 'View', 'flareo' ),
-			'flareo.write'       => __( 'Edit', 'flareo' ),
-			'flareo.destructive' => __( 'Permanent', 'flareo' ),
+			'read' => __( 'Read', 'flareo' ),
+			'edit' => __( 'Edit', 'flareo' ),
 		);
-		return implode( ', ', array_values( array_intersect_key( $labels, array_flip( $scope ) ) ) );
+		return implode( ' + ', array_values( array_intersect_key( $labels, array_flip( $access ) ) ) );
 	}
 
 	/**

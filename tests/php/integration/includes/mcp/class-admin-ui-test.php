@@ -69,7 +69,7 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 			OAuth::GRANT_META . self::GRANT,
 			array(
 				'client_name' => 'Claude <b>',
-				'scope'       => array( 'flareo.read', 'flareo.write' ),
+				'scope'       => array( 'flareo.read', 'flareo.edit' ),
 				'created'     => time() - DAY_IN_SECONDS,
 				'last_used'   => 0,
 				'refresh_x'   => time() + DAY_IN_SECONDS,
@@ -105,7 +105,7 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( '<h2 id="flareo-apps">Flareo AI: connected apps</h2>', $html );
 		$this->assertStringContainsString( '<table class="form-table" role="presentation" data-flareo-apps>', $html );
 		$this->assertStringContainsString( '<table class="widefat striped">', $html );
-		$this->assertStringContainsString( '<tr data-app="' . self::GRANT . '"><td>Claude &lt;b&gt;</td><td>View, Edit</td>', $html, 'the name is escaped' );
+		$this->assertStringContainsString( '<tr data-app="' . self::GRANT . '"><td>Claude &lt;b&gt;</td><td>Read + Edit</td>', $html, 'the name is escaped' );
 		$this->assertStringContainsString( '<td>Never</td>', $html );
 		$this->assertStringContainsString( 'data-flareo-revoke="' . self::GRANT . '" data-user="' . $this->editor . '" data-name="Claude &lt;b&gt;"', $html );
 		$this->assertMatchesRegularExpression( '/href="[^"]*admin-post\.php\?action=' . Admin_Ui::REVOKE_ACTION . '&#038;user=' . $this->editor . '&#038;id=' . self::GRANT . '&#038;_wpnonce=[a-f0-9]{10}"/', $html );
@@ -133,6 +133,28 @@ final class Admin_Ui_Test extends Integration_Test_Case {
 		wp_set_current_user( $this->editor );
 		$this->assertSame( 200, $this->rest( 'DELETE', '/admin/mcp/apps/' . $this->editor . '/' . self::GRANT )->get_status() );
 		$this->assertSame( array(), OAuth::grants( $this->editor ) );
+	}
+
+	/**
+	 * D22: change an app's access (Read, Edit or both) without reconnecting; same rights as revoke.
+	 */
+	public function test_rest_change_access(): void {
+		$this->grant( $this->editor );
+		$path  = '/admin/mcp/apps/' . $this->editor . '/' . self::GRANT;
+		$other = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $other );
+		$this->assertSame( 403, $this->rest( 'POST', $path, array( 'scope' => array( 'read' ) ) )->get_status(), 'not their app' );
+		wp_set_current_user( $this->editor );
+		$this->assertSame( array( 'read', 'edit' ), $this->rest( 'GET', '/admin/mcp/apps' )->get_data()[0]['scope'], 'listed as read, edit' );
+		$this->assertSame( 400, $this->rest( 'POST', $path, array( 'scope' => array() ) )->get_status(), 'at least one' );
+		$this->assertSame( 400, $this->rest( 'POST', $path, array( 'scope' => array( 'permanent' ) ) )->get_status(), 'no other tiers' );
+		$changed = $this->rest( 'POST', $path, array( 'scope' => array( 'edit' ) ) );
+		$this->assertSame( 200, $changed->get_status() );
+		$this->assertSame( array( 'edit' ), $changed->get_data()['scope'] );
+		$this->assertSame( array( 'flareo.edit' ), get_user_meta( $this->editor, OAuth::GRANT_META . self::GRANT, true )['scope'], 'stored on the grant: the next call reads it' );
+		wp_set_current_user( $this->admin );
+		$this->assertSame( array( 'read' ), $this->rest( 'POST', $path, array( 'scope' => array( 'read' ) ) )->get_data()['scope'], 'an administrator may change anyone\'s' );
+		$this->assertSame( 404, $this->rest( 'POST', '/admin/mcp/apps/' . $this->editor . '/fedcba9876543210', array( 'scope' => array( 'read' ) ) )->get_status() );
 	}
 
 	public function test_no_js_revoke_needs_the_nonce_and_the_right_user(): void {

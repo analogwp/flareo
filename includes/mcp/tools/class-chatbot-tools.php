@@ -106,8 +106,7 @@ final class Chatbot_Tools extends Group {
 				$entry_fields,
 				array( 'title', 'content' ),
 				array( self::class, 'knowledge_create' ),
-				self::undoer( 'knowledge_create_undo' ),
-				static fn( $input ): bool => empty( ( (array) $input )['active'] )
+				self::undoer( 'knowledge_create_undo' )
 			),
 			'flareo/knowledge-update'       => Tools::def(
 				'edit',
@@ -116,8 +115,7 @@ final class Chatbot_Tools extends Group {
 				array( 'id' => self::id( 'Entry ID.' ) ) + $entry_fields,
 				array( 'id' ),
 				array( self::class, 'knowledge_update' ),
-				self::undoer( 'knowledge_update_undo' ),
-				array( self::class, 'draft_entry' )
+				self::undoer( 'knowledge_update_undo' )
 			),
 			'flareo/knowledge-delete'       => Tools::def(
 				'permanent',
@@ -187,17 +185,6 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/* ----------------------------------------------------------------- knowledge */
-
-	/**
-	 * Drafts only: an entry that is a draft and stays one.
-	 *
-	 * @param mixed $input Input.
-	 */
-	public static function draft_entry( $input ): bool {
-		$input = (array) $input;
-		$post  = Knowledge_Base::find( (int) ( $input['id'] ?? 0 ) );
-		return null !== $post && 'draft' === $post->post_status && empty( $input['active'] );
-	}
 
 	/**
 	 * An entry, or the error.
@@ -390,7 +377,7 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * Delete an entry (needs Permanent access).
+	 * Delete an entry (can't be undone).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
@@ -442,7 +429,7 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * Queue a rebuild (needs Permanent access). It runs in Action Scheduler, never in this request.
+	 * Queue a rebuild (can't be undone). It runs in Action Scheduler, never in this request.
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error

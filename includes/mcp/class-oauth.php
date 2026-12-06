@@ -18,11 +18,18 @@ defined( 'ABSPATH' ) || exit;
  */
 final class OAuth {
 
-	/** View (read), Edit (write, reversible), Permanent (can't be undone; off unless the user ticks it). */
-	public const SCOPES = array( 'flareo.read', 'flareo.write', 'flareo.destructive' );
+	/**
+	 * D22: two independent scopes, ticked on the approve screen (both by default): Read runs the read abilities,
+	 * Edit every other one. No other tiers (D20, D21).
+	 */
+	public const SCOPES = array( 'flareo.read', 'flareo.edit' );
 
-	/** Not asked for by apps: the user's own limit on Edit, set on the approve screen (PLAN-MCP §17). */
-	public const DRAFTS_ONLY = 'flareo.drafts_only';
+	/** A scope as a grant stores it => its access word. flareo.write: 1.1 development grants. */
+	private const ACCESS = array(
+		'flareo.read'  => 'read',
+		'flareo.edit'  => 'edit',
+		'flareo.write' => 'edit',
+	);
 
 	public const ACCESS_TTL  = HOUR_IN_SECONDS;
 	public const REFRESH_TTL = 30 * DAY_IN_SECONDS;
@@ -442,7 +449,7 @@ final class OAuth {
 					'client_name' => (string) $row['client_name'],
 					'verified'    => (string) ( $row['verified_host'] ?? '' ),
 					'resource'    => (string) $row['resource'],
-					'scope'       => array_values( (array) $row['scope'] ),
+					'scope'       => self::scope_of( self::access( (array) $row['scope'] ) ),
 					'blog'        => get_current_blog_id(), // User meta is network-wide: a grant belongs to one site.
 					'created'     => time(),
 				)
@@ -489,7 +496,7 @@ final class OAuth {
 					'token_type'    => 'Bearer',
 					'expires_in'    => self::ACCESS_TTL,
 					'refresh_token' => $refresh,
-					'scope'         => implode( ' ', (array) $row['scope'] ),
+					'scope'         => implode( ' ', self::scope_of( self::access( (array) $row['scope'] ) ) ),
 				)
 			)
 		);
@@ -566,7 +573,7 @@ final class OAuth {
 				'user'        => $user ? $user->display_name : '',
 				'client_name' => (string) ( $g['client_name'] ?? '' ),
 				'verified'    => (string) ( $g['verified'] ?? '' ),
-				'scope'       => array_values( (array) ( $g['scope'] ?? array() ) ),
+				'scope'       => self::access( (array) ( $g['scope'] ?? array() ) ), // D22: read, edit.
 				'created'     => (int) ( $g['created'] ?? 0 ),
 				'last_used'   => (int) get_user_meta( (int) $r['user_id'], self::USED_META . substr( (string) $r['meta_key'], strlen( self::GRANT_META ) ), true ),
 				'expires'     => (int) ( $g['refresh_x'] ?? 0 ),
@@ -574,6 +581,62 @@ final class OAuth {
 		}
 		usort( $out, static fn( array $a, array $b ): int => $b['created'] <=> $a['created'] );
 		return $out;
+	}
+
+	/**
+	 * A grant's access words, from its stored scopes: read, edit (in that order). Old development scopes
+	 * (the Permanent and drafts ones) mean nothing now (D20, D21).
+	 *
+	 * @param array<int, mixed> $scope Stored scopes (or access words).
+	 * @return list<string>
+	 */
+	public static function access( array $scope ): array {
+		$out = array();
+		foreach ( $scope as $s ) {
+			$word = self::ACCESS[ (string) $s ] ?? ( in_array( $s, array( 'read', 'edit' ), true ) ? (string) $s : null );
+			if ( null !== $word ) {
+				$out[ $word ] = true;
+			}
+		}
+		return array_values( array_intersect( array( 'read', 'edit' ), array_keys( $out ) ) );
+	}
+
+	/**
+	 * The scopes a grant stores for access words.
+	 *
+	 * @param array<int, string> $access read, edit.
+	 * @return list<string>
+	 */
+	public static function scope_of( array $access ): array {
+		return array_values( array_filter( self::SCOPES, static fn( string $s ): bool => in_array( self::ACCESS[ $s ], $access, true ) ) );
+	}
+
+	/**
+	 * Change a connected app's access (D22): read, edit or both. It applies on the app's next call (every call
+	 * reads the grant again); its tokens stay.
+	 *
+	 * @param int                $user_id  User.
+	 * @param string             $grant_id Grant.
+	 * @param array<int, string> $access   read, edit (at least one).
+	 * @return array<string, mixed>|null The app as grants() lists it, or null when it isn't connected here.
+	 */
+	public static function set_access( int $user_id, string $grant_id, array $access ): ?array {
+		$access = self::access( $access );
+		if ( array() === $access || 1 !== preg_match( '/^[a-f0-9]{16}$/', $grant_id ) ) {
+			return null;
+		}
+		$row = get_user_meta( $user_id, self::GRANT_META . $grant_id, true );
+		if ( ! is_array( $row ) || ! self::this_site( $row ) ) {
+			return null;
+		}
+		$row['scope'] = self::scope_of( $access );
+		update_user_meta( $user_id, self::GRANT_META . $grant_id, $row );
+		foreach ( self::grants( $user_id ) as $app ) {
+			if ( $app['id'] === $grant_id ) {
+				return $app;
+			}
+		}
+		return null;
 	}
 
 	/**

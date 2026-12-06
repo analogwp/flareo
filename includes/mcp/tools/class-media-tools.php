@@ -94,9 +94,7 @@ final class Media_Tools extends Group {
 					) + $fields,
 					array(),
 					array( self::class, 'upload' ),
-					self::undoer( 'undo' ),
-					// Drafts need images: new uploads are allowed under Drafts only, attached to nothing or to a draft.
-					static fn( $input ): bool => empty( ( (array) $input )['post'] ) || Tools::draft_post( array( 'id' => ( (array) $input )['post'] ) )
+					self::undoer( 'undo' )
 				)
 			),
 			'flareo/media-update' => self::needs(
@@ -420,7 +418,7 @@ final class Media_Tools extends Group {
 	}
 
 	/**
-	 * Delete permanently (needs Permanent access).
+	 * Delete permanently (can't be undone).
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|\WP_Error
