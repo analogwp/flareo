@@ -316,7 +316,7 @@ Uninstalling always removes the saved API keys, the connected AI apps with their
 4. The change log: undo a change in one click.
 5. The AI chatbot answers a visitor and links the pages the answer came from.
 6. Connections → API Providers: add your provider and API key once, and test it.
-7. AI Chatbot → Knowledge: choose the content the chatbot answers from and how it searches.
+7. AI Chatbot → Knowledge: your knowledge entries and the search index.
 8. The chat widget in light and dark, in your brand colour.
 
 == Changelog ==
