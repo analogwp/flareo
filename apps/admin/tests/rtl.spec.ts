@@ -13,11 +13,12 @@ async function rtl( page: Page, path: string ) {
 
 test( 'RTL: the pill row runs right to left; the current pill keeps its look @mobile', async ( { page } ) => {
 	await rtl( page, '/?screen=settings#chat-box' );
-	const boxes = await page.locator( 'nav.tabs .tabs__tab' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect() ).map( ( r ) => ( { x: r.left, y: r.top, right: r.right } ) ) );
+	const row = page.getByRole( 'navigation', { name: 'Settings sections' } );
+	const boxes = await row.locator( '.tabs__tab' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect() ).map( ( r ) => ( { x: r.left, y: r.top, right: r.right } ) ) );
 	expect( boxes.length ).toBeGreaterThan( 1 );
 	// Same row: each next tab sits to the left of the one before.
 	for ( let i = 1; i < boxes.length; i++ ) if ( Math.abs( boxes[ i ].y - boxes[ i - 1 ].y ) < 2 ) expect( boxes[ i ].right ).toBeLessThanOrEqual( boxes[ i - 1 ].x + 1 );
-	const cur = page.locator( '.tabs__tab--current' );
+	const cur = row.locator( '.tabs__tab--current' );
 	await expect( cur ).toHaveCSS( 'background-color', 'rgb(255, 197, 49)' );
 	await expect( cur ).toHaveCSS( 'border-top-left-radius', '9999px' );
 	const [ sw, w ] = await page.evaluate( () => [ document.documentElement.scrollWidth, window.innerWidth ] );

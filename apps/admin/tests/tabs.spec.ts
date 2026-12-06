@@ -24,7 +24,7 @@ async function current( page: Page, name: string, label: string ) {
 	expect( l.height, label ).toBe( 36 );
 	expect( l.underline, `${ label }: no underline` ).toBe( 'none' );
 	expect( l.divider, `${ label }: no divider under the row` ).toBe( 'none' );
-	if ( shots ) await page.locator( 'nav.tabs' ).first().screenshot( { path: `${ shots }/tabs-${ label }-${ test.info().project.name }.png` } );
+	if ( shots ) await page.getByRole( 'navigation', { name: 'Settings sections' } ).screenshot( { path: `${ shots }/tabs-${ label }-${ test.info().project.name }.png` } );
 }
 
 test( 'the current tab is the yellow pill with the edge; the others are plain muted text @mobile', async ( { page } ) => {
