@@ -43,6 +43,14 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
+	 * The chatbot's admin right, checked again in every callback and undo: an approved request runs later, and
+	 * undo is open to the change's own user, so discovery's check alone isn't enough.
+	 */
+	private static function guard(): ?\WP_Error {
+		return current_user_can( 'manage_options' ) ? null : self::forbidden( __( 'manage the chatbot', 'flareo' ) );
+	}
+
+	/**
 	 * Definitions.
 	 *
 	 * @return array<string, array<string, mixed>>
@@ -58,7 +66,15 @@ final class Chatbot_Tools extends Group {
 		);
 		$settings     = array();
 		foreach ( self::SETTINGS as $key ) {
-			$settings[ $key ] = 'teaser_enabled' === $key ? array( 'type' => 'boolean' ) : array( 'type' => 'string' );
+			if ( 'teaser_enabled' === $key ) {
+				$settings[ $key ] = array(
+					'type'        => 'boolean',
+					'description' => 'Show the teaser bubble next to the launcher.',
+				);
+				continue;
+			}
+			$max              = 'instructions' === $key ? Settings::INSTRUCTIONS_MAX : ( 'bot_name' === $key ? 30 : (int) ( Settings::TEXTS[ $key ] ?? 300 ) );
+			$settings[ $key ] = self::text( 'instructions' === $key ? 'The site\'s own answering rules, on top of Flareo\'s fixed ones; "" for the default. Saving them refreshes the index in the background (unchanged parts aren\'t embedded again).' : 'A text the chatbot shows; "" for the default.', $max );
 		}
 		$defs = array(
 			'flareo/knowledge-list'         => Tools::def(
@@ -86,7 +102,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/knowledge-create'       => Tools::def(
 				'edit',
 				__( 'Add a knowledge entry', 'flareo' ),
-				'Add a knowledge entry: title, content (Markdown, up to 1 MB), active (default false: a draft the chatbot doesn\'t use yet). Can be undone.',
+				'Add a knowledge entry: title, content (Markdown, up to 1 MB), active (default false: a draft the chatbot doesn\'t use yet). Can be undone, except for entries over 256 KB.',
 				$entry_fields,
 				array( 'title', 'content' ),
 				array( self::class, 'knowledge_create' ),
@@ -96,7 +112,7 @@ final class Chatbot_Tools extends Group {
 			'flareo/knowledge-update'       => Tools::def(
 				'edit',
 				__( 'Change a knowledge entry', 'flareo' ),
-				'Change a knowledge entry\'s title, content or active state. Fields left out stay. Can be undone.',
+				'Change a knowledge entry\'s title, content or active state. Fields left out stay. Can be undone, except for entries over 256 KB.',
 				array( 'id' => self::id( 'Entry ID.' ) ) + $entry_fields,
 				array( 'id' ),
 				array( self::class, 'knowledge_update' ),
@@ -212,6 +228,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>
 	 */
 	public static function knowledge_list( $input = array() ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$input              = (array) $input;
 		list( $page, $per ) = self::page( $input );
 		$result             = Knowledge_Base::query( (string) ( $input['status'] ?? 'all' ), trim( (string) ( $input['search'] ?? '' ) ), $page, $per );
@@ -225,6 +245,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function knowledge_get( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$post = self::entry( (int) ( ( (array) $input )['id'] ?? 0 ) );
 		return is_wp_error( $post ) ? $post : Knowledge_Base::to_array( $post );
 	}
@@ -236,6 +260,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function knowledge_create( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$input = (array) $input;
 		$id    = Knowledge_Base::create( (string) ( $input['title'] ?? '' ), (string) ( $input['content'] ?? '' ), ! empty( $input['active'] ) );
 		if ( is_wp_error( $id ) ) {
@@ -257,20 +285,32 @@ final class Chatbot_Tools extends Group {
 	}
 
 	/**
-	 * Undo a create: delete the entry, unless it changed since.
+	 * Undo a create: delete the entry, unless it changed since (then "undo anyway" makes it a draft).
 	 *
 	 * @param array<string, mixed> $row   The change row.
 	 * @param bool                 $force Over a later change.
 	 * @return true|\WP_Error
 	 */
 	public static function knowledge_create_undo( array $row, bool $force ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$id  = (int) $row['object_id'];
 		$now = self::entry_state( $id );
 		if ( null === $now ) {
 			return true; // Already gone.
 		}
-		$ok = self::unchanged( $now, (array) $row['after_data'], $force );
-		return is_wp_error( $ok ) ? $ok : Knowledge_Base::delete( $id );
+		$changed = is_wp_error( self::unchanged( $now, (array) $row['after_data'], false ) );
+		if ( $changed && ! $force ) {
+			return self::unchanged( $now, (array) $row['after_data'], false );
+		}
+		if ( $changed ) {
+			// Edited since it was added: undo anyway takes it out of the chatbot's answers (a draft), keeping the edits.
+			$done = Knowledge_Base::set_active( $id, false );
+			return is_wp_error( $done ) ? $done : true;
+		}
+		return Knowledge_Base::delete( $id );
 	}
 
 	/**
@@ -280,6 +320,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function knowledge_update( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$input = (array) $input;
 		$post  = self::entry( (int) ( $input['id'] ?? 0 ) );
 		if ( is_wp_error( $post ) ) {
@@ -320,6 +364,10 @@ final class Chatbot_Tools extends Group {
 	 * @return true|\WP_Error
 	 */
 	public static function knowledge_update_undo( array $row, bool $force ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$id  = (int) $row['object_id'];
 		$now = self::entry_state( $id );
 		if ( null === $now ) {
@@ -348,6 +396,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function knowledge_delete( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$post = self::entry( (int) ( ( (array) $input )['id'] ?? 0 ) );
 		if ( is_wp_error( $post ) ) {
 			return $post;
@@ -361,6 +413,14 @@ final class Chatbot_Tools extends Group {
 				'object_id'   => $post->ID,
 				'summary'     => $summary,
 				'args'        => array( 'id' => $post->ID ),
+				// What the approver sees.
+				'before'      => array_diff_key(
+					Knowledge_Base::to_array( $post, false ),
+					array(
+						'source'      => 0,
+						'imported_at' => 0,
+					)
+				),
 			)
 		);
 		if ( null !== $held ) {
@@ -391,9 +451,13 @@ final class Chatbot_Tools extends Group {
 	 * The index status.
 	 *
 	 * @param array<string, mixed> $input Input (none).
-	 * @return array<string, mixed>
+	 * @return array<string, mixed>|\WP_Error
 	 */
-	public static function index_status( $input = array() ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- The ability callback signature.
+	public static function index_status( $input = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- The ability callback signature.
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		return Index::status();
 	}
 
@@ -404,6 +468,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function reindex( $input = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- The ability callback signature.
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$summary = __( 'Rebuild the chatbot index', 'flareo' );
 		$held    = Tools::hold(
 			array(
@@ -446,9 +514,13 @@ final class Chatbot_Tools extends Group {
 	 * Get the bot's texts.
 	 *
 	 * @param array<string, mixed> $input Input (none).
-	 * @return array<string, mixed>
+	 * @return array<string, mixed>|\WP_Error
 	 */
-	public static function settings_get( $input = array() ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- The ability callback signature.
+	public static function settings_get( $input = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- The ability callback signature.
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		return array(
 			'settings'             => self::settings_now(),
 			'defaults'             => array_intersect_key( Settings::text_defaults(), array_flip( self::SETTINGS ) ),
@@ -483,6 +555,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function settings_update( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$values = array_intersect_key( (array) $input, array_flip( self::SETTINGS ) );
 		if ( array() === $values ) {
 			return new \WP_Error( 'bad_value', __( 'Give at least one setting to change.', 'flareo' ), array( 'status' => 400 ) );
@@ -493,6 +569,12 @@ final class Chatbot_Tools extends Group {
 			return $saved;
 		}
 		$after = self::settings_now();
+		if ( array_intersect_key( $before, $values ) === array_intersect_key( $after, $values ) ) {
+			return array(
+				'settings' => $after,
+				'changed'  => false,
+			);
+		}
 		Tools::log(
 			array(
 				'ability'     => 'flareo/bot-settings-update',
@@ -515,6 +597,10 @@ final class Chatbot_Tools extends Group {
 	 * @return true|\WP_Error
 	 */
 	public static function settings_undo( array $row, bool $force ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$after = (array) $row['after_data'];
 		$ok    = self::unchanged( array_intersect_key( self::settings_now(), $after ), $after, $force );
 		if ( is_wp_error( $ok ) ) {
@@ -532,6 +618,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>
 	 */
 	public static function conversations_list( $input = array() ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$input              = (array) $input;
 		list( $page, $per ) = self::page( $input );
 		$result             = ( new Repository() )->list(
@@ -542,7 +632,17 @@ final class Chatbot_Tools extends Group {
 				'search'   => trim( (string) ( $input['search'] ?? '' ) ),
 			)
 		);
-		return self::listing( $result['items'], $result['total'], $page, $per );
+		return self::listing( array_map( array( self::class, 'conversation' ), $result['items'] ), $result['total'], $page, $per );
+	}
+
+	/**
+	 * A conversation for the app: as the admin screen shows it, without the hand-off's idempotency key.
+	 *
+	 * @param array<string, mixed> $row Row.
+	 * @return array<string, mixed>
+	 */
+	private static function conversation( array $row ): array {
+		return array_diff_key( Repository::shape_conversation( $row ), array( 'handoff_key' => 0 ) );
 	}
 
 	/**
@@ -552,6 +652,10 @@ final class Chatbot_Tools extends Group {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function conversation_get( $input ) {
+		$no = self::guard();
+		if ( null !== $no ) {
+			return $no;
+		}
 		$input              = (array) $input;
 		list( $page, $per ) = self::page( $input );
 		$repo               = new Repository();
@@ -559,12 +663,12 @@ final class Chatbot_Tools extends Group {
 		if ( ! $conversation ) {
 			return self::not_found( __( 'conversation', 'flareo' ) );
 		}
-		// One more than asked tells whether a next page exists.
-		$messages = array_map( array( Admin_Controller::class, 'with_knowledge' ), $repo->messages_page( (int) $conversation['id'], 1, $page * $per + 1 ) );
-		$more     = count( $messages ) > $page * $per;
+		$messages = array_map( array( Admin_Controller::class, 'with_knowledge' ), $repo->messages_page( (int) $conversation['id'], $page, $per ) );
+		// One row past this page (OFFSET page × per) tells whether a next page exists.
+		$more = array() !== $repo->messages_page( (int) $conversation['id'], $page * $per + 1, 1 );
 		return array(
-			'conversation' => Repository::shape_conversation( $conversation ),
-			'messages'     => array_slice( $messages, ( $page - 1 ) * $per, $per ),
+			'conversation' => self::conversation( $conversation ),
+			'messages'     => $messages,
 			'page'         => $page,
 			'next_page'    => $more ? $page + 1 : null,
 		);

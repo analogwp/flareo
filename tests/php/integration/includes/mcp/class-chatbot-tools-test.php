@@ -221,4 +221,62 @@ final class Chatbot_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'not_found', self::ability( 'flareo/conversation-get', array( 'uuid' => wp_generate_uuid4() ) )->get_error_code() );
 		$this->assertSame( 0, Changes::query( array() )['total'], 'reads aren\'t logged' );
 	}
+
+	public function test_the_admin_right_is_checked_again_on_approval_and_undo(): void {
+		$id = Knowledge_Base::create( 'Old', 'Text', true );
+		self::ability( 'flareo/knowledge-delete', array( 'id' => $id ) );
+		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'][0];
+		$this->assertSame( 'Old', $pending['before_data']['title'], 'the approver sees what goes' );
+		get_userdata( $this->admin )->set_role( 'editor' ); // Demoted after asking.
+		OAuth::set_grant( null );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( Changes::FAILED, Approvals::approve( (int) $pending['id'] )['status'] );
+		$this->assertNotNull( Knowledge_Base::find( $id ), 'not deleted' );
+
+		get_userdata( $this->admin )->set_role( 'administrator' );
+		wp_set_current_user( $this->admin );
+		self::ability(
+			'flareo/bot-settings-update',
+			array( 'greeting' => 'Hey!' )
+		);
+		$row = self::last();
+		get_userdata( $this->admin )->set_role( 'editor' );
+		wp_set_current_user( 0 ); // Same id again would keep the cached user and its old role.
+		wp_set_current_user( $this->admin );
+		$this->assertSame( 'forbidden', Tools::undo( (int) $row['id'] )->get_error_code() );
+		$this->assertSame( 'forbidden', self::ability( 'flareo/conversations-list' )->get_error_code() );
+	}
+
+	public function test_undo_anyway_of_an_edited_add_makes_it_a_draft(): void {
+		$made = self::ability(
+			'flareo/knowledge-create',
+			array(
+				'title'   => 'Shipping',
+				'content' => 'We ship worldwide.',
+				'active'  => true,
+			)
+		);
+		$row  = self::last();
+		Knowledge_Base::update( $made['id'], array( 'content' => 'We ship worldwide in 3 days.' ) );
+		$this->assertSame( 'conflict', Tools::undo( (int) $row['id'] )->get_error_code() );
+		$this->assertArrayHasKey( 'undone', Tools::undo( (int) $row['id'], true ) );
+		$post = Knowledge_Base::find( $made['id'] );
+		$this->assertSame( 'draft', $post->post_status, 'out of the answers' );
+		$this->assertSame( 'We ship worldwide in 3 days.', $post->post_content, 'the later edit stays' );
+	}
+
+	public function test_output_and_log_details(): void {
+		$repo = new Repository();
+		$c    = $repo->create( hash( 'sha256', 'c' ), 'https://example.org/', 'en_US' );
+		$repo->update( (int) $c['id'], array( 'handoff_key' => 'secret-key' ) );
+		$this->assertArrayNotHasKey( 'handoff_key', self::ability( 'flareo/conversations-list' )['items'][0] );
+		$this->assertArrayNotHasKey( 'handoff_key', self::ability( 'flareo/conversation-get', array( 'uuid' => $c['uuid'] ) )['conversation'] );
+
+		$same = self::ability( 'flareo/bot-settings-update', array( 'bot_name' => (string) Settings::get( 'bot_name' ) ) );
+		$this->assertFalse( $same['changed'] );
+		$this->assertSame( 0, Changes::query( array() )['total'], 'nothing changed: nothing logged' );
+		$schema = Tools::defs()['flareo/bot-settings-update']['properties'];
+		$this->assertSame( 60, $schema['greeting']['maxLength'] );
+		$this->assertSame( Settings::INSTRUCTIONS_MAX, $schema['instructions']['maxLength'] );
+	}
 }
