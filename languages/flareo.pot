@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models 1.0.1\n"
+"Project-Id-Version: Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/analogwp/flareo/issues\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: flareo.php
-msgid "Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models"
+msgid "Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents"
 msgstr ""
 
 #. Plugin URI of the plugin

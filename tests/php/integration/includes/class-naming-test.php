@@ -39,7 +39,7 @@ final class Naming_Test extends Integration_Test_Case {
 		);
 		$this->assertSame(
 			array(
-				'name'    => 'Flareo AI – AI Chatbot with Claude, ChatGPT & other AI models',
+				'name'    => 'Flareo AI – MCP Server & AI Chatbot for WordPress, with Claude, ChatGPT & other AI Agents',
 				'version' => P21_FLAREO_VERSION,
 				'domain'  => 'flareo',
 				'wp'      => '6.9',
@@ -50,6 +50,9 @@ final class Naming_Test extends Integration_Test_Case {
 			'no Update URI: updates come from WordPress.org only (guideline 8)'
 		);
 		$this->assertSame( 'flareo.php', basename( P21_FLAREO_FILE ), 'the main file stays flareo/flareo.php' );
+		$readme = (string) file_get_contents( P21_FLAREO_DIR . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringStartsWith( '=== ' . $headers['name'] . " ===\n", $readme, '1.1: the readme title is the Plugin Name' );
+		$this->assertMatchesRegularExpression( '/^Stable tag: ' . preg_quote( P21_FLAREO_VERSION, '/' ) . '$/m', $readme, 'the Stable tag is the version' );
 	}
 
 	public function test_rest_namespace_admin_slugs_and_filters_are_prefixed(): void {
