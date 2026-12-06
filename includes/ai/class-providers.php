@@ -35,10 +35,10 @@ final class Providers {
 	public const TYPES = array( 'anthropic', 'openai', 'google', 'compatible' );
 
 	/** The compatible item's connection fields (the model stays the feature's). */
-	public const CONNECTION = array( 'preset', 'base_url', 'api_version', 'deployment', 'test_model' );
+	public const CONNECTION = array( 'preset', 'base_url', 'api_version', 'deployment', 'test_model' ); // test_model: what Test sends while no feature uses it (D8).
 
 	/** D27: each provider's last connection test, {id: {at, ok, code, fp}} (not autoloaded). */
-	public const TESTS_OPTION = 'p21_flareo_provider_tests'; // test_model: what Test sends while no feature uses it (D8).
+	public const TESTS_OPTION = 'p21_flareo_provider_tests';
 
 	/** The features that use a provider, in the order "Used by" lists them. */
 	public const FEATURES = array( 'chatbot', 'assistant' );
