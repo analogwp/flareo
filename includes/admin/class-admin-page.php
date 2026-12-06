@@ -31,8 +31,11 @@ final class Admin_Page {
 	/** 1.0: AI API Provider (D8). D19: hidden, redirects to Connections → API Providers. */
 	public const PROVIDERS = 'flareo-providers';
 
-	/** Context (D19): the AI's context. 1.1 shows the Abilities tab only (Skills and Rules come later). */
+	/** Context (D19): the AI's context. Tabs abilities|skills|rules; Skills and Rules are "Coming soon" cards in 1.1. */
 	public const CONTEXT = 'flareo-context';
+
+	/** Context's tabs (?tab=); no tab is Abilities. */
+	public const CONTEXT_TABS = array( 'abilities', 'skills', 'rules' );
 
 	/** Settings (D15): plugin-wide settings (features, plugin data, usage data, setup). Core; always the last item. */
 	public const SETTINGS = 'flareo-settings';
@@ -100,7 +103,7 @@ final class Admin_Page {
 	 * @return list<string>
 	 */
 	public static function slugs(): array {
-		return array( self::SLUG, self::CHATBOT, self::CONTEXT, self::SETTINGS, self::SETUP, self::PROVIDERS, self::KNOWLEDGE, self::CONVERSATIONS );
+		return array( self::SLUG, self::CONTEXT, self::CHATBOT, self::SETTINGS, self::SETUP, self::PROVIDERS, self::KNOWLEDGE, self::CONVERSATIONS );
 	}
 
 	/**
@@ -119,10 +122,10 @@ final class Admin_Page {
 		);
 		// D9: after a new activation, the first visit here (the opt-in answered) goes to Setup once.
 		add_action( 'load-' . self::$screens['mcp'], array( Setup::class, 'maybe_redirect' ) );
-		// D19: Connections · AI Chatbot · (AI Admin Assistant, 1.2) · Context · Settings.
+		// D19: Connections · Context · AI Chatbot · (AI Admin Assistant, 1.2) · Settings.
 		add_submenu_page( self::SLUG, __( 'Connections', 'flareo' ), __( 'Connections', 'flareo' ), 'manage_options', self::SLUG, array( self::class, 'render_mcp' ) );
-		self::$screens['chatbot'] = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
 		self::$screens['context'] = (string) add_submenu_page( self::SLUG, __( 'Context', 'flareo' ), __( 'Context', 'flareo' ), 'manage_options', self::CONTEXT, array( self::class, 'render_context' ) );
+		self::$screens['chatbot'] = (string) add_submenu_page( self::SLUG, __( 'AI Chatbot', 'flareo' ), __( 'AI Chatbot', 'flareo' ), 'manage_options', self::CHATBOT, array( self::class, 'render' ) );
 		// D15: Settings is always the last item; a new page goes above it.
 		self::$screens['plugin-settings'] = (string) add_submenu_page( self::SLUG, __( 'Settings', 'flareo' ), __( 'Settings', 'flareo' ), 'manage_options', self::SETTINGS, array( self::class, 'render_settings' ) );
 		// Setup (D9): a page of its own, out of the menu.
@@ -216,17 +219,28 @@ final class Admin_Page {
 	}
 
 	/**
-	 * Context (D19; Core): the app's context screen. 1.1 has the Abilities tab only, with no tab row. The app
-	 * draws the MCP-off card (the abilities are MCP Server code until 1.2). .wp-header-end: wp-admin's common.js
-	 * puts other plugins' notices (Freemius's) there, above the app, not after the first h1 (the brand, in the top bar).
+	 * Context's tab, from ?tab=: abilities|skills|rules (no tab, or an unknown one: abilities).
+	 */
+	public static function context_tab(): string {
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which tab to show; no action.
+		return in_array( $tab, self::CONTEXT_TABS, true ) ? $tab : 'abilities';
+	}
+
+	/**
+	 * Context (D19; Core): the app's context screen, its tab from ?tab=. Skills and Rules are "Coming soon"
+	 * cards in 1.1 (owner): no data, no routes. The app draws the MCP-off card on Abilities (the abilities are
+	 * MCP Server code until 1.2). .wp-header-end: wp-admin's common.js puts other plugins' notices (Freemius's)
+	 * there, above the app, not after the first h1 (the brand, in the top bar).
 	 */
 	public static function render_context(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'flareo' ) );
 		}
+		$tab = self::context_tab();
 		printf(
-			'<div class="wrap"><hr class="wp-header-end">%3$s<div id="flareo-admin" data-screen="context" data-tab="abilities">%1$s</div><noscript>%2$s</noscript></div>',
-			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'context' ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			'<div class="wrap"><hr class="wp-header-end">%4$s<div id="flareo-admin" data-screen="context" data-tab="%1$s">%2$s</div><noscript>%3$s</noscript></div>',
+			esc_attr( $tab ),
+			is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ? self::skeleton( 'context', $tab ) : self::failed_notice(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			esc_html__( 'This screen needs JavaScript.', 'flareo' ),
 			self::build_notice() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		);
@@ -402,11 +416,23 @@ final class Admin_Page {
 				. $title( __( 'Knowledge', 'flareo' ), __( 'Notes the chatbot reads before it answers: prices, policies, how-tos. Write them in Markdown, or import .md files.', 'flareo' ) )
 				. '<div class="knowledge__notice">' . $rows( 6, __( 'Loading entries', 'flareo' ) ) . '</div></section></div>';
 		} elseif ( 'context' === $screen ) {
-			// 1.1: Abilities only, so no tab row (D19).
-			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
-				. $title( __( 'Abilities', 'flareo' ), __( 'What Flareo AI can do on your site, and the access each ability needs.', 'flareo' ) )
-				. '<div class="card__body">' . $rows( 8, __( 'Loading abilities', 'flareo' ) ) . '</div></section></div>';
-			return '<div class="flareo-admin">' . $header . $body . '</div>';
+			// D19: Abilities · Skills · Rules, as the app draws them; Skills and Rules are short cards in 1.1.
+			$tabs = array(
+				'abilities' => __( 'Abilities', 'flareo' ),
+				'skills'    => __( 'Skills', 'flareo' ),
+				'rules'     => __( 'Rules', 'flareo' ),
+			);
+			$tab  = isset( $tabs[ $tab ] ) ? $tab : 'abilities';
+			$nav  = '';
+			foreach ( $tabs as $id => $label ) {
+				$nav .= '<span class="tabs__tab' . ( $id === $tab ? ' tabs__tab--current' : '' ) . '">' . esc_html( $label ) . '</span>';
+			}
+			$body = 'abilities' === $tab
+				? '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
+					. $title( __( 'Abilities', 'flareo' ), __( 'What Flareo AI can do on your site, and the access each ability needs.', 'flareo' ) )
+					. '<div class="card__body">' . $rows( 8, __( 'Loading abilities', 'flareo' ) ) . '</div></section></div>'
+				: '<div class="plugin__body plugin__body--full"><section class="card"><div class="card__body">' . $rows( 2, __( 'Loading', 'flareo' ) ) . '</div></section></div>';
+			return '<div class="flareo-admin">' . $header . '<nav class="tabs tabs--nav plugin__pagenav" aria-hidden="true">' . $nav . '</nav>' . $body . '</div>';
 		} elseif ( 'plugin-settings' === $screen ) {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
 				. $title( __( 'Settings', 'flareo' ), __( 'Settings for the whole plugin: which features are on, your data, usage data and setup.', 'flareo' ) )
@@ -490,7 +516,7 @@ final class Admin_Page {
 	 * any order: apiFetch normalises both sides).
 	 *
 	 * @param string $screen settings|knowledge|conversations|plugin-settings|setup|mcp|context.
-	 * @param string $tab    Connections' tab (mcp only): mcp|providers|changes.
+	 * @param string $tab    Connections' tab (mcp): mcp|providers|changes; Context's (context): abilities|skills|rules.
 	 * @return list<string>
 	 */
 	public static function preload_paths( string $screen, string $tab = '' ): array {
@@ -526,7 +552,10 @@ final class Admin_Page {
 					'changes' === $tab ? '/p21-flareo/v1/admin/mcp/changes?page=1&per_page=20&status=' : '/p21-flareo/v1/admin/mcp/apps',
 				);
 			case 'context':
-				// Abilities, and the other plugins' abilities block below it (MCP's route, D19).
+				// Abilities, and the other plugins' abilities block below it (MCP's route, D19). Skills and Rules: no data.
+				if ( in_array( $tab, array( 'skills', 'rules' ), true ) ) {
+					return array();
+				}
 				return Features::loaded( 'mcp' )
 					? array( '/p21-flareo/v1/admin/context/abilities', '/p21-flareo/v1/admin/mcp/others' )
 					: array( '/p21-flareo/v1/admin/context/abilities' );
@@ -543,6 +572,7 @@ final class Admin_Page {
 		$tab = '';
 		if ( ( self::$screens['context'] ?? '' ) === $hook ) {
 			$screen = 'context'; // Core (D19): the app draws the MCP-off card.
+			$tab    = self::context_tab();
 		} elseif ( ( self::$screens['plugin-settings'] ?? '' ) === $hook ) {
 			$screen = 'plugin-settings'; // Core (D15).
 		} elseif ( ( self::$screens['setup'] ?? '' ) === $hook ) {

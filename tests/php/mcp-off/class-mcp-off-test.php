@@ -129,7 +129,7 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu for this test.
 		Admin_Page::menu();
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::CONTEXT, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CONTEXT, Admin_Page::CHATBOT, Admin_Page::SETTINGS ), array_column( (array) ( $submenu[ Admin_Page::SLUG ] ?? array() ), 2 ) );
 		try {
 			unset( $_GET['tab'] );
 			$this->assertSame( 'providers', Admin_Page::mcp_tab(), 'no tab: API Providers' );

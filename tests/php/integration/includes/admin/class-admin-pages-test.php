@@ -65,9 +65,9 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 
 	public function test_the_menu(): void {
 		global $submenu;
-		// D19: Connections · AI Chatbot · Context · Settings (D15: Settings is always last).
-		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CHATBOT, Admin_Page::CONTEXT, Admin_Page::SETTINGS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
-		$this->assertSame( array( 'Connections', 'AI Chatbot', 'Context', 'Settings' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
+		// D19: Connections · Context · AI Chatbot · Settings (D15: Settings is always last).
+		$this->assertSame( array( Admin_Page::SLUG, Admin_Page::CONTEXT, Admin_Page::CHATBOT, Admin_Page::SETTINGS ), array_column( (array) $submenu[ Admin_Page::SLUG ], 2 ) );
+		$this->assertSame( array( 'Connections', 'Context', 'AI Chatbot', 'Settings' ), array_column( (array) $submenu[ Admin_Page::SLUG ], 0 ) );
 		$this->assertSame( 'manage_options', $submenu[ Admin_Page::SLUG ][3][1] );
 		$this->assertSame( admin_url( 'admin.php?page=flareo-settings' ), Admin_Page::url( Admin_Page::SETTINGS ) );
 		$this->assertContains( Admin_Page::SETTINGS, Admin_Page::slugs(), 'notices, the opt-in guard and Turn on\'s way back know it' );
@@ -197,14 +197,31 @@ final class Admin_Pages_Test extends Integration_Test_Case {
 		}
 	}
 
-	public function test_context_page(): void {
+	public function test_context_page_and_its_tabs(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		Admin_Page::render_context();
-		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'data-screen="context" data-tab="abilities"', $html );
-		$this->assertStringNotContainsString( 'tabs--nav', $html, '1.1: Abilities only, no tab row' );
+		try {
+			foreach ( array( '' => 'abilities', 'abilities' => 'abilities', 'skills' => 'skills', 'rules' => 'rules', 'nope' => 'abilities' ) as $asked => $tab ) {
+				$_GET['tab'] = $asked;
+				$this->assertSame( $tab, Admin_Page::context_tab(), "tab={$asked}" );
+			}
+			$_GET['tab'] = 'skills';
+			ob_start();
+			Admin_Page::render_context();
+			$html = (string) ob_get_clean();
+			$this->assertStringContainsString( 'data-screen="context" data-tab="skills"', $html );
+			if ( is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+				$this->assertStringContainsString( 'tabs__tab tabs__tab--current">Skills<', $html, 'D19 (owner): Abilities · Skills · Rules' );
+				$this->assertStringContainsString( '>Abilities<', $html );
+				$this->assertStringContainsString( '>Rules<', $html );
+			}
+		} finally {
+			unset( $_GET['tab'] );
+		}
 		$this->assertSame( array( '/p21-flareo/v1/admin/context/abilities', '/p21-flareo/v1/admin/mcp/others' ), Admin_Page::preload_paths( 'context' ) );
+		$this->assertSame( Admin_Page::preload_paths( 'context' ), Admin_Page::preload_paths( 'context', 'abilities' ) );
+		$this->assertSame( array(), Admin_Page::preload_paths( 'context', 'skills' ), 'Coming soon: no data, no routes' );
+		$this->assertSame( array(), Admin_Page::preload_paths( 'context', 'rules' ) );
+		$this->assertSame( admin_url( 'admin.php?page=flareo-context&tab=rules' ), Admin_Page::url( Admin_Page::CONTEXT, 'rules' ) );
 	}
 
 	public function test_the_app_loads_on_the_plugin_pages_only(): void {
