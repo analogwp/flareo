@@ -369,9 +369,9 @@ final class Seo_Tools extends Group {
 				'update_post_term_cache' => false,
 			)
 		);
-		$items  = array();
-		$titles = array();
-		$counts = array();
+		$items              = array();
+		$titles             = array();
+		$counts             = array();
 		foreach ( $query->posts as $post ) {
 			$seo    = self::fields( $post->ID );
 			$title  = '' !== $seo['title'] && ! preg_match( '/%|#\w/', $seo['title'] ) ? $seo['title'] : $post->post_title; // A template (%%title%%, #post_title): the post title.
