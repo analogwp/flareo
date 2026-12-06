@@ -299,6 +299,7 @@ export function showToast( t: string | ToastInput ) {
 	const item: ToastItem = { kind: 'success', ...( typeof t === 'string' ? { text: t } : t ), id: ++toastId };
 	const live = toasts.filter( ( x ) => ! x.leaving && ! ( x.text === item.text && x.kind === item.kind ) );
 	setToasts( [ ...live.slice( -2 ), item ] );
+	window.dispatchEvent( new CustomEvent( 'flareo-admin:toast', { detail: { kind: item.kind } } ) ); // D34: the preview may make room
 }
 
 function dismissToast( id: number ) {

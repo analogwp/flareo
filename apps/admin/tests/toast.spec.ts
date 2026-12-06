@@ -25,7 +25,7 @@ const overlaps = ( a: Box, b: Box ) => a.x < b.x + b.width && b.x < a.x + a.widt
 /** The toast sits in the viewport's end corner and never over the admin menu: 1280 and 375, menu expanded and folded. */
 const checkPlace = async ( p: Page ) => {
 	const t = newest( p );
-	await t.hover( { force: true } ); // pauses its timer while we measure (the open preview panel may sit on top: D34 open point)
+	await t.hover(); // pauses its timer while we measure
 	for ( const [ width, height ] of [ [ 1280, 800 ], [ 375, 740 ] ] ) {
 		await p.setViewportSize( { width, height } );
 		const gap = width <= 600 ? 16 : 24;
@@ -118,6 +118,13 @@ const SCREENS: { name: string; fire: ( p: Page ) => Promise< void >; text: strin
 		text: 'Couldn\'t save. Your changes are still here, so try again.',
 		fire: async ( p ) => {
 			await p.goto( '/?screen=settings&settings=fail#chat-box' );
+			// The D34 spot (above the bar and launcher); savebar.spec covers the open preview panel.
+			await expect( p.locator( 'body > flareo-chat' ) ).toBeAttached();
+			await p.evaluate( () => {
+				const h = document.querySelector( 'body > flareo-chat' ) as HTMLElement;
+				if ( h.hasAttribute( 'data-open' ) ) h.shadowRoot!.querySelector< HTMLElement >( '.flareo-launcher' )!.click();
+			} );
+			await expect( p.locator( 'body > flareo-chat' ) ).not.toHaveAttribute( 'data-open', /.*/ );
 			await p.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 			await p.getByRole( 'button', { name: 'Save changes' } ).click();
 		},

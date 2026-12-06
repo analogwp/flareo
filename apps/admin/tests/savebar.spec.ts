@@ -11,6 +11,17 @@ const discard = ( p: Page ) => bar( p ).getByRole( 'button', { name: 'Discard' }
 const posts = async ( p: Page ) => ( await p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).length;
 const edit = ( p: Page ) => p.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 
+/** Closes the live preview's panel (its launcher toggle), so the toast takes the D34 spot above the launcher. */
+const closePreview = async ( p: Page ) => {
+	const host = p.locator( 'body > flareo-chat' );
+	await expect( host ).toBeAttached();
+	await p.evaluate( () => {
+		const h = document.querySelector( 'body > flareo-chat' ) as HTMLElement;
+		if ( h.hasAttribute( 'data-open' ) ) h.shadowRoot!.querySelector< HTMLElement >( '.flareo-launcher' )!.click();
+	} );
+	await expect( host ).not.toHaveAttribute( 'data-open', /.*/ );
+};
+
 test( 'always shown, from the WP menu edge to the viewport end and bottom: 1280, 900 auto-fold, 375; expanded and folded @mobile', async ( { page } ) => {
 	await page.goto( '/?screen=settings#chat-box' );
 	await expect( bar( page ) ).toBeVisible();
@@ -77,6 +88,7 @@ test( 'clean: "All changes saved", both buttons aria-disabled and a click does n
 
 test( 'a failed save stays dirty; the danger toast sits 16 px or more above the bar @mobile', async ( { page } ) => {
 	await page.goto( '/?screen=settings&settings=fail#chat-box' );
+	await closePreview( page ); // the open-panel cases are below
 	await edit( page );
 	await saveBtn( page ).click();
 	const t = page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save. Your changes are still here, so try again.' } );
@@ -108,6 +120,7 @@ test( 'never covers the last field or the end of the page: scrolled to the botto
 
 test( 'the preview launcher sits above the bar', async ( { page } ) => {
 	await page.goto( '/?screen=settings#chat-box' );
+	await closePreview( page );
 	const launcher = page.locator( 'flareo-chat .flareo-launcher' );
 	await expect( launcher ).toBeAttached();
 	await expect.poll( async () => {
@@ -146,4 +159,56 @@ test( 'not on per-card-save screens: API Providers, MCP Server, Plugin settings'
 		await expect( page.locator( '.flareo-admin' ).first() ).toBeVisible();
 		await expect( bar( page ), q ).toHaveCount( 0 );
 	}
+} );
+
+// D34 addendum (DSGN): the open preview panel sits above everything, so toasts go where it isn't: the other bottom
+// corner, past the WP menu, when there is room (≥ 280 px); else a danger toast closes the panel, focus staying put.
+// The harness's offset_x is 24, so 800 px leaves 292 px (783 would leave 275 and close the panel).
+const panelOpen = async ( p: Page ) => {
+	const host = p.locator( 'body > flareo-chat' );
+	await expect( host ).toBeAttached();
+	if ( ! ( await host.getAttribute( 'data-open' ) === '' ) ) await p.locator( 'flareo-chat .flareo-launcher' ).click();
+	await expect( host ).toHaveAttribute( 'data-open', '' );
+	await page_wait( p );
+};
+const page_wait = ( p: Page ) => p.waitForTimeout( 400 ); // the panel's open animation, then the re-measure
+const failSave = async ( p: Page ) => {
+	await p.locator( '#flareo-brand-name' ).fill( 'Acme support' );
+	await saveBtn( p ).click();
+	const t = p.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } );
+	await expect( t ).toBeVisible();
+	return t;
+};
+
+for ( const [ w, cls, start, width ] of [ [ 1280, '', 184, 360 ], [ 800, 'auto-fold', 60, 292 ] ] as const ) {
+	test( `panel open at ${ w }: the toast goes to the bottom-start corner, ${ width } px wide, clear of the panel`, async ( { page } ) => {
+		await page.setViewportSize( { width: w, height: 800 } );
+		await page.goto( '/?screen=settings&settings=fail#chat-box' );
+		await page.evaluate( ( c ) => c && document.body.classList.add( c ), cls );
+		await panelOpen( page );
+		const t = await failSave( page );
+		await t.evaluate( ( el ) => Promise.all( el.getAnimations().map( ( a ) => a.finished ) ) );
+		await expect.poll( async () => Math.round( ( await t.boundingBox() )!.x ) ).toBe( start ); // after the re-measure
+		const r = ( await t.boundingBox() )!;
+		const b = ( await bar( page ).boundingBox() )!;
+		const panel = ( await page.locator( 'flareo-chat #flareo-panel' ).boundingBox() )!;
+		expect( Math.round( r.x ) ).toBe( start );
+		expect( Math.round( r.width ) ).toBe( width );
+		expect( Math.round( b.y - ( r.y + r.height ) ) ).toBe( 16 );
+		expect( r.x + r.width ).toBeLessThanOrEqual( panel.x - 24 );
+		await expect( page.locator( 'body > flareo-chat' ) ).toHaveAttribute( 'data-open', '' ); // the panel stays open
+	} );
+}
+
+test( 'panel open at 700 (no room): a danger toast closes the panel; focus stays where it was', async ( { page } ) => {
+	await page.setViewportSize( { width: 700, height: 800 } );
+	await page.goto( '/?screen=settings&settings=fail#chat-box' );
+	await page.evaluate( () => document.body.classList.add( 'auto-fold' ) );
+	await panelOpen( page );
+	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
+	await saveBtn( page ).focus();
+	await page.keyboard.press( 'Enter' );
+	await expect( page.getByRole( 'alert' ).filter( { hasText: 'Couldn\'t save.' } ) ).toBeVisible();
+	await expect( page.locator( 'body > flareo-chat' ) ).not.toHaveAttribute( 'data-open', /.*/ );
+	await expect( saveBtn( page ) ).toBeFocused();
 } );

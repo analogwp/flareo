@@ -51,7 +51,6 @@ export function SettingsScreen() {
 	const [ data, setData ] = useState< SettingsResponse | null >( null );
 	const [ draft, setDraft ] = useState< Draft >( {} );
 	const [ error, setError ] = useState( '' );
-	const setSaved = showToast;
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
@@ -114,7 +113,7 @@ export function SettingsScreen() {
 	if ( view === 'setup' ) return null;
 
 	const tab = view;
-	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi };
+	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, realAi, setRealAi };
 	const live = ! data.killed && ! data.settings.admins_only;
 
 	return (
@@ -174,7 +173,6 @@ interface TabProps {
 	busy: boolean;
 	setBusy: ( b: boolean ) => void;
 	setError: ( e: string ) => void;
-	setSaved: ( t: string ) => void;
 	realAi: boolean;
 	setRealAi: ( on: boolean ) => void;
 }

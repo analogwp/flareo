@@ -460,6 +460,8 @@ body.folded .flareo-admin.flareo-admin .save-bar { inset-inline-start: 36px; }
 .flareo-admin.flareo-admin .save-bar :focus-visible { outline-color: var(--flareo-a-focus-on-band); }
 .flareo-admin.flareo-admin:has(.save-bar)::after { content: ""; display: block; block-size: calc(var(--save-bar-h) + 24px); }
 .flareo-admin.flareo-admin:has(.save-bar) .toast-region { inset-block-end: calc(var(--save-bar-h) + var(--preview-clear-block, 0px) + 16px); }
+/* While the preview panel is open on the bar's side (Preview.tsx measures it), toasts go to the other bottom corner. */
+.flareo-admin.flareo-admin[data-toast-away]:has(.save-bar) .toast-region { inset-inline: var(--toast-start) auto; inset-block-end: calc(var(--save-bar-h) + 16px); width: min(360px, var(--toast-room)); }
 body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--save-bar-h); } /* the preview sits above the bar */
 @media (max-width: 600px) {
 	html:has(.flareo-admin .save-bar) { --save-bar-h: 108px; }

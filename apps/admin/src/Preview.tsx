@@ -197,6 +197,71 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 		return () => phone.removeEventListener( 'change', apply );
 	}, [ visible, s.offset_y ] );
 
+	// D34 addendum (DSGN): while the preview panel is open on the bar's side, toasts go to the other bottom corner, past
+	// the WP menu, when there is room (≥ 280 px between that start and the panel, less 24 px); else a danger toast
+	// closes the panel (its launcher toggle, so focus stays put). Measured from the real rects: covers offset_x, the
+	// left/right setting and RTL.
+	useEffect( () => {
+		const wrap = document.querySelector< HTMLElement >( '.flareo-admin' );
+		if ( ! wrap || ! visible ) return;
+		const host = () => document.querySelector< HTMLElement >( 'body > flareo-chat' );
+		const measure = () => {
+			const h = host();
+			const panel = h?.hasAttribute( 'data-open' ) ? h.shadowRoot?.querySelector( '#flareo-panel' ) : null;
+			const bar = wrap.querySelector( '.save-bar' );
+			delete wrap.dataset.toastAway;
+			delete wrap.dataset.toastClose;
+			if ( ! panel || ! bar ) return;
+			const p = panel.getBoundingClientRect();
+			const b = bar.getBoundingClientRect();
+			const rtl = getComputedStyle( wrap ).direction === 'rtl';
+			const vw = window.innerWidth;
+			if ( rtl ? p.left > vw / 2 : p.right < vw / 2 ) return; // the panel is on the start side: the end corner is free
+			const gutter = vw <= 782 ? 16 : 24;
+			const start = rtl ? vw - b.right + gutter : b.left + gutter;
+			const room = Math.floor( rtl ? vw - start - p.right - 24 : p.left - start - 24 );
+			if ( room >= 280 ) {
+				wrap.dataset.toastAway = '';
+				wrap.style.setProperty( '--toast-start', `${ start }px` );
+				wrap.style.setProperty( '--toast-room', `${ room }px` );
+			} else {
+				wrap.dataset.toastClose = '';
+			}
+		};
+		const onToast = ( e: Event ) => {
+			if ( ( e as CustomEvent< { kind: string } > ).detail?.kind !== 'danger' || ! ( 'toastClose' in wrap.dataset ) ) return;
+			host()?.shadowRoot?.querySelector< HTMLElement >( '.flareo-launcher' )?.click();
+		};
+		let t = 0;
+		const soon = () => {
+			measure();
+			window.clearTimeout( t );
+			t = window.setTimeout( measure, 300 ); // after the panel's open animation
+		};
+		const mo = new MutationObserver( soon );
+		const watch = () => {
+			const h = host();
+			if ( ! h ) return false;
+			mo.observe( h, { attributes: true, attributeFilter: [ 'data-open' ] } );
+			soon();
+			return true;
+		};
+		let poll = 0;
+		if ( ! watch() ) poll = window.setInterval( () => watch() && window.clearInterval( poll ), 200 );
+		mo.observe( document.body, { attributes: true, attributeFilter: [ 'class' ] } ); // the WP menu folded or unfolded
+		window.addEventListener( 'resize', soon );
+		window.addEventListener( 'flareo-admin:toast', onToast );
+		return () => {
+			mo.disconnect();
+			window.clearInterval( poll );
+			window.clearTimeout( t );
+			window.removeEventListener( 'resize', soon );
+			window.removeEventListener( 'flareo-admin:toast', onToast );
+			delete wrap.dataset.toastAway;
+			delete wrap.dataset.toastClose;
+		};
+	}, [ visible, s.position, s.offset_x, s.offset_y ] );
+
 	// Shown on the settings tabs only (not on first-run setup), and hidden while a wp-admin modal is open
 	// (the Media Library adds body.modal-open): the chat box sits at the top z-index, as on the site.
 	useEffect( () => {
