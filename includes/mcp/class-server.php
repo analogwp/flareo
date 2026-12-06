@@ -31,6 +31,7 @@ final class Server {
 		OAuth::hooks();
 		Tools::hooks();
 		Gateway::hooks();
+		Others::hooks();
 		add_action( 'mcp_adapter_init', array( self::class, 'register' ) );
 		add_filter( 'mcp_adapter_pre_tool_call', array( self::class, 'guard' ), 10, 4 );
 	}

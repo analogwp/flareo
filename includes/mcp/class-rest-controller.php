@@ -73,6 +73,29 @@ final class Rest_Controller {
 		);
 		register_rest_route(
 			$ns,
+			'/admin/mcp/others',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => static fn(): \WP_REST_Response => new \WP_REST_Response( Others::state() ),
+					'permission_callback' => $approve,
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( self::class, 'save_others' ),
+					'permission_callback' => $approve,
+					'args'                => array(
+						'enabled' => array( 'type' => 'boolean' ),
+						'sources' => array(
+							'type'                 => 'object',
+							'additionalProperties' => array( 'type' => 'boolean' ),
+						),
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
 			'/admin/mcp/apps',
 			array(
 				'methods'             => 'GET',
@@ -248,6 +271,23 @@ final class Rest_Controller {
 		$input   = array_intersect_key( (array) $request->get_json_params(), Mcp_Options::DEFAULTS );
 		$updated = Mcp_Options::update( $input );
 		return is_wp_error( $updated ) ? $updated : new \WP_REST_Response( $updated );
+	}
+
+	/**
+	 * POST /admin/mcp/others: { enabled?, sources?: { namespace: bool } }. Answers with the new checklist.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function save_others( \WP_REST_Request $request ) {
+		$input = array();
+		foreach ( array( 'enabled', 'sources' ) as $field ) {
+			if ( $request->has_param( $field ) ) {
+				$input[ $field ] = $request->get_param( $field ); // Validated and cast by the route's args ("false" is false).
+			}
+		}
+		$updated = Others::update( $input );
+		return is_wp_error( $updated ) ? $updated : new \WP_REST_Response( Others::state() );
 	}
 
 	/**

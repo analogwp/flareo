@@ -15,6 +15,7 @@ use P21\Flareo\Mcp\Changes;
 use P21\Flareo\Mcp\Gateway;
 use P21\Flareo\Mcp\Mask;
 use P21\Flareo\Mcp\OAuth;
+use P21\Flareo\Mcp\Others;
 use P21\Flareo\Mcp\Tools;
 
 /**
@@ -38,10 +39,13 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->editor = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $this->editor );
 		$this->app( OAuth::SCOPES );
+		Others::update( array( 'enabled' => false ) ); // Flareo's own here; other plugins' are in Others_Test.
 	}
 
 	public function tear_down(): void {
 		OAuth::set_grant( null );
+		delete_option( Others::OPTION );
+		Others::reset();
 		parent::tear_down();
 	}
 

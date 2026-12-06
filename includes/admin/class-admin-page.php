@@ -499,7 +499,7 @@ final class Admin_Page {
 					? array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers', '/p21-flareo/v1/admin/mcp' )
 					: array( '/p21-flareo/v1/admin/setup', '/p21-flareo/v1/admin/providers' );
 			case 'mcp':
-				return array(
+				$paths = array(
 					'/p21-flareo/v1/admin/mcp',
 					match ( $tab ) {
 						'approvals' => '/p21-flareo/v1/admin/mcp/approvals',
@@ -507,6 +507,10 @@ final class Admin_Page {
 						default     => '/p21-flareo/v1/admin/mcp/apps',
 					},
 				);
+				if ( ! in_array( $tab, array( 'approvals', 'changes' ), true ) ) {
+					$paths[] = '/p21-flareo/v1/admin/mcp/others'; // Connect's Safety card (#90).
+				}
+				return $paths;
 		}
 		return array();
 	}

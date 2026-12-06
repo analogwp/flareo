@@ -86,7 +86,7 @@ final class Gateway {
 			),
 			'flareo/discover-abilities' => array(
 				__( 'Discover abilities', 'flareo' ),
-				'List the abilities this connection may run: name, label, description, category and kind (read, write, destructive). Filter with search and category. At most 50 per page; pass next_cursor as cursor for more.',
+				'List the abilities this connection may run: name, label, description, category and kind (read, write, destructive). Filter with search and category. At most 50 per page; pass next_cursor as cursor for more. An ability whose permission depends on its input (e.g. a post ID) may only show up when run with it.',
 				array(
 					'search'   => array(
 						'type'        => 'string',
@@ -195,10 +195,12 @@ final class Gateway {
 	/**
 	 * Whether this connection may use an ability: its class within the app's access, and the user's role.
 	 *
-	 * @param string $name Ability name.
+	 * @param string     $name  Ability name.
+	 * @param array|null $input The input, at execute time: an ability whose permission depends on it (another
+	 *                          plugin's, checking edit_post on input id) is judged with it. Discovery has none.
 	 * @return true|\WP_Error
 	 */
-	public static function allowed( string $name ) {
+	public static function allowed( string $name, ?array $input = null ) {
 		$catalog = self::catalog();
 		$ability = isset( $catalog[ $name ] ) && function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
 		if ( null === $ability ) {
@@ -217,7 +219,7 @@ final class Gateway {
 					: __( 'This connection can\'t make permanent changes. Reconnect and allow Permanent to use this ability.', 'flareo' )
 			);
 		}
-		if ( true !== $ability->check_permissions() ) {
+		if ( true !== $ability->check_permissions( null === $input || array() === $input ? null : $input ) ) {
 			return new \WP_Error( 'not_allowed', __( 'Your account on this site can\'t use this ability.', 'flareo' ) );
 		}
 		return true;
@@ -259,6 +261,7 @@ final class Gateway {
 				'Write abilities change content at once; an administrator can undo them from the change log.',
 				'Destructive abilities never run at once: they return waiting_for_approval and a link. Tell the user an administrator must approve it in wp-admin within 1 hour. Do not retry.',
 				'Hidden values (shown as a placeholder) can\'t be written back.',
+				'Abilities from other plugins (not flareo/…) that change anything always wait for an administrator\'s approval, and can\'t be undone from Flareo.',
 				'With drafts_only true, writes work only on drafts and new media uploads; anything live is refused.',
 			),
 			'next'         => in_array( 'write', $access, true )
@@ -359,17 +362,21 @@ final class Gateway {
 	public static function execute( $input ) {
 		$input   = (array) $input;
 		$name    = (string) ( $input['ability'] ?? '' );
-		$allowed = self::allowed( $name );
+		$args    = $input['input'] ?? array();
+		$args    = is_object( $args ) ? get_object_vars( $args ) : (array) $args;
+		$allowed = self::allowed( $name, $args );
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
-		$args = $input['input'] ?? array();
-		$args = is_object( $args ) ? get_object_vars( $args ) : (array) $args;
-		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && ! Tools::drafts_allow( $name, $args ) ) {
+		$other = Others::is_other( $name );
+		if ( in_array( OAuth::DRAFTS_ONLY, Context::scopes(), true ) && 'view' !== self::catalog()[ $name ] && ( $other || ! Tools::drafts_allow( $name, $args ) ) ) {
 			return new \WP_Error( 'drafts_only', __( 'This connection may only work on drafts: it can\'t change or publish live content, or change anything outside posts except new media uploads. Ask the user to reconnect without "Drafts only" for this.', 'flareo' ) );
 		}
 		if ( Mask::carries_placeholder( $args ) ) {
 			return new \WP_Error( 'masked_value', __( 'The input contains a hidden value. Hidden values can\'t be written back.', 'flareo' ) );
+		}
+		if ( $other ) {
+			return Others::execute( $name, $args ); // Reads run; writes wait for an administrator, every time.
 		}
 		return wp_get_ability( $name )->execute( $args );
 	}
