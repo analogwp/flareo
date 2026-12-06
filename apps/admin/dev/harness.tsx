@@ -41,7 +41,7 @@ if ( q0.get( 'notices' ) === 'review' ) {
 // ?notices=mcp-intro: the 1.1 upgrade notice, as Mcp_Intro::notices() sends it (example nonce).
 if ( q0.get( 'notices' ) === 'mcp-intro' ) {
 	( w.FlareoAdmin as { notices: unknown[] } ).notices = [
-		{ id: 'mcp-intro', tone: 'info', title: 'New in Flareo AI 1.1: MCP Server', text: 'Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', dismissible: true, choices: [ { id: 'connect', label: 'Connect your AI app', url: `${ location.origin }/wp-admin/admin-post.php?action=p21_flareo_mcp_intro&choice=connect&_wpnonce=example`, same: true }, { id: 'off', label: 'Turn off MCP', url: `${ location.origin }/wp-admin/admin-post.php?action=p21_flareo_mcp_intro&choice=off&_wpnonce=example`, same: true } ] },
+		{ id: 'mcp-intro', tone: 'info', title: 'New in Flareo AI 1.1: MCP Server', text: 'Let Claude, ChatGPT, Grok Build and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', dismissible: true, choices: [ { id: 'connect', label: 'Connect your AI app', url: `${ location.origin }/wp-admin/admin-post.php?action=p21_flareo_mcp_intro&choice=connect&_wpnonce=example`, same: true }, { id: 'off', label: 'Turn off MCP', url: `${ location.origin }/wp-admin/admin-post.php?action=p21_flareo_mcp_intro&choice=off&_wpnonce=example`, same: true } ] },
 	];
 }
 // ?notices=all: one of each notice PHP sends in FlareoAdmin.notices (sample texts for the harness).

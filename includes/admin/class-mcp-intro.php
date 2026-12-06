@@ -89,7 +89,7 @@ final class Mcp_Intro {
 				'id'          => self::ID,
 				'tone'        => 'info',
 				'title'       => __( 'New in Flareo AI 1.1: MCP Server', 'flareo' ),
-				'text'        => __( 'Let Claude, ChatGPT, Cursor and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', 'flareo' ),
+				'text'        => __( 'Let Claude, ChatGPT, Grok Build and other AI apps work on this site, with undo, once you approve them; your chatbot works as before.', 'flareo' ),
 				'dismissible' => true,
 				'choices'     => array(
 					$ready
