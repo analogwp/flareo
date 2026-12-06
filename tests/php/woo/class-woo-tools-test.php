@@ -344,4 +344,229 @@ final class Woo_Tools_Test extends Integration_Test_Case {
 		$this->assertSame( 'conflict', Tools::undo( (int) $row['id'] )->get_error_code() );
 		$this->assertSame( 'Later', wc_get_product( $a->get_id() )->get_name() );
 	}
+
+	/**
+	 * Approve the one pending request as an administrator.
+	 *
+	 * @return array<string, mixed> The row after.
+	 */
+	private static function approve_pending(): array {
+		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'];
+		OAuth::set_grant( null );
+		$asker = get_current_user_id();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Approvals::approve( (int) $pending[0]['id'] );
+		wp_set_current_user( $asker );
+		return Changes::get( (int) $pending[0]['id'] );
+	}
+
+	/**
+	 * Hold a batch (as the shop manager).
+	 *
+	 * @param list<array<string, mixed>> $items Items.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private static function hold( array $items ) {
+		return self::ability(
+			'flareo/woo-products-bulk-update',
+			array(
+				'items'   => $items,
+				'dry_run' => false,
+			)
+		);
+	}
+
+	public function test_a_batch_of_50_with_long_descriptions_keeps_only_what_changed_and_undoes(): void {
+		$items = array();
+		for ( $i = 0; $i < Woo_Tools::BULK_MAX; $i++ ) {
+			$items[] = array(
+				'id'            => self::product( array( 'description' => str_repeat( 'Long text. ', 600 ) ) )->get_id(),
+				'regular_price' => '12',
+			);
+		}
+		$this->assertSame( 'waiting_for_approval', self::hold( $items )['status'] );
+		$pending = Changes::query( array( 'status' => Changes::PENDING ) )['items'][0];
+		$this->assertSame( array( '10', '12' ), $pending['before_data']['items'][0]['changes']['regular_price'], 'the approver sees from → to per product' );
+		$row = self::approve_pending();
+		$this->assertSame( Changes::APPLIED, $row['status'] );
+		$this->assertArrayNotHasKey( '_too_large', $row['before_data'] );
+		$this->assertArrayNotHasKey( 'description', $row['before_data']['items'][0], 'only what changed (and what goes with it)' );
+		$this->assertSame( '12', wc_get_product( $items[49]['id'] )->get_regular_price() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertArrayHasKey( 'undone', Tools::undo( (int) $row['id'] ) );
+		$this->assertSame( '10', wc_get_product( $items[49]['id'] )->get_regular_price() );
+	}
+
+	public function test_an_approved_batch_that_saves_nothing_fails_and_a_partial_one_says_so(): void {
+		$a    = self::product();
+		$b    = self::product();
+		$fail = array();
+		add_action(
+			'woocommerce_before_product_object_save',
+			static function ( $product ) use ( &$fail ): void {
+				if ( in_array( $product->get_id(), $fail, true ) ) {
+					throw new \WC_Data_Exception( 'test_fail', 'Saving is blocked.' );
+				}
+			}
+		);
+		$items = array(
+			array(
+				'id'   => $a->get_id(),
+				'name' => 'A2',
+			),
+			array(
+				'id'   => $b->get_id(),
+				'name' => 'B2',
+			),
+		);
+		$fail  = array( $a->get_id(), $b->get_id() );
+		self::hold( $items );
+		$row = self::approve_pending();
+		$this->assertSame( Changes::FAILED, $row['status'], 'nothing saved: failed, not applied' );
+		$this->assertStringContainsString( 'Saving is blocked.', $row['note'] );
+
+		$fail = array( $b->get_id() );
+		self::hold( $items );
+		$row = self::approve_pending();
+		$this->assertSame( Changes::APPLIED, $row['status'] );
+		$this->assertStringContainsString( '1 not saved: #' . $b->get_id(), $row['note'] );
+		$this->assertSame( 'A2', wc_get_product( $a->get_id() )->get_name() );
+		$this->assertCount( 1, $row['before_data']['items'], 'undo covers only what was saved' );
+	}
+
+	public function test_a_product_changed_between_hold_and_approval_is_checked_again(): void {
+		$a = self::product();
+		self::hold(
+			array(
+				array(
+					'id'  => $a->get_id(),
+					'sku' => 'NEW-1',
+				),
+			)
+		);
+		self::product( array( 'sku' => 'NEW-1' ) ); // Someone took the SKU meanwhile.
+		$row = self::approve_pending();
+		$this->assertSame( Changes::FAILED, $row['status'] );
+		$this->assertSame( '', wc_get_product( $a->get_id() )->get_sku() );
+	}
+
+	public function test_a_batch_with_a_product_the_user_cannot_edit_is_refused_whole(): void {
+		add_role( 'product_writer', 'Product writer', array( 'read' => true, 'edit_products' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$theirs = self::product();
+		$writer = self::factory()->user->create( array( 'role' => 'product_writer' ) );
+		wp_set_current_user( $writer );
+		$mine = self::product( array( 'status' => 'draft' ) );
+		wp_update_post(
+			array(
+				'ID'          => $mine->get_id(),
+				'post_author' => $writer,
+			)
+		);
+		$items = array(
+			array(
+				'id'   => $mine->get_id(),
+				'name' => 'Mine',
+			),
+			array(
+				'id'   => $theirs->get_id(),
+				'name' => 'Theirs',
+			),
+		);
+		$this->assertStringContainsString( 'can\'t edit this product', self::ability( 'flareo/woo-products-bulk-preview', array( 'items' => $items ) )['items'][1]['error'] );
+		$this->assertSame( 'bad_value', self::hold( $items )->get_error_code() );
+		$this->assertSame( 'Mug', wc_get_product( $mine->get_id() )->get_name() );
+		$this->assertSame( array( $mine->get_id() ), array_column( self::ability( 'flareo/woo-products-list' )['items'], 'id' ), 'the list (and its total) holds only what they can edit' );
+		remove_role( 'product_writer' );
+	}
+
+	public function test_variations_have_their_own_price(): void {
+		$parent = new \WC_Product_Variable();
+		$parent->set_name( 'Shirt' );
+		$parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_regular_price( '20' );
+		$variation->save();
+		self::ability(
+			'flareo/woo-product-update',
+			array(
+				'id'            => $variation->get_id(),
+				'regular_price' => '25',
+			)
+		);
+		$this->assertSame( '25', wc_get_product( $variation->get_id() )->get_regular_price() );
+		$this->assertSame( array( $variation->get_id() ), self::ability( 'flareo/woo-product-get', array( 'id' => $parent->get_id() ) )['variations'] );
+		$this->assertArrayHasKey( 'undone', Tools::undo( (int) Changes::query( array( 'per_page' => 1 ) )['items'][0]['id'] ) );
+		$this->assertSame( '20', wc_get_product( $variation->get_id() )->get_regular_price() );
+	}
+
+	public function test_undo_puts_back_the_stock_settings_and_the_sale_dates(): void {
+		$p = self::product(
+			array(
+				'manage_stock'      => true,
+				'stock_quantity'    => 5,
+				'backorders'        => 'notify',
+				'low_stock_amount'  => 3,
+				'sale_price'        => '8',
+				'date_on_sale_from' => '2030-01-01',
+				'date_on_sale_to'   => '2030-02-01',
+			)
+		);
+		self::ability(
+			'flareo/woo-product-update',
+			array(
+				'id'           => $p->get_id(),
+				'manage_stock' => false,
+				'sale_price'   => '',
+			)
+		);
+		$now = wc_get_product( $p->get_id() );
+		$this->assertSame( 'no', $now->get_backorders(), 'WooCommerce resets it with stock management off' );
+		$this->assertNull( $now->get_date_on_sale_from(), 'ending a sale ends its schedule' );
+		$this->assertArrayHasKey( 'undone', Tools::undo( (int) Changes::query( array( 'per_page' => 1 ) )['items'][0]['id'] ) );
+		$back = wc_get_product( $p->get_id() );
+		$this->assertTrue( $back->get_manage_stock() );
+		$this->assertSame( 5, $back->get_stock_quantity() );
+		$this->assertSame( 'notify', $back->get_backorders() );
+		$this->assertSame( 3, (int) $back->get_low_stock_amount() );
+		$this->assertSame( '8', $back->get_sale_price() );
+		$this->assertSame( '2030-01-01', $back->get_date_on_sale_from()->date( 'Y-m-d' ) );
+	}
+
+	public function test_preview_details(): void {
+		$a   = self::product();
+		$b   = self::product();
+		$out = self::ability(
+			'flareo/woo-products-bulk-preview',
+			array(
+				'items' => array(
+					array(
+						'id'            => $a->get_id(),
+						'sku'           => 'SAME',
+						'regular_price' => '10.00',
+					),
+					array(
+						'id'  => $b->get_id(),
+						'sku' => 'SAME',
+					),
+				),
+			)
+		);
+		$this->assertSame( array( 'sku' ), array_keys( $out['items'][0]['changes'] ), '"10.00" for a stored "10" is no change' );
+		$this->assertSame( 'Another product in this batch gets the same SKU.', $out['items'][1]['error'] );
+		$this->assertFalse( $out['ready'] );
+		$this->assertSame( 'view', Tools::defs()['flareo/woo-products-bulk-preview']['class'], 'a preview needs only read access (and works under Drafts only)' );
+		$c = self::product( array( 'manage_stock' => true ) );
+		$this->assertSame(
+			'bad_value',
+			self::ability(
+				'flareo/woo-product-update',
+				array(
+					'id'           => $c->get_id(),
+					'stock_status' => 'outofstock',
+				)
+			)->get_error_code(),
+			'with stock managed, the quantity sets the status'
+		);
+	}
 }
