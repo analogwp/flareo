@@ -235,18 +235,32 @@ test( 'Change log: the details drawer shows the diff; undo, and the conflict mod
 	await open( page, '&tab=changes&undo=conflict' );
 	await page.getByRole( 'link', { name: 'Updated the post "Spring sale"' } ).click();
 	const drawer = page.getByRole( 'dialog', { name: 'Updated the post "Spring sale"' } );
-	await expect( drawer.locator( '.diff del' ) ).toHaveText( 'Old text.' );
-	await expect( drawer.locator( '.diff ins' ) ).toHaveText( 'New text.' );
+	// 1.1.1: only the changed word is marked; the rest of the text is context.
+	await expect( drawer.locator( '.diff del' ) ).toHaveText( 'Old' );
+	await expect( drawer.locator( '.diff ins' ) ).toHaveText( 'New' );
+	await expect( drawer.locator( '.diff dd' ).filter( { has: page.locator( 'del' ) } ) ).toHaveText( 'Old New text.' );
 	// D14: the app reaches abilities through 4 MCP tools; the log names the ability.
 	await expect( drawer.locator( '.kv' ) ).toContainText( 'Abilityflareo/post-update' );
 	await drawer.getByRole( 'button', { name: 'Undo this change' } ).click();
 	const modal = page.getByRole( 'dialog', { name: 'Undo Claude\'s change?' } );
-	await expect( modal ).toContainText( 'by Sam Editor' );
+	await expect( modal ).toContainText( 'by Sam Editor 10 minutes ago' );
 	await modal.getByRole( 'button', { name: 'Undo anyway' } ).click();
 	await expect( page.locator( '.toast' ).last() ).toContainText( 'Change undone.' );
 	const undos = await posted( page, '/admin/mcp/changes/1/undo' );
 	expect( undos.map( ( c ) => c.data ) ).toEqual( [ {}, { force: true } ] );
 	await expect( page.locator( '.list-table tbody tr' ).first() ).toContainText( 'Undone' );
+} );
+
+test.describe( '1.1.1: in a browser east of UTC', () => {
+	test.use( { timezoneId: 'Asia/Kolkata' } );
+	for ( const mode of [ 'conflict', 'conflict-legacy' ] ) {
+		test( `the conflict modal gives the edit's real age (${ mode })`, async ( { page } ) => {
+			await open( page, `&tab=changes&undo=${ mode }` );
+			await page.getByRole( 'link', { name: 'Updated the post "Spring sale"' } ).click();
+			await page.getByRole( 'dialog', { name: 'Updated the post "Spring sale"' } ).getByRole( 'button', { name: 'Undo this change' } ).click();
+			await expect( page.getByRole( 'dialog', { name: 'Undo Claude\'s change?' } ) ).toContainText( 'by Sam Editor 10 minutes ago' );
+		} );
+	}
 } );
 
 test( 'Change log: nothing yet', async ( { page } ) => {

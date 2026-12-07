@@ -458,7 +458,11 @@ function mcpRoute( p: string, method: string, url: URL, body: Record< string, un
 	if ( undo && method === 'POST' ) {
 		const row = mcpChanges.find( ( r ) => r.id === Number( undo[ 1 ] ) );
 		if ( ! row ) throw fail( 410, 'gone', 'This change is gone.' );
-		if ( q.get( 'undo' ) === 'conflict' && ! body.force ) throw { code: 'conflict', message: 'The post was edited again.', data: { status: 409, edited_by: 'Sam Editor', edited_at: new Date( Date.now() - 600e3 ).toISOString() } };
+		// 1.1.1: the server sends `…Z`; `conflict-legacy` sends 1.1.0's zoneless UTC, which must still read as UTC.
+		if ( q.get( 'undo' )?.startsWith( 'conflict' ) && ! body.force ) {
+			const at = new Date( Date.now() - 600e3 ).toISOString();
+			throw { code: 'conflict', message: 'The post was edited again.', data: { status: 409, edited_by: 'Sam Editor', edited_at: q.get( 'undo' ) === 'conflict-legacy' ? at.slice( 0, 19 ) : at } };
+		}
 		row.status = 'undone';
 		return { status: 'undone' };
 	}
