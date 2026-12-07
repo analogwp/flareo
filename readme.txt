@@ -255,9 +255,6 @@ Chats, the change log and connected apps stay on your site, old chats and log en
 3. Connected apps: see each app's access and revoke it.
 4. The change log: undo a change in one click.
 5. The AI chatbot answers a visitor and links the pages the answer came from.
-6. Connections → API Providers: add your provider and API key once, and test it.
-7. AI Chatbot → Knowledge: your knowledge entries and the search index.
-8. The chat widget in light and dark, in your brand colour.
 
 == Changelog ==
 
