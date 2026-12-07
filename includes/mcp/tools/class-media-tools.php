@@ -155,7 +155,7 @@ final class Media_Tools extends Group {
 			'url'   => (string) wp_get_attachment_url( $post->ID ),
 			'type'  => $post->post_mime_type,
 			'alt'   => (string) get_post_meta( $post->ID, '_wp_attachment_image_alt', true ),
-			'date'  => mysql_to_rfc3339( $post->post_date_gmt ),
+			'date'  => Tools::utc( (string) $post->post_date_gmt ),
 		);
 		if ( $full ) {
 			$meta  = wp_get_attachment_metadata( $post->ID );

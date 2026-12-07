@@ -249,6 +249,8 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		$conflict = Tools::undo( $change['id'] );
 		$this->assertSame( 'conflict', $conflict->get_error_code() );
 		$this->assertSame( 409, $conflict->get_error_data()['status'] );
+		// 1.1.1: the edit time carries its zone, so a browser outside UTC reads it right.
+		$this->assertSame( gmdate( 'Y-m-d\\TH:i:s\\Z', strtotime( get_post( $id )->post_modified_gmt . ' UTC' ) ), $conflict->get_error_data()['edited_at'] );
 		Tools::undo( $change['id'], true );
 		$this->assertSame( 'Plan A costs $10. Plan B costs $10.', get_post( $id )->post_content );
 
@@ -260,6 +262,21 @@ final class Mcp_Tools_Test extends Integration_Test_Case {
 		);
 		$this->assertSame( 'New prices', $u['title'] );
 		$this->assertSame( 'nothing_to_change', Tools::post_update( array( 'id' => $id ) )->get_error_code() );
+	}
+
+	/**
+	 * 1.1.1: stored GMT times go out as ISO 8601 with a Z, whatever the site's time zone; a zero date is empty.
+	 */
+	public function test_utc_times_carry_their_zone(): void {
+		update_option( 'timezone_string', 'Asia/Kolkata' );
+		$this->assertSame( '2026-12-07T10:15:00Z', Tools::utc( '2026-12-07 10:15:00' ) );
+		$this->assertSame( '', Tools::utc( '0000-00-00 00:00:00' ) );
+		$this->assertSame( '', Tools::utc( '' ) );
+		$id = self::factory()->post->create( array( 'post_date_gmt' => '2026-12-07 10:15:00', 'post_date' => '2026-12-07 15:45:00' ) );
+		$got = Tools::post_get( array( 'id' => $id ) );
+		$this->assertSame( '2026-12-07T10:15:00Z', $got['date'] );
+		$this->assertStringEndsWith( 'Z', $got['modified'] );
+		delete_option( 'timezone_string' );
 	}
 
 	/**

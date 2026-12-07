@@ -140,7 +140,7 @@ final class User_Tools extends Group {
 			'id'         => $u->ID,
 			'name'       => $u->display_name,
 			'roles'      => array_values( $u->roles ),
-			'registered' => mysql_to_rfc3339( $u->user_registered ),
+			'registered' => Tools::utc( (string) $u->user_registered ),
 			'posts'      => (int) count_user_posts( $u->ID, 'post', true ),
 			'archive'    => (string) get_author_posts_url( $u->ID ),
 		);

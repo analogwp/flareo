@@ -465,6 +465,19 @@ final class Tools {
 	}
 
 	/**
+	 * A stored GMT time as ISO 8601 with its zone ("2026-12-07T10:15:00Z"). WordPress's mysql_to_rfc3339()
+	 * leaves the zone out, so a browser read the time as its own local time (1.1.1: the change log said
+	 * "5 hours ago" in IST for an edit made seconds earlier).
+	 *
+	 * @param string $gmt A `Y-m-d H:i:s` GMT value, such as post_modified_gmt.
+	 * @return string The ISO time, or '' for an empty or zero date (an unscheduled draft).
+	 */
+	public static function utc( string $gmt ): string {
+		$ts = '' === $gmt || str_starts_with( $gmt, '0000-00-00' ) ? false : strtotime( $gmt . ' UTC' );
+		return false === $ts ? '' : gmdate( 'Y-m-d\TH:i:s\Z', $ts );
+	}
+
+	/**
 	 * A post in a list.
 	 *
 	 * @param \WP_Post $post Post.
@@ -476,7 +489,7 @@ final class Tools {
 			'type'      => $post->post_type,
 			'status'    => $post->post_status,
 			'title'     => $post->post_title,
-			'modified'  => mysql_to_rfc3339( $post->post_modified_gmt ),
+			'modified'  => self::utc( (string) $post->post_modified_gmt ),
 			'link'      => (string) get_permalink( $post ),
 			'edit_link' => (string) get_edit_post_link( $post->ID, 'raw' ),
 		);
@@ -497,7 +510,7 @@ final class Tools {
 			'content' => $post->post_content,
 			'excerpt' => $post->post_excerpt,
 			'author'  => (int) $post->post_author,
-			'date'    => mysql_to_rfc3339( $post->post_date_gmt ),
+			'date'    => self::utc( (string) $post->post_date_gmt ),
 		);
 	}
 
@@ -893,7 +906,7 @@ final class Tools {
 				array(
 					'status'    => 409,
 					'edited_by' => $last ? (string) get_the_author_meta( 'display_name', $last ) : '',
-					'edited_at' => mysql_to_rfc3339( $post->post_modified_gmt ),
+					'edited_at' => self::utc( (string) $post->post_modified_gmt ),
 				)
 			);
 		}
