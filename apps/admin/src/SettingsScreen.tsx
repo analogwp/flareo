@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminPage, chatbotUrl, errorText, get, post, type ApiError } from './api';
+import { adminPage, chatbotUrl, contextUrl, errorText, get, post, type ApiError } from './api';
 import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
 import type { IconName } from './icons';
@@ -1324,6 +1324,7 @@ function InstructionsGroup( { data, draft, s, set, realAi, setRealAi }: { data: 
 						</pre>
 					</div>
 				</details>
+				<ContextSwitches data={ data } s={ s } set={ set } />
 				<Toggle
 					label={ __( 'Try with real AI in the live preview', 'flareo' ) }
 					hint={ __( 'Questions in the preview get answers from your AI provider with these instructions, saved or not. It costs like a normal question; up to 20 an hour', 'flareo' ) }
@@ -1332,6 +1333,28 @@ function InstructionsGroup( { data, draft, s, set, realAi, setRealAi }: { data: 
 				/>
 			</div>
 		</Group>
+	);
+}
+
+/**
+ * D36 (DSGN skills-rules §3; SMM 21 §3): the chatbot follows the Rules and draws on the Skills that are on. Page
+ * settings, saved with the save bar; off by default. With none on yet, a hint links to Context → Rules. After Use
+ * Skills is saved on, a note says the index is rebuilding (the server queues it).
+ */
+function ContextSwitches( { data, s, set }: { data: SettingsResponse; s: Settings; set: SetFn } ) {
+	const [ wasOn ] = useState( !! data.settings.use_skills );
+	const n = data.context_counts;
+	return (
+		<div className="stack stack--tight">
+			<Toggle label={ __( 'Follow Rules', 'flareo' ) } hint={ __( 'Adds the Rules that are on (Context → Rules) to the chatbot\'s instructions. Visitors may see their effect in answers, so leave out anything private.', 'flareo' ) } checked={ !! s.follow_rules } onChange={ ( v ) => set( 'follow_rules', v ) } />
+			<Toggle label={ __( 'Use Skills', 'flareo' ) } hint={ __( 'Lets the chatbot draw on the Skills that are on (Context → Skills) when they match a question. Visitors may see text from them in answers. Skills are never shown as source links.', 'flareo' ) } checked={ !! s.use_skills } onChange={ ( v ) => set( 'use_skills', v ) } />
+			{ n && ! n.rules && ! n.skills && (
+				<p className="field__hint">
+					{ __( 'No rules or skills yet.', 'flareo' ) } <a href={ contextUrl( 'rules' ) }>{ __( 'Add them in Context.', 'flareo' ) }</a>
+				</p>
+			) }
+			{ ! wasOn && data.settings.use_skills && <Notice>{ __( 'The chatbot\'s search index is updating to include your skills.', 'flareo' ) }</Notice> }
+		</div>
 	);
 }
 

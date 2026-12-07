@@ -7,8 +7,8 @@ const TABS = [
 	{ url: '/?screen=mcp&tab=providers', name: 'API Providers', lead: 'Your AI keys, in one place. Each feature picks one of these providers and its own model; the keys stay on this site, encrypted.' },
 	{ url: '/?screen=mcp&tab=changes', name: 'Change log', lead: 'Every change your AI apps made on this site, before and after, with Undo for most of them.' },
 	{ url: '/?screen=context&tab=abilities', name: 'Abilities', lead: 'Everything AI apps can do on this site, limited by each app\'s Read and Edit access and its user\'s role.' },
-	{ url: '/?screen=context&tab=skills', name: 'Skills', lead: 'Coming soon: show your AI how a job is done here once, and it repeats it the same way.' },
-	{ url: '/?screen=context&tab=rules', name: 'Rules', lead: 'Coming soon: house rules every AI app follows on this site, from your tone of voice to what\'s off-limits.' },
+	{ url: '/?screen=context&tab=skills', name: 'Skills', lead: 'How-to guides your AI apps load when a job calls for them. Write one once, and every app does it your way.' },
+	{ url: '/?screen=context&tab=rules', name: 'Rules', lead: 'Short instructions every AI app follows on this site: your voice, your conventions, what to avoid.' },
 ];
 
 for ( const t of TABS ) {

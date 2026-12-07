@@ -74,6 +74,9 @@ export interface Settings {
 	bot_name: string;
 	/** §7.7: the editable instructions; '' = the default. */
 	instructions: string;
+	/** D36: the chatbot follows the Rules that are on / draws on the Skills that are on. Off by default. */
+	follow_rules?: boolean;
+	use_skills?: boolean;
 	bot_avatar: number;
 	human_card_title: string;
 	bot_card_title: string;
@@ -276,6 +279,8 @@ export interface SettingsResponse {
 	corpus: Corpus;
 	/** rest-v1 §12: the index status next to the old corpus key (WPD's W1–W3). */
 	index?: IndexStatus;
+	/** D36: how many Rules and Skills are on (the chatbot switches' empty hint). */
+	context_counts?: { rules: number; skills: number };
 	cloudflare: { count: number; fetched_at: string; behind: boolean };
 	ai_status: string;
 	killed: boolean;

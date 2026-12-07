@@ -664,7 +664,8 @@ body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--
 .flareo-admin.flareo-admin .platform:hover { background: var(--flareo-a-hover); }
 .flareo-admin.flareo-admin .platform.is-on { background: var(--flareo-a-info-soft); box-shadow: inset 0 0 0 2px var(--flareo-a-check); }
 .flareo-admin.flareo-admin :is(.platform, .choice--compact):has(:focus-visible) { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
-.flareo-admin.flareo-admin .platform__logo { flex: none; width: 22px; height: 22px; }
+.flareo-admin.flareo-admin .platform__logo { flex: none; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+@media (forced-colors: active) { .flareo-admin.flareo-admin .platform__logo { forced-color-adjust: none; background: CanvasText; } }
 .flareo-admin.flareo-admin .platform small { font-weight: 400; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .platform__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 /* D26: names and subtitle lines never wrap ("Claude Desktop"). */

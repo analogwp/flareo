@@ -6,6 +6,8 @@
  *   build/block/index.js        block editor script (editor only)     ≤ 15 KB gzip, once apps/block exists
  *   build/admin/admin.js        admin app                             ≤ 73,728 B gzip (72 KB: + toast v2, D30; ARCH 2026-12-06, PLAN-MCP D16 "One more raise")
  *   build/admin/admin.css       admin styles (base.css + styles.css)  ≤ 15,104 B gzip (14.75 KB: + D26 logos/picker, budget aside, D27, toast v2, D30; ARCH 2026-12-06, PLAN-MCP D16 "One more raise")
+ *   build/admin-skills/skills.js  D36 Skills/Rules lazy chunk         ≤ 8 KB gzip (ARCH 2026-12-07, D36 amendments)
+ *   build/admin-skills/skills.css D36 chunk styles                  ≤ 1,536 B gzip (1.5 KB, same)
  * gzip level 9, the same as apps/widget/build.mjs. Exit 1 when a file is over or missing. Writes a Markdown table
  * to $GITHUB_STEP_SUMMARY when CI sets it. Run after `npm run build`.
  */
@@ -25,6 +27,9 @@ const budgets = [
 	// Toast v2 + D30 (ARCH 2026-12-06, PLAN-MCP D16 "One more raise"): the last for 1.1; past this, trim. 1.2 splits both per screen.
 	{ name: 'admin.js (admin)', dir: 'build/admin', match: /^admin\.js$/, gzip: 72 * KB, required: existsSync( join( ROOT, 'apps/admin' ) ) },
 	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 15104, required: existsSync( join( ROOT, 'apps/admin' ) ) },
+	// D36 (ARCH, PLAN-MCP D36 amendments): the lazy Skills/Rules chunk, loaded when Context → Skills or Rules opens.
+	{ name: 'skills.js (admin chunk)', dir: 'build/admin-skills', match: /^skills\.js$/, gzip: 8 * KB, required: existsSync( join( ROOT, 'apps/admin/src/skills' ) ) },
+	{ name: 'skills.css (admin chunk)', dir: 'build/admin-skills', match: /^skills\.css$/, gzip: 1536, required: existsSync( join( ROOT, 'apps/admin/src/skills' ) ) },
 ];
 
 const rows = [];

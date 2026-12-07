@@ -1,12 +1,13 @@
 /**
  * 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`, Core), where the AI's context lives. Tabs
- * Abilities · Skills · Rules (owner: Skills and Rules are "Coming soon" cards in 1.1). Abilities: every ability Flareo AI offers, grouped by area, with what it does
+ * Abilities · Skills · Rules (D36: Skills and Rules are built in 1.1, as a lazy chunk: src/skills). Abilities: every ability Flareo AI offers, grouped by area, with what it does
  * (D20–D22: no Drafts only or access columns; read abilities carry a Read tag). D23: the other plugins' card sits in a
  * right sidebar (Knowledge's columns), below the list ≤ 960 px. Read-only, with search (label, id and description; case and accents
  * ignored). Below it, administrators get the Other plugins' abilities switch and list (moved from MCP Server → Safety).
  * Data: GET /admin/context/abilities (WPD); works with MCP Server off (the list is for reference).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { KIT } from './kit';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { adminPage, contextUrl, errorText, get, mcpOn, post, type ContextTab } from './api';
 import { McpOff } from './McpScreen';
@@ -28,6 +29,7 @@ const CATS: [ string, string ][] = [
 	[ 'users', __( 'Users', 'flareo' ) ],
 	[ 'site', __( 'Site info & settings', 'flareo' ) ],
 	[ 'plugins', __( 'Plugins & themes', 'flareo' ) ],
+	[ 'skills', __( 'Skills & rules', 'flareo' ) ],
 	[ 'woo', __( 'WooCommerce', 'flareo' ) ],
 	[ 'chatbot', __( 'AI Chatbot', 'flareo' ) ],
 ];
@@ -351,21 +353,69 @@ function currentTab(): ContextTab {
 	return t === 'skills' || t === 'rules' ? t : 'abilities';
 }
 
-/**
- * D19 (owner; SMM 18 §10): Skills and Rules show in 1.1 as a "Coming soon" card each: one line about what the tab will hold, with
- * no controls, no data and no requests (this overrides the no-placeholder rule for these two tabs only).
- */
-/** D25 (SMM 18 §11): each tab's heading and lead. */
+/** D25 (SMM 18 §11; D36 leads, SMM 21): each tab's heading and lead. */
 const HEAD: Record< ContextTab, { title: string; lead: string } > = {
 	abilities: { title: __( 'Abilities', 'flareo' ), lead: __( 'Everything AI apps can do on this site, limited by each app\'s Read and Edit access and its user\'s role.', 'flareo' ) },
-	skills: { title: __( 'Skills', 'flareo' ), lead: __( 'Coming soon: show your AI how a job is done here once, and it repeats it the same way.', 'flareo' ) },
-	rules: { title: __( 'Rules', 'flareo' ), lead: __( 'Coming soon: house rules every AI app follows on this site, from your tone of voice to what\'s off-limits.', 'flareo' ) },
+	skills: { title: __( 'Skills', 'flareo' ), lead: __( 'How-to guides your AI apps load when a job calls for them. Write one once, and every app does it your way.', 'flareo' ) },
+	rules: { title: __( 'Rules', 'flareo' ), lead: __( 'Short instructions every AI app follows on this site: your voice, your conventions, what to avoid.', 'flareo' ) },
 };
 
-const SOON: Record< 'skills' | 'rules', { text: string } > = {
-	skills: { text: __( 'Skills will be reusable instructions your AI can use for common jobs on this site.', 'flareo' ) },
-	rules: { text: __( 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.', 'flareo' ) },
-};
+/**
+ * D36: Skills and Rules are a lazy chunk (build/admin-skills: skills.js and skills.css, next to admin.js, with its
+ * ?ver), loaded when either tab opens. It takes the UI kit from window.FlareoAdminKit (src/kit.ts).
+ */
+let chunk: Promise< NonNullable< Window[ 'FlareoSkills' ] > > | null = null;
+function loadChunk() {
+	chunk ??= new Promise( ( resolve, reject ) => {
+		window.FlareoAdminKit = KIT;
+		const own = document.querySelector< HTMLScriptElement >( 'script[src*="/build/admin/admin.js"]' );
+		const url = ( ext: string ) => own?.src.replace( /\/build\/admin\/admin\.js/, `/build/admin-skills/skills.${ ext }` ) ?? '';
+		const load = < T extends HTMLLinkElement | HTMLScriptElement >( el: T ) =>
+			new Promise< void >( ( ok, no ) => {
+				el.onload = () => ok();
+				el.onerror = () => {
+					el.remove();
+					no();
+				};
+				document.head.append( el );
+			} );
+		const css = Object.assign( document.createElement( 'link' ), { rel: 'stylesheet', href: url( 'css' ) } );
+		const js = Object.assign( document.createElement( 'script' ), { src: url( 'js' ) } );
+		Promise.all( [ load( css ), load( js ) ] ).then(
+			() => ( window.FlareoSkills ? resolve( window.FlareoSkills ) : reject() ),
+			() => {
+				chunk = null;
+				reject();
+			}
+		);
+	} );
+	return chunk;
+}
+
+function LazyTab( { tab }: { tab: 'skills' | 'rules' } ) {
+	const [ mod, setMod ] = useState( window.FlareoSkills ?? null );
+	const [ failed, setFailed ] = useState( false );
+	const [ attempt, setAttempt ] = useState( 0 );
+	useEffect( () => {
+		loadChunk().then( setMod, () => setFailed( true ) );
+	}, [ attempt ] );
+	if ( mod ) return tab === 'skills' ? <mod.SkillsTab /> : <mod.RulesTab />;
+	return (
+		<section className="card" aria-labelledby="flareo-tab-title">
+			{ failed ? (
+				<LoadError
+					message={ __( 'This tab did not load. Check your connection.', 'flareo' ) }
+					onRetry={ () => {
+						setFailed( false );
+						setAttempt( ( n ) => n + 1 );
+					} }
+				/>
+			) : (
+				<SkeletonRows label={ tab === 'skills' ? __( 'Loading skills', 'flareo' ) : __( 'Loading rules', 'flareo' ) } />
+			) }
+		</section>
+	);
+}
 
 export function ContextScreen() {
 	const tab = currentTab();
@@ -395,15 +445,7 @@ export function ContextScreen() {
 				{ tab === 'abilities' ? (
 					<AbilitiesTab setToast={ setToast } />
 				) : (
-					<section className="card coming-soon" aria-labelledby="flareo-tab-title" data-tab={ tab }>
-						<div className="card__header">
-							{ /* D25: the page heading names the tab; the card doesn't repeat it. */ }
-							<span className="badge">{ __( 'Coming soon', 'flareo' ) }</span>
-						</div>
-						<div className="card__body">
-							<p className="coming-soon__text">{ SOON[ tab ].text }</p>
-						</div>
-					</section>
+					<LazyTab key={ tab } tab={ tab } />
 				) }
 			</div>
 		</Shell>

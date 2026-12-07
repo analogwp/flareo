@@ -320,7 +320,7 @@ function DataCard( { plugin, onSaved, onFail }: { plugin: PluginData; onSaved: (
 				<span>
 					{ __( 'Delete all Flareo AI data when the plugin is deleted', 'flareo' ) }
 					<span className="toggle__hint" id={ hint }>
-						{ __( 'Removes settings, API keys, knowledge, conversations, connected apps and the change log for every feature. Deactivating the plugin keeps everything.', 'flareo' ) }
+						{ __( 'Removes settings, API keys, knowledge, conversations, skills, rules, connected apps and the change log for every feature. Deactivating the plugin keeps everything.', 'flareo' ) }
 					</span>
 				</span>
 			</label>
