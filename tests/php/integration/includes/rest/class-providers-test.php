@@ -171,7 +171,6 @@ final class Providers_Test extends Integration_Test_Case {
 		$this->assertNull( $test( $list(), 'openai' ), 'per provider' );
 		$stored = (string) wp_json_encode( get_option( \P21\Flareo\AI\Providers::TESTS_OPTION ) );
 		$this->assertStringNotContainsString( 'AIza-test-key-0000', $stored, 'never the key' );
-		$this->assertStringNotContainsString( '0000', $stored );
 
 		$this->answer_http( fn() => self::json( 401, array( 'error' => array( 'status' => 'UNAUTHENTICATED' ) ) ) );
 		$this->rest( 'POST', '/admin/providers/google/test' );

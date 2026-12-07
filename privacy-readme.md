@@ -20,6 +20,7 @@ Flareo AI sends nothing to AnalogWP. It has no server of its own.
 - **Visitor details:** a visitor's name and email are recorded only when they send a message to your team from the chat.
 - **IP addresses:** visitor IP addresses are never stored. Rate limits use a hash of the IP address with a salt that changes every day.
 - **Knowledge:** knowledge entries and the search index are stored on your site.
+- **Skills and rules:** they're stored on your site. Rules that are on, and the names and "when to use" lines of skills that are on, are sent to every connected AI app when it starts; a full skill is sent when the app loads it. They go to the chatbot's AI provider only if you turn on "Follow Rules" or "Use Skills" in the chatbot's settings (both off by default). Deleting a skill or rule in Flareo AI → Context is permanent. When an AI app deletes one, the change log keeps it so an administrator can undo that. Uninstalling removes them only when "Delete all Flareo AI data when the plugin is deleted" is on.
 
 ## MCP Server and the change log
 
@@ -47,7 +48,7 @@ The WordPress privacy tools (Tools → Export Personal Data and Tools → Erase 
 ## Uninstalling
 
 - **Always removed:** the saved API keys, the connected AI apps with their access and tokens, the capabilities and the scheduled jobs.
-- **Removed only when you choose:** everything else, for every feature, when "Delete all Flareo AI data when the plugin is deleted" is on in Flareo AI → Settings (Plugin data). Deactivating keeps everything.
+- **Removed only when you choose:** everything else, for every feature (chats, knowledge, the change log, skills and rules), when "Delete all Flareo AI data when the plugin is deleted" is on in Flareo AI → Settings (Plugin data). Deactivating keeps everything.
 - **Never removed:** MCP Adapter, because other plugins may use it. Its own default server turns back on for logged-in users once Flareo AI is gone, so deactivate MCP Adapter too if nothing else uses it.
 
 ## Your privacy policy (GDPR and similar laws)
@@ -185,11 +186,11 @@ Privacy: <https://automattic.com/privacy/>
 
 ### Speech recognition (the visitor's browser)
 
-Used when Voice input is on (on by default) and the visitor's browser supports it (Chrome, Edge and Safari, not Firefox).
+Used when "Voice input (dictation)" is on in Flareo AI → AI Chatbot → Settings → Chatbot (on by default) and the visitor's browser supports it (Chrome, Edge and Safari, not Firefox).
 - When a visitor taps the microphone, the browser itself turns their speech into text with the Web Speech API.
 - Depending on the browser, the audio is processed on the device or sent to the browser maker's speech service: Google for Chrome, Microsoft for Edge, Apple for Safari.
 - Flareo AI and your site never receive the audio. Only the text the visitor chooses to send reaches your AI provider, like typed text.
-- Turn off "Voice input (dictation)" in Flareo AI → AI Chatbot → Settings → Chatbot to remove the microphone.
+- Turn Voice input off to remove the microphone.
 
 Privacy: <https://www.google.com/chrome/privacy/>, <https://www.microsoft.com/en-us/privacy/privacystatement> and <https://www.apple.com/legal/privacy/>
 

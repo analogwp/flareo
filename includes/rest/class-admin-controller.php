@@ -281,6 +281,8 @@ final class Admin_Controller {
 				'mail'                 => Transport::status() + array( 'failed_handoffs' => ( new Repository() )->count_email_failed() ),
 				'ai_status'            => Answerer::unavailable_reason(),
 				'killed'               => Plugin::killed(),
+				// D36: the Follow Rules / Use Skills hint ("No rules or skills yet.").
+				'context_counts'       => \P21\Flareo\Skills\Skills::context_counts(),
 			)
 		);
 	}
@@ -332,7 +334,7 @@ final class Admin_Controller {
 				);
 			}
 		}
-		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'provider_models', 'embed_models', 'instructions', 'embed_provider', 'retrieval' ); // Instructions are in the counted prefix (§7.7).
+		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'provider_models', 'embed_models', 'instructions', 'embed_provider', 'retrieval', 'follow_rules', 'use_skills' ); // Instructions and Rules are in the counted prefix (§7.7); Skills are indexed (D36).
 		$before = array_intersect_key( Settings::all(), array_flip( $watch ) );
 		// Switching Turnstile on needs the saved keys to have passed "Test keys", unchanged (§10b).
 		$enabling = filter_var( $input['turnstile_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN ) && ! Settings::get( 'turnstile_enabled' );

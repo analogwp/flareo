@@ -16,6 +16,8 @@ use P21\Flareo\AI\Embeddings;
 use P21\Flareo\AI\Prompt;
 use P21\Flareo\Schema;
 use P21\Flareo\Settings;
+use P21\Flareo\Skills\Rules;
+use P21\Flareo\Skills\Skills;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,6 +47,9 @@ final class Index {
 	/** When the FULLTEXT index was last rebuilt (Unix time). */
 	public const OPTIMIZED_OPTION = 'p21_flareo_fulltext_optimized';
 	public const ACTION_EMBED     = 'p21_flareo_index_embed';
+
+	/** D36: index one skill (Use Skills on). */
+	public const ACTION_SKILL = 'p21_flareo_index_skill';
 
 	/** Posts per rebuild action (W1). */
 	public const BATCH = 25;
@@ -87,6 +92,12 @@ final class Index {
 		add_action( self::ACTION_FINALIZE, array( self::class, 'finalize' ) );
 		add_action( self::ACTION_OPTIMIZE, array( self::class, 'optimize' ) );
 		add_action( self::ACTION_EMBED, array( self::class, 'run_embed' ) );
+		add_action( self::ACTION_SKILL, array( self::class, 'run_skill' ) );
+		// D36: a skill or rule changed (in the admin, over MCP or by the built-in sync).
+		add_action( 'save_post_' . Skills::POST_TYPE, array( self::class, 'skill_changed' ) );
+		add_action( 'save_post_' . Rules::POST_TYPE, array( self::class, 'rules_changed' ) );
+		add_action( 'deleted_post', array( self::class, 'skill_or_rule_deleted' ), 10, 2 );
+		add_action( 'p21_flareo_rules_changed', array( self::class, 'rules_changed' ) );
 		add_action( 'init', array( self::class, 'maybe_build_after_upgrade' ), 25 );
 		add_filter( 'posts_where', array( self::class, 'keyset_where' ), 10, 2 );
 	}
@@ -160,6 +171,108 @@ final class Index {
 		);
 		self::unschedule( self::ACTION_REBUILD );
 		self::enqueue( self::ACTION_REBUILD, array() );
+	}
+
+	/**
+	 * D36: a skill was saved. With Use Skills on, it is (re)indexed in Action Scheduler.
+	 *
+	 * @param int|string $post_id Post id.
+	 */
+	public static function skill_changed( $post_id ): void {
+		if ( Settings::get( 'use_skills' ) ) {
+			self::enqueue( self::ACTION_SKILL, array( (int) $post_id ) );
+		}
+	}
+
+	/**
+	 * D36: the rules changed. With Follow Rules on, they are in the counted prefix: recount in finalize.
+	 */
+	public static function rules_changed(): void {
+		if ( Settings::get( 'follow_rules' ) ) {
+			self::queue_finalize();
+		}
+	}
+
+	/**
+	 * D36: a skill or rule was deleted.
+	 *
+	 * @param int           $post_id Post id.
+	 * @param \WP_Post|null $post    Post.
+	 */
+	public static function skill_or_rule_deleted( $post_id, $post = null ): void {
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
+		if ( Skills::POST_TYPE === $post->post_type ) {
+			Chunks::delete_source( 'skill', (int) $post_id );
+			self::queue_finalize();
+		} elseif ( Rules::POST_TYPE === $post->post_type ) {
+			self::rules_changed();
+		}
+	}
+
+	/**
+	 * Action: index one skill now.
+	 *
+	 * @param int|string $post_id Post id.
+	 */
+	public static function run_skill( $post_id ): void {
+		self::index_skill( (int) $post_id );
+		self::queue_finalize();
+	}
+
+	/**
+	 * Index one skill as its own source type (never a cited page: no url), or remove it when it is off,
+	 * gone or Use Skills is off. The when-to-use line leads its text, so a question that matches it finds it.
+	 *
+	 * @param int $post_id Skill id.
+	 * @return int Chunks written.
+	 */
+	public static function index_skill( int $post_id ): int {
+		$post = get_post( $post_id );
+		if ( ! Settings::get( 'use_skills' ) || ! $post instanceof \WP_Post || Skills::POST_TYPE !== $post->post_type || 'publish' !== $post->post_status || '' === trim( (string) $post->post_content ) ) {
+			Chunks::delete_source( 'skill', $post_id );
+			return 0;
+		}
+		$doc  = array(
+			'url'     => '',
+			'title'   => (string) $post->post_title,
+			'updated' => substr( (string) $post->post_modified_gmt, 0, 10 ),
+			'text'    => 'When to use: ' . $post->post_excerpt . "\n\n" . $post->post_content,
+		);
+		$rows = array();
+		foreach ( Retriever::chunk( array( $doc ), self::chars_per_token() ) as $chunk ) {
+			$rows[] = array(
+				'post_type' => Skills::POST_TYPE,
+				'url'       => '',
+				'title'     => $doc['title'],
+				'heading'   => (string) $chunk['heading'],
+				'content'   => (string) $chunk['text'],
+				'tokens'    => (int) $chunk['tokens'],
+				'updated'   => $doc['updated'],
+			);
+		}
+		return Chunks::replace( 'skill', $post_id, $rows );
+	}
+
+	/**
+	 * D36: the skills in the index match the enabled skills (all of them out when Use Skills is off).
+	 * Runs at the end of every rebuild, and so after the switch is saved (it queues a rebuild).
+	 */
+	public static function sync_skills(): void {
+		if ( ! Settings::get( 'use_skills' ) ) {
+			Chunks::delete_source_type( 'skill' );
+			return;
+		}
+		$keep = array();
+		foreach ( Skills::enabled() as $skill ) {
+			if ( self::index_skill( $skill['id'] ) > 0 ) {
+				$keep[] = $skill['id'];
+			}
+		}
+		foreach ( array_diff( Chunks::source_ids( 'skill' ), $keep ) as $gone ) {
+			Chunks::delete_source( 'skill', (int) $gone );
+		}
 	}
 
 	/**
@@ -257,6 +370,7 @@ final class Index {
 		$types = (array) $state['types'];
 		$type  = (int) $state['type'];
 		if ( $type >= count( $types ) ) {
+			self::sync_skills(); // D36: before the sweep below, which drops what this rebuild didn't write.
 			// Done: drop what the rebuild did not write (unpublished, deleted, type switched off).
 			Chunks::delete_older_than( (string) $state['started'] );
 			Chunks::delete_other_types( self::source_types() );

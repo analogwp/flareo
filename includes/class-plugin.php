@@ -60,6 +60,8 @@ final class Plugin {
 		Admin\Build_Check::hooks();
 		Admin\Notices::hooks();
 		Admin\Mcp_Intro::hooks();
+		Skills\Skills::hooks(); // D36: Core, so the chatbot can use them with MCP off.
+		Skills\Rules::hooks();
 	}
 
 	/**
@@ -70,6 +72,7 @@ final class Plugin {
 		Rest\Plugin_Controller::routes();
 		Rest\Setup_Controller::routes();
 		Rest\Context_Controller::routes(); // D19: Context → Abilities.
+		Rest\Skills_Controller::routes(); // D36: Context → Skills and Rules.
 	}
 
 	/**

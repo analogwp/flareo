@@ -10,6 +10,9 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Mcp;
 
+use P21\Flareo\Skills\Rules;
+use P21\Flareo\Skills\Skills;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -233,7 +236,7 @@ final class Gateway {
 		$user   = wp_get_current_user();
 		$access = Context::scopes();
 		$counts = array_count_values( array_map( static fn( string $c ): string => self::KIND[ $c ], self::visible() ) );
-		return array(
+		$brief  = array(
 			'site'         => array(
 				'name'     => (string) get_bloginfo( 'name' ),
 				'url'      => home_url( '/' ),
@@ -259,6 +262,32 @@ final class Gateway {
 				? 'Call discover-abilities, then e.g. flareo/posts-list to see the content before you change anything.'
 				: 'This connection may only change things, not read them. Call discover-abilities to see what it can run.',
 		);
+		return $brief + self::skills_and_rules();
+	}
+
+	/**
+	 * D36: the enabled Rules in full and the enabled Skills' names and when-to-use lines; nothing when
+	 * there are none. Exactly as the site's administrators wrote them.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function skills_and_rules(): array {
+		$out   = array();
+		$rules = Rules::enabled();
+		if ( $rules ) {
+			$out['rules'] = array(
+				'note'  => 'Rules for this site (always follow these):',
+				'items' => $rules,
+			);
+		}
+		$skills = Skills::enabled();
+		if ( $skills ) {
+			$out['skills'] = array(
+				'note'  => 'Skills (load one with flareo/skill-get before a task it covers):',
+				'items' => array_map( static fn( array $s ): string => $s['slug'] . ': ' . $s['name'] . '. ' . $s['when'], $skills ),
+			);
+		}
+		return $out;
 	}
 
 	/**

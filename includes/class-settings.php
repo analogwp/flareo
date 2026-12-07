@@ -157,6 +157,8 @@ final class Settings {
 				'post_types'  => array(),
 			),
 			'powered_by'           => false, // §9a row 10: off by default.
+			'follow_rules'         => false, // D36: the enabled Rules join the chatbot's instructions; off by default.
+			'use_skills'           => false, // D36: the enabled Skills join the chatbot's index (never cited); off by default.
 			'budget_month_usd'     => 0, // W12: site-wide monthly cap on the estimated cost; 0 = no cap.
 			'prices'               => array(), // W4: { model_id: { in, out } } USD per 1M tokens, over the registry.
 			// Chat panel palette (#41): empty = the neutral defaults; the widget generates the rest.
@@ -949,7 +951,7 @@ Instructions:
 			$out['instructions'] = $instructions;
 		}
 
-		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'powered_by' ) as $flag ) {
+		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'powered_by', 'follow_rules', 'use_skills' ) as $flag ) {
 			if ( array_key_exists( $flag, $input ) ) {
 				$out[ $flag ] = (bool) filter_var( $input[ $flag ], FILTER_VALIDATE_BOOLEAN );
 			}

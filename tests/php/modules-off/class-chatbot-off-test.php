@@ -208,6 +208,8 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		\P21\Flareo\Mcp\Tools::reset();
 		$names = array_keys( \P21\Flareo\Mcp\Tools::defs() );
 		$this->assertContains( 'flareo/post-create', $names );
+		$this->assertContains( 'flareo/skill-get', $names, 'D36: skills and rules don\'t need the chatbot' );
+		$this->assertContains( 'flareo/rule-create', $names );
 		foreach ( array( 'flareo/knowledge-list', 'flareo/knowledge-reindex', 'flareo/bot-settings-update', 'flareo/conversations-list' ) as $name ) {
 			$this->assertNotContains( $name, $names );
 		}

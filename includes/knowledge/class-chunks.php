@@ -119,7 +119,30 @@ final class Chunks {
 			return (int) $wpdb->query( "DELETE FROM {$table} WHERE source_type = 'post'" ); // DELETE, not TRUNCATE: no implicit commit.
 		}
 		$in = implode( ', ', array_fill( 0, count( $post_types ), '%s' ) );
-		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE post_type NOT IN ({$in})", ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders built above.
+		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE source_type = 'post' AND post_type NOT IN ({$in})", ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders built above.
+	}
+
+	/**
+	 * Remove every chunk of a source type (D36: the skills, when Use Skills is off).
+	 *
+	 * @param string $source_type Source type.
+	 */
+	public static function delete_source_type( string $source_type ): int {
+		global $wpdb;
+		$table = Schema::chunks();
+		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE source_type = %s", $source_type ) );
+	}
+
+	/**
+	 * The source ids of a source type that have chunks.
+	 *
+	 * @param string $source_type Source type.
+	 * @return list<int>
+	 */
+	public static function source_ids( string $source_type ): array {
+		global $wpdb;
+		$table = Schema::chunks();
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT source_id FROM {$table} WHERE source_type = %s", $source_type ) ) );
 	}
 
 	/**
