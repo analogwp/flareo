@@ -580,6 +580,24 @@ final class Admin_Page {
 	}
 
 	/**
+	 * D36: the Skills and Rules tabs are a lazy chunk (build/admin-skills/skills.js) that admin.js injects itself,
+	 * so WordPress never prints its translations. Its handle is registered (never enqueued) only to find its
+	 * language file, and the strings are merged into the 'flareo' domain before admin.js runs, as
+	 * WP_Scripts::print_translations() does.
+	 *
+	 * @param string $ver The admin app's version (the chunk shares it).
+	 */
+	private static function skills_chunk_translations( string $ver ): void {
+		$handle = 'flareo-admin-skills';
+		wp_register_script( $handle, plugins_url( 'build/admin-skills/skills.js', P21_FLAREO_FILE ), array( 'flareo-admin' ), $ver, true );
+		wp_set_script_translations( $handle, 'flareo', P21_FLAREO_DIR . '/languages' );
+		$json = load_script_textdomain( $handle, 'flareo', P21_FLAREO_DIR . '/languages' );
+		if ( is_string( $json ) && '' !== $json ) {
+			wp_add_inline_script( 'flareo-admin', "( function( domain, translations ) { var localeData = translations.locale_data[ domain ] || translations.locale_data.messages; localeData[''].domain = domain; wp.i18n.setLocaleData( localeData, domain ); } )( 'flareo', {$json} );", 'before' );
+		}
+	}
+
+	/**
 	 * Assets on the plugin's screens only.
 	 *
 	 * @param string $hook Screen hook suffix.
@@ -619,6 +637,9 @@ final class Admin_Page {
 		// §19.3: the admin app's strings from languages/flareo-{locale}-{md5 of build/admin/admin.js}.json, or
 		// from WordPress's own language packs folder.
 		wp_set_script_translations( 'flareo-admin', 'flareo', P21_FLAREO_DIR . '/languages' );
+		if ( 'context' === $screen ) {
+			self::skills_chunk_translations( (string) filemtime( $js ) );
+		}
 		// 0.2.5: the screen's first requests are answered from the page (WordPress's own preloading, as the block
 		// editor does), so the app draws real content with no extra round trip, which boots WordPress again.
 		$preload = self::preload_paths( $screen, $tab );
