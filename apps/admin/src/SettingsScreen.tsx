@@ -197,7 +197,7 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 				</Row>
 			</Group>
 
-			<Group title={ __( 'Look', 'flareo' ) }>
+			<Group title={ __( 'Look', 'flareo' ) } action={ <LookReset s={ s } set={ set } /> }>
 				<Row label={ __( 'Name', 'flareo' ) } htmlFor="flareo-brand-name" hint={ __( 'Shown in the chat box header. Empty: the site title.', 'flareo' ) }>
 					<input id="flareo-brand-name" className="field__input" type="text" maxLength={ 32 } value={ s.brand_name } onChange={ ( e ) => set( 'brand_name', e.target.value ) } />
 				</Row>
@@ -300,6 +300,54 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 
 type ColourKey = 'color_bg_light' | 'color_bg_dark' | 'color_text_light' | 'color_text_dark' | 'color_light' | 'color_dark';
 
+/** D33: the Look fields "Reset to default" puts back. Colours: empty = the chat box's default (contrast.ts COLOUR_DEFAULTS). */
+const LOOK_DEFAULTS = { color_bg_light: '', color_text_light: '', color_light: '', color_bg_dark: '', color_text_dark: '', color_dark: '', scheme: 'auto', font: 'inherit' } as const;
+const COLOUR_OF: Record< ColourKey, [ 'light' | 'dark', 'bg' | 'text' | 'brand' ] > = {
+	color_bg_light: [ 'light', 'bg' ],
+	color_text_light: [ 'light', 'text' ],
+	color_light: [ 'light', 'brand' ],
+	color_bg_dark: [ 'dark', 'bg' ],
+	color_text_dark: [ 'dark', 'text' ],
+	color_dark: [ 'dark', 'brand' ],
+};
+
+/** A Look value off its default (saved or unsaved). A colour equal to its default hex counts as the default. */
+const lookChanged = ( s: Settings ) =>
+	( Object.keys( LOOK_DEFAULTS ) as ( keyof typeof LOOK_DEFAULTS )[] ).some( ( k ) => {
+		const v = String( s[ k ] ?? '' ).toLowerCase();
+		if ( k in COLOUR_OF ) {
+			const [ sc, kind ] = COLOUR_OF[ k as ColourKey ];
+			return v !== '' && v !== COLOUR_DEFAULTS[ sc ][ kind ];
+		}
+		return v !== LOOK_DEFAULTS[ k ];
+	} );
+
+/** D33 addendum (DSGN widget-warm §4, SMM 18 §17): shown only off the defaults; a click puts the defaults in as
+ *  unsaved edits (the save bar is the feedback, Discard undoes it). The button then goes away, so focus moves to the
+ *  Look heading. */
+function LookReset( { s, set }: { s: Settings; set: SetFn } ) {
+	if ( ! lookChanged( s ) ) return null;
+	return (
+		<>
+			<button
+				type="button"
+				className="button button--link"
+				aria-describedby="flareo-look-reset-hint"
+				onClick={ ( e ) => {
+					const heading = e.currentTarget.closest( '.card__header' )?.querySelector< HTMLElement >( '.card__section-title' );
+					for ( const [ k, v ] of Object.entries( LOOK_DEFAULTS ) ) if ( String( s[ k as keyof Settings ] ?? '' ) !== v ) set( k as keyof Draft, v as never );
+					requestAnimationFrame( () => heading?.focus() );
+				} }
+			>
+				{ __( 'Reset to default', 'flareo' ) }
+			</button>
+			<span id="flareo-look-reset-hint" className="screen-reader-text">
+				{ __( 'Puts the colours and look options back to the default. Nothing changes until you save.', 'flareo' ) }
+			</span>
+		</>
+	);
+}
+
 /**
  * The chat box's colours (#39 follow-up): Background, Text and Brand, per scheme. Only the scheme(s) the chat box
  * can show are listed: one column for Light or Dark, two for "Follow the page". Everything else in the panel
@@ -328,15 +376,11 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 			if ( text < 4.5 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'text %s:1', 'flareo' ), text.toFixed( 1 ) ) );
 			const onBrand = onBrandContrast( brandColour );
 			if ( onBrand < 4.5 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'text on brand %s:1', 'flareo' ), onBrand.toFixed( 1 ) ) );
-			const stand = brandStandContrast( brandColour, bg ); // the fill or its midnight edge (1.0)
+			const stand = brandStandContrast( brandColour, bg ); // the fill or its ink edge
 			if ( stand < 3 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'brand %s:1', 'flareo' ), stand.toFixed( 1 ) ) );
 			return out.length ? /* translators: 1: Light or Dark, 2: list of low contrasts. */ sprintf( __( '%1$s: %2$s', 'flareo' ), sc === 'light' ? __( 'Light', 'flareo' ) : __( 'Dark', 'flareo' ), out.join( ', ' ) ) : '';
 		} )
 		.filter( Boolean );
-	// Any colour off its default, in either scheme (hidden columns count too: reset covers both).
-	const custom = ( [ 'light', 'dark' ] as const ).some(
-		( sc ) => s[ `color_bg_${ sc }` as ColourKey ] || s[ `color_text_${ sc }` as ColourKey ] || s[ `color_${ sc }` as ColourKey ]
-	);
 	return (
 		<Row
 			label={ __( 'Colours', 'flareo' ) }
@@ -347,7 +391,7 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 					<thead>
 						<tr>
 							<th className="table__head-cell">
-								<span hidden>{ __( 'Colour', 'flareo' ) }</span>
+								<span className="screen-reader-text">{ __( 'Colour', 'flareo' ) }</span>
 							</th>
 							{ schemes.map( ( sc ) => (
 								<th key={ sc } className="table__head-cell">
@@ -388,23 +432,6 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 				<Notice kind="warning">
 					<strong>{ __( 'Low contrast', 'flareo' ) }</strong> · { issues.join( ' · ' ) }
 				</Notice>
-			) }
-			{ custom && (
-				<div className="setting__inline">
-					<button
-						type="button"
-						className="button button--link"
-						onClick={ () => {
-							for ( const sc of [ 'light', 'dark' ] as const ) {
-								set( `color_bg_${ sc }` as ColourKey, '' );
-								set( `color_text_${ sc }` as ColourKey, '' );
-								set( `color_${ sc }` as ColourKey, '' ); // empty = the theme's own brand colour
-							}
-						} }
-					>
-						{ __( 'Reset to defaults', 'flareo' ) }
-					</button>
-				</div>
 			) }
 		</Row>
 	);

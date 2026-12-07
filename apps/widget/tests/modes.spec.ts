@@ -156,7 +156,7 @@ test('1.0 Soft in every mode; a stored "bold" theme is ignored (R3 decision 2)',
 		await expect(panel(page)).toBeVisible();
 		await expect(page.locator('flareo-chat')).not.toHaveAttribute('data-theme', /.*/);
 		await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-		expect(await panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(244, 241, 232)');
-		expect(await page.locator('.flareo-greeting').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(20, 27, 60)');
+		expect(await panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(245, 240, 232)'); // D33 body #F5F0E8
+		expect(await page.locator('.flareo-greeting').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(30, 28, 24)'); // deep #1E1C18
 	}
 });

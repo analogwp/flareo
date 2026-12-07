@@ -200,10 +200,18 @@ export function Sections( { children }: { children: ReactNode } ) {
 	);
 }
 
-export function Group( { title, children }: { title: string; children: ReactNode } ) {
+export function Group( { title, action, children }: { title: string; action?: ReactNode; children: ReactNode } ) {
 	return (
 		<div className="stack">
-			<h3 className="card__section-title">{ title }</h3>
+			{ action === undefined ? (
+				<h3 className="card__section-title">{ title }</h3>
+			) : (
+				// A header action (D33 Reset to default): the heading takes focus when the action goes away.
+				<div className="card__header">
+					<h3 className="card__section-title" tabIndex={ -1 }>{ title }</h3>
+					{ action && <div className="card__header-actions">{ action }</div> }
+				</div>
+			) }
 			<div className="settings">{ children }</div>
 		</div>
 	);

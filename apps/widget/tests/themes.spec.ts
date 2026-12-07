@@ -1,7 +1,7 @@
-// 1.0: one theme, DSGN21000x's "Soft" (design/v2/final/tokens-widget.css), in light and dark. Clean and Bold are gone;
-// a stored theme value is ignored (ARCH, R3 decision 2). The contrast check measures the colours the widget really
-// renders (each token resolved through a probe inside the shadow root), for every pair in design/v2/final/contrast.md,
-// so a token edit that breaks AA fails here.
+// 1.0: one theme, DSGN21000x's "Soft", in light and dark; D33 (1.1): in Warm ink colours (design/widget-warm). Clean and
+// Bold are gone; a stored theme value is ignored (ARCH, R3 decision 2). The contrast check measures the colours the
+// widget really renders (each token resolved through a probe inside the shadow root), for every pair in
+// design/widget-warm/contrast.md, so a token edit that breaks AA fails here.
 import { expect, test, type Page } from '@playwright/test';
 
 const sc = (name: string) => name + test.info().project.name.replace(/[^a-z]/g, '');
@@ -43,7 +43,7 @@ const ratio = (a: number[], b: number[]) => {
 	return (x + 0.05) / (y + 0.05);
 };
 
-// design/v2/final/contrast.md, "Chat box": [foreground, background, minimum]. Text 4.5:1, UI parts 3:1.
+// design/widget-warm/contrast.md: [foreground, background, minimum]. Text 4.5:1, UI parts 3:1.
 const TEXT = 4.5;
 const UI = 3;
 const PAIRS: [string, string, number][] = [
@@ -66,16 +66,16 @@ const PAIRS: [string, string, number][] = [
 	['dot', 'ring', UI],
 	['online', 'surface-body', UI],
 ];
-// Brand fills (send, cite, primary button, the tab): the fill or its 1.5px midnight edge must reach 3:1 (WCAG 1.4.11).
+// Brand fills (send, cite, primary button, the tab): the fill or its 1.5px ink edge must reach 3:1 (WCAG 1.4.11).
 const FILLS = ['surface', 'surface-body'];
 
 const CASES = [
-	{ name: 'light', page: 'light' as const, ink: [0x14, 0x1b, 0x3c], body: [0xf4, 0xf1, 0xe8] },
-	{ name: 'dark', page: 'dark' as const, ink: [0xee, 0xf0, 0xfa], body: [0x0d, 0x12, 0x30] },
+	{ name: 'light', page: 'light' as const, ink: [0x1e, 0x1c, 0x18], body: [0xf5, 0xf0, 0xe8] },
+	{ name: 'dark', page: 'dark' as const, ink: [0xf4, 0xf1, 0xe8], body: [0x14, 0x13, 0x11] },
 ];
 
 for (const c of CASES) {
-	test(`contrast: Soft ${c.name}, every pair in design/v2/final/contrast.md passes`, async ({ page }) => {
+	test(`contrast: Warm ink ${c.name}, every pair in design/widget-warm/contrast.md passes`, async ({ page }) => {
 		await open(page, sc('themesoft'), c.page);
 		await expect(page.locator('flareo-chat')).toHaveAttribute('data-scheme', c.name);
 		const names = [...new Set(PAIRS.flatMap(([a, b]) => [a, b]).concat(['brand', 'edge']))];
@@ -97,7 +97,53 @@ for (const c of CASES) {
 	});
 }
 
-test('the tab: 62 × 56, flare yellow with the 1.5px midnight edge, docked with no edge on the screen side', async ({ page }) => {
+// D33 (DSGN widget-warm §1–3): one rule draws the defaults and every owner's look.
+const ALL = ['surface', 'surface-body', 'surface-sunken', 'surface-hover', 'border', 'border-control', 'ink', 'ink-muted', 'focus', 'link', 'danger-bg', 'warning-bg', 'chip', 'deep', 'on-deep', 'on-deep-muted', 'mark', 'brand', 'on-brand', 'edge'];
+const hexOf = (c: number[]) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+for (const scheme of ['light', 'dark'] as const) {
+	test(`D33 ${scheme}: saving the Look table's defaults draws exactly like an untouched site`, async ({ page, browser }) => {
+		await open(page, sc('themesoft'), scheme);
+		const untouched = await tokens(page, ALL);
+		const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+		const saved = await ctx.newPage();
+		await open(saved, sc('themedefs'), scheme);
+		expect(await tokens(saved, ALL)).toEqual(untouched);
+		await ctx.close();
+		// …and those are DSGN's tokens-widget-warm.css values, within 1 step of rounding: muted text, control borders and
+		// on-deep-muted round toward the text here (never under their contrast target), so a few channels differ by 1.
+		const want = scheme === 'light'
+			? { surface: '#FBF9F6', 'surface-body': '#F5F0E8', 'surface-sunken': '#F5F0E8', 'surface-hover': '#EEECE9', border: '#DCDAD7', 'border-control': '#8C8A87', 'ink-muted': '#605E5A', chip: '#E5E3E0', 'danger-bg': '#F4E4E0', 'warning-bg': '#EEE8DD', deep: '#1E1C18', 'on-deep-muted': '#CECECD', 'on-brand': '#1E1C18', edge: '#1E1C18' }
+			: { surface: '#1F1D1A', 'surface-body': '#141311', 'surface-sunken': '#141311', 'surface-hover': '#2C2A26', border: '#3D3B37', 'border-control': '#7F7D77', 'ink-muted': '#B5B2AB', chip: '#34322F', 'danger-bg': '#352824', 'warning-bg': '#342E21', deep: '#302D28', 'on-deep-muted': '#D2D1D0', 'on-brand': '#1E1C18', edge: '#1E1C18' };
+		expect(Object.fromEntries(Object.keys(want).map((k) => [k, hexOf(untouched[k])]))).toEqual(want);
+	});
+
+	test(`D33 ${scheme}: an owner's saved colours are kept, and deep follows them`, async ({ page }) => {
+		await open(page, sc('themeowner'), scheme);
+		const t = await tokens(page, ALL);
+		const [bg, text] = scheme === 'light' ? ['#FFFFFF', '#0B3D2E'] : ['#10241D', '#E6F2EC'];
+		expect([hexOf(t.surface), hexOf(t.ink)]).toEqual([bg, text]);
+		// Light: deep is the text colour. Dark: the background, 6 points lighter. White reads on both.
+		if (scheme === 'light') expect(hexOf(t.deep)).toBe(text);
+		else expect(lum(t.deep)).toBeGreaterThan(lum(t.surface));
+		expect(ratio(t['on-deep'], t.deep)).toBeGreaterThanOrEqual(TEXT);
+		expect(ratio(t['on-deep-muted'], t.deep)).toBeGreaterThanOrEqual(TEXT);
+		// Muted text and control borders reach their targets on the card and the body.
+		for (const b of ['surface', 'surface-body']) {
+			expect(ratio(t['ink-muted'], t[b])).toBeGreaterThanOrEqual(TEXT);
+			expect(ratio(t['border-control'], t[b])).toBeGreaterThanOrEqual(UI);
+		}
+		expect(t['surface-sunken']).toEqual(t['surface-body']);
+	});
+
+	test(`D33 ${scheme}: a deep that can't carry white text falls back to the Warm ink deep`, async ({ page }) => {
+		await open(page, sc('themeguard'), scheme);
+		const t = await tokens(page, ['deep', 'on-deep', 'on-deep-muted']);
+		expect(hexOf(t.deep)).toBe(scheme === 'light' ? '#1E1C18' : '#302D28');
+		expect(ratio(t['on-deep-muted'], t.deep)).toBeGreaterThanOrEqual(TEXT);
+	});
+}
+
+test('the tab: 62 × 56, flare yellow with the 1.5px ink edge, docked with no edge on the screen side', async ({ page }) => {
 	await page.goto(`/?s=${sc('tablook')}`);
 	await expect(launcher(page)).toBeVisible();
 	await page.mouse.move(0, 0);
@@ -110,7 +156,7 @@ test('the tab: 62 × 56, flare yellow with the 1.5px midnight edge, docked with 
 		const w = (v: string) => (parseFloat(v) >= 1 ? 'edge' : v);
 		return { bg: cs.backgroundColor, edge: [cs.borderTopColor, w(cs.borderTopWidth), w(cs.borderLeftWidth), cs.borderRightWidth], radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius], h: r.height, right: Math.round(innerWidth - r.right) };
 	});
-	expect(look).toEqual({ bg: 'rgb(255, 197, 49)', edge: ['rgb(20, 27, 60)', 'edge', 'edge', '0px'], radius: ['28px', '0px'], h: 56, right: 0 });
+	expect(look).toEqual({ bg: 'rgb(255, 197, 49)', edge: ['rgb(30, 28, 24)', 'edge', 'edge', '0px'], radius: ['28px', '0px'], h: 56, right: 0 });
 });
 
 test('a stored theme is ignored: no data-theme, the Soft tab inline and after /config, no REST call before use', async ({ page, request }) => {
