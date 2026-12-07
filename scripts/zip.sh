@@ -46,6 +46,14 @@ mkdir -p "$STAGE/flareo/build"
 cp -R build/admin "$STAGE/flareo/build/admin"
 # 1.1 PR 4c: the waiting-requests notice and the profile's connected apps.
 if [[ -f build/admin-core/core-ui.js ]]; then cp -R build/admin-core "$STAGE/flareo/build/admin-core"; fi
+# D36: the Skills and Rules tabs are a lazy chunk admin.js loads from build/admin-skills; without it both tabs fail.
+if [[ -d apps/admin/src/skills ]]; then
+	if [[ ! -f build/admin-skills/skills.js || ! -f build/admin-skills/skills.css ]]; then
+		echo "Error: build/admin-skills is missing (the Skills and Rules tabs). Run npm run build." >&2
+		exit 1
+	fi
+	cp -R build/admin-skills "$STAGE/flareo/build/admin-skills"
+fi
 cp build/version.txt "$STAGE/flareo/build/version.txt"
 if [[ -f build/widget/widget.js ]]; then
 	cp -R build/widget "$STAGE/flareo/build/widget"

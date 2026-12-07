@@ -7029,7 +7029,9 @@ msgstr ""
 msgid "The settings did not load: %s"
 msgstr ""
 
+#. translators: %s: a feature name such as "AI Chatbot".
 #: build/admin/admin.js:9068
+#: build/admin/admin.js:11941
 msgid "%s is on."
 msgstr ""
 
