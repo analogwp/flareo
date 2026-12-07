@@ -156,7 +156,7 @@ With Read and Edit access, an app can do anything the WordPress user who connect
 
 = What are Skills and Rules? =
 
-Skills are short how-to guides in Markdown, like "Write and publish a post". Your AI app sees each skill's name and when to use it, and loads the full guide only when a job calls for it. Rules are short instructions that every connected app gets every time, such as "Save new posts as drafts" or your tone of voice. Add them in Flareo AI → Context → Skills and Rules. The chatbot can use them too, if you turn on "Follow Rules" or "Use Skills" in its settings (both off by default).
+Skills are short how-to guides in Markdown, like "Write and publish a post". Your AI app sees each skill's name and when to use it, and loads the full guide only when a job calls for it. Rules are short instructions that every connected app gets every time, such as "Save new posts as drafts" or your tone of voice. Add them in Flareo AI → Context → Skills and Rules. The chatbot can use them too, if you turn on "Follow Rules" or "Use Skills" in its settings (both off by default). Deleting one in Context is permanent; if an AI app deletes one, you can undo it from the change log.
 
 = Can my AI app work on SEO? =
 
