@@ -2,6 +2,12 @@
 
 Flareo AI's history starts here. Flareo 0.5.0 and earlier were a different plugin (confetti effects); their code is in this repository's git history.
 
+## 1.1.1 (2026-12-07)
+
+- Change log times now show correctly in every time zone. The server sent UTC times without a zone (`mysql_to_rfc3339()`), so a browser read them as local time, and "edited again" said "5 hours ago" in IST for a fresh edit. MCP abilities now return post, comment, media and user times as ISO 8601 with `Z`; an unscheduled draft's date is empty (#137).
+- The consent screen's checkboxes and links use Warm ink (#137).
+- The change log shows a word-level diff with a little context, not the first 280 characters of each side (#137).
+
 ## 1.1.0 (2026-12-07)
 
 **Core and modules**
