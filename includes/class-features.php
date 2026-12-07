@@ -191,6 +191,32 @@ final class Features {
 	}
 
 	/**
+	 * Why this site's code keeps a module off, for the off page (D37): the site's own text from the
+	 * `p21_flareo_feature_off_reason` filter ( $reason, $module ), plain text, up to 200 characters. '' when none.
+	 *
+	 * @param string $module Module.
+	 */
+	public static function forced_reason( string $module ): string {
+		$reason = Hooks::filter( 'feature_off_reason', '', $module );
+		$reason = is_string( $reason ) ? trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $reason ) ) ) : '';
+		return mb_substr( $reason, 0, 200 );
+	}
+
+	/**
+	 * A module's name, translated (the off page and its notices).
+	 *
+	 * @param string $module Module.
+	 */
+	public static function label( string $module ): string {
+		$labels = array(
+			'mcp'       => __( 'MCP Server', 'flareo' ),
+			'chatbot'   => __( 'AI Chatbot', 'flareo' ),
+			'assistant' => __( 'AI Admin Assistant', 'flareo' ),
+		);
+		return $labels[ $module ] ?? __( 'Flareo AI', 'flareo' );
+	}
+
+	/**
 	 * Whether a module is on.
 	 *
 	 * @param string $module mcp|chatbot|assistant.
@@ -361,25 +387,56 @@ final class Features {
 		return new \WP_REST_Response( self::all() );
 	}
 
+	/** The off page's failed "Turn on" message, per user, for one minute (D37). */
+	public const OFF_ERROR = 'p21_flareo_off_error_';
+
 	/**
-	 * The off-state page's "Turn on" (admin-post.php, nonce and manage_options), then back to the page.
+	 * The off-state page's "Turn on" (admin-post.php, nonce and manage_options), then back to the page:
+	 * with &flareo_on={module} when it worked (the app's toast), or &flareo_off_error={module} and the
+	 * message in a short-lived transient when it didn't (D37: the off page's danger notice, no bare wp_die()).
 	 */
 	public static function admin_post(): void {
-		$module = isset( $_POST['module'] ) && is_string( $_POST['module'] ) ? sanitize_key( wp_unslash( $_POST['module'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked next, against this module.
-		check_admin_referer( self::ACTION . '_' . $module );
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change Flareo AI features.', 'flareo' ), '', array( 'response' => 403 ) );
-		}
-		$result = self::set( $module, true );
-		if ( is_wp_error( $result ) ) {
-			$data = (array) $result->get_error_data();
-			wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => (int) ( $data['status'] ?? 400 ) ) );
-		}
-		$back = isset( $_POST['back'] ) && is_string( $_POST['back'] ) ? sanitize_key( wp_unslash( $_POST['back'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Where to go back to and which module; the nonce is checked next, before any change.
+		$module = isset( $_POST['module'] ) && is_string( $_POST['module'] ) ? sanitize_key( wp_unslash( $_POST['module'] ) ) : '';
+		$back   = isset( $_POST['back'] ) && is_string( $_POST['back'] ) ? sanitize_key( wp_unslash( $_POST['back'] ) ) : '';
+		$tab    = isset( $_POST['tab'] ) && is_string( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : '';
+		$nonce  = isset( $_POST['_wpnonce'] ) && is_string( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		if ( ! in_array( $back, Admin\Admin_Page::slugs(), true ) ) {
 			$back = Admin\Admin_Page::SLUG;
 		}
-		wp_safe_redirect( Admin\Admin_Page::url( $back ) );
+		$tab = in_array( $tab, Admin\Admin_Page::TABS, true ) ? $tab : '';
+		if ( ! isset( self::DEFAULTS[ $module ] ) ) {
+			$module = '';
+		}
+		if ( '' === $module || ! wp_verify_nonce( $nonce, self::ACTION . '_' . $module ) ) {
+			$result = new \WP_Error( 'expired', __( 'The link you followed has expired.' ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- WordPress's own string.
+		} elseif ( ! current_user_can( 'manage_options' ) ) {
+			$result = new \WP_Error( 'forbidden', __( 'Sorry, you are not allowed to change Flareo AI features.', 'flareo' ) );
+		} else {
+			$result = self::set( $module, true );
+		}
+		if ( is_wp_error( $result ) ) {
+			if ( '' !== $module ) { // An unknown module has no off page to read it.
+				set_transient( self::OFF_ERROR . get_current_user_id(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			}
+			wp_safe_redirect( Admin\Admin_Page::url( $back, $tab, array( 'flareo_off_error' => '' === $module ? 'unknown' : $module ) ) );
+			exit;
+		}
+		wp_safe_redirect( Admin\Admin_Page::url( $back, $tab, array( 'flareo_on' => $module ) ) );
 		exit;
+	}
+
+	/**
+	 * The failed "Turn on" message for this user, once (the off page reads it after the redirect).
+	 */
+	public static function take_off_error(): string {
+		$key     = self::OFF_ERROR . get_current_user_id();
+		$message = get_transient( $key );
+		if ( false === $message ) {
+			return '';
+		}
+		delete_transient( $key );
+		return is_string( $message ) ? $message : '';
 	}
 }

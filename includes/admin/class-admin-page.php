@@ -287,31 +287,146 @@ final class Admin_Page {
 		self::frame_script();
 	}
 
+	/** The module icons of Settings → Features (PluginSettingsScreen ICONS), inline: the off page loads no sprite. */
+	private const OFF_ICONS = array(
+		'chatbot'   => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg>',
+		'mcp'       => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6a9.3 9.3 0 0 0 1.516 -.546c.911 -.438 1.494 -1.015 1.937 -1.932c.207 -.428 .382 -.928 .547 -1.522c.165 .595 .34 1.095 .547 1.521c.443 .918 1.026 1.495 1.937 1.933c.426 .205 .925 .38 1.516 .546a9.3 9.3 0 0 0 -1.516 .547c-.911 .438 -1.494 1.015 -1.937 1.932a9 9 0 0 0 -.547 1.521c-.165 -.594 -.34 -1.095 -.547 -1.521c-.443 -.918 -1.026 -1.494 -1.937 -1.932a9 9 0 0 0 -1.516 -.547"/><path d="M3 14a21 21 0 0 0 1.652 -.532c2.542 -.953 3.853 -2.238 4.816 -4.806a20 20 0 0 0 .532 -1.662a20 20 0 0 0 .532 1.662c.963 2.567 2.275 3.853 4.816 4.806q .75 .28 1.652 .532a21 21 0 0 0 -1.652 .532c-2.542 .953 -3.854 2.238 -4.816 4.806a20 20 0 0 0 -.532 1.662a20 20 0 0 0 -.532 -1.662c-.963 -2.568 -2.275 -3.853 -4.816 -4.806a21 21 0 0 0 -1.652 -.532"/></g></svg>',
+		'assistant' => '<svg class="icon" viewBox="0 0 128 128" aria-hidden="true"><g fill="currentColor" transform="translate(-4.5 4.5)"><path d="M94 70A36 36 0 1 1 22 70A36 36 0 1 1 94 70Z"/><path d="M58 13A57 57 0 0 1 115 70A7 7 0 0 1 101 70A43 43 0 0 0 58 27A7 7 0 0 1 58 13Z"/></g></svg>',
+	);
+
 	/**
-	 * The off-state page (D11), drawn by Core with none of the module's code: what is kept, and "Turn on"
-	 * for those who may. DSGN's design replaces the markup; the form stays.
+	 * A module's tabs on its off page: id → [ tab name, heading, lead, needs manage_options ]. The current
+	 * tab is the request's (AI Chatbot: settings|knowledge|conversations).
+	 *
+	 * @param string $module Module.
+	 * @param string $label  Its name.
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: bool}>
+	 */
+	private static function off_tabs( string $module, string $label ): array {
+		if ( 'chatbot' === $module ) {
+			return array(
+				'settings'      => array( __( 'Settings', 'flareo' ), __( 'Settings', 'flareo' ), __( 'The chat box on your site: a chatbot that answers from your content, and your team for the rest.', 'flareo' ), true ),
+				'knowledge'     => array( __( 'Knowledge', 'flareo' ), __( 'Knowledge', 'flareo' ), __( 'Notes the chatbot reads before it answers: prices, policies, how-tos. Write them in Markdown, or import .md files.', 'flareo' ), true ),
+				'conversations' => array( __( 'Conversations', 'flareo' ), __( 'Conversations', 'flareo' ), __( 'Read-only transcripts.', 'flareo' ), false ),
+			);
+		}
+		return array( 'settings' => array( $label, $label, '', false ) );
+	}
+
+	/**
+	 * What a module keeps while it's off (SMM 18 §3).
+	 *
+	 * @param string $module Module.
+	 */
+	private static function off_kept( string $module ): string {
+		switch ( $module ) {
+			case 'chatbot':
+				return __( 'The chat box is hidden from every visitor and none of its code runs. Your settings, knowledge and conversations are kept, so it comes back as it was.', 'flareo' );
+			case 'mcp':
+				return __( 'No AI app can reach this site, and the MCP server doesn’t exist until you turn it back on. Your connected apps and change log are kept. Apps you didn’t revoke reconnect when it’s back on.', 'flareo' );
+		}
+		return __( 'Its code is not running on your site. Its settings and data are kept, so it comes back as it was.', 'flareo' );
+	}
+
+	/**
+	 * The Flareo AI top bar, as the app draws it. Escaped.
+	 *
+	 * @param bool $toggle With the (inert) light/dark switcher the app replaces; not on the off page, which has no app.
+	 */
+	private static function topbar( bool $toggle = true ): string {
+		$icon = Bot_Icon::header_icon();
+		return '<header class="plugin__topbar"><h1 class="plugin__brand"><span class="cluster">'
+			. ( '' !== (string) $icon['url'] ? '<img class="brand-mark brand-mark--face" src="' . esc_url( (string) $icon['url'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
+			. esc_html__( 'Flareo AI', 'flareo' ) . '</span></h1>'
+			// The light/dark switcher as the app draws it (moon in light, sun in dark, by data-theme), inert until the app
+			// replaces the frame: no header jump, and the right icon on the first paint.
+			. ( $toggle
+				? '<div class="plugin__topbar-actions"><span class="plugin__theme-toggle" aria-hidden="true">'
+				. '<span class="theme-toggle__icon theme-toggle__icon--moon"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></svg></span>'
+				. '<span class="theme-toggle__icon theme-toggle__icon--sun"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></g></svg></span>'
+				. '</span></div>'
+				: '' )
+			. '</header>';
+	}
+
+	/**
+	 * The off-state page (D11, D37): Core draws it with none of the module's code and no app script, in the
+	 * plugin's own frame (the header, the module's tabs marked Off, the tab's heading, one gate card), as
+	 * McpOff draws MCP Server's. States: can turn on (a form post), can't manage, forced off (the site's
+	 * reason, no button), and a failed turn-on (the danger notice after the redirect). admin.css only.
 	 *
 	 * @param string $module The module that is off.
 	 * @param string $label  Its name, translated.
 	 * @param string $page   The page to come back to.
 	 */
 	public static function render_off( string $module, string $label, string $page ): void {
-		echo '<div class="wrap flareo-off" data-module="' . esc_attr( $module ) . '">';
-		/* translators: %s: a feature name such as "AI Chatbot". */
-		echo '<h1>' . esc_html( sprintf( __( '%s is turned off', 'flareo' ), $label ) ) . '</h1>';
-		echo '<p>' . esc_html__( 'Its code is not running on your site. Its settings and data are kept, so it comes back as it was.', 'flareo' ) . '</p>';
-		if ( Features::forced_off( $module ) ) {
-			echo '<p>' . esc_html__( 'This site\'s configuration keeps it off (the p21_flareo_features filter or the P21_FLAREO_DISABLE_MODULES constant), so it can\'t be turned on here. Ask whoever manages the site\'s code.', 'flareo' ) . '</p>';
-		} elseif ( current_user_can( 'manage_options' ) ) {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			wp_nonce_field( Features::ACTION . '_' . $module );
-			echo '<input type="hidden" name="action" value="' . esc_attr( Features::ACTION ) . '" />';
-			echo '<input type="hidden" name="module" value="' . esc_attr( $module ) . '" />';
-			echo '<input type="hidden" name="back" value="' . esc_attr( $page ) . '" />';
-			echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Turn on', 'flareo' ) . '</button></p>';
-			echo '</form>';
+		$tabs    = self::off_tabs( $module, $label );
+		$current = 'chatbot' === $module ? self::screen() : 'settings';
+		$current = isset( $tabs[ $current ] ) ? $current : (string) array_key_first( $tabs );
+		$manage  = current_user_can( 'manage_options' );
+		$forced  = Features::forced_off( $module );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only says which module's notice to show; the message is this user's own transient.
+		$asked  = isset( $_GET['flareo_off_error'] ) && is_string( $_GET['flareo_off_error'] ) ? sanitize_key( wp_unslash( $_GET['flareo_off_error'] ) ) : '';
+		$failed = $manage && ! $forced && $asked === $module ? Features::take_off_error() : '';
+
+		$nav = '';
+		if ( count( $tabs ) > 1 ) {
+			foreach ( $tabs as $id => $tab ) {
+				if ( $tab[3] && ! $manage ) {
+					continue; // As today: a tab this user can't open isn't offered.
+				}
+				$here = $id === $current;
+				$nav .= '<a class="tabs__tab' . ( $here ? ' tabs__tab--current' : '' ) . '" href="' . esc_url( self::url( $page, 'settings' === $id ? '' : $id ) ) . '"' . ( $here ? ' aria-current="page"' : '' ) . '>'
+					. esc_html( $tab[0] ) . '<span class="tabs__off">' . esc_html__( 'Off', 'flareo' ) . '</span></a>';
+			}
+			$nav = '<nav class="tabs tabs--nav plugin__pagenav" aria-label="' . esc_attr( $label ) . '">' . $nav . '</nav>';
 		}
-		echo '</div>';
+		$head = '<header class="page-header"><h2 class="page-header__title">' . esc_html( $tabs[ $current ][1] ) . '</h2>'
+			. ( '' !== $tabs[ $current ][2] ? '<p class="page-header__lead">' . esc_html( $tabs[ $current ][2] ) . '</p>' : '' ) . '</header>';
+
+		if ( $forced ) {
+			$action = '';
+		} elseif ( $manage ) {
+			/* translators: %s: a feature name such as "AI Chatbot". */
+			$action = '<button type="submit" form="flareo-turn-on" class="button button--primary">' . esc_html( sprintf( __( 'Turn on %s', 'flareo' ), $label ) ) . '</button>';
+		} else {
+			$action = '<p class="setting__note">' . esc_html__( 'Ask an administrator to turn it on.', 'flareo' ) . '</p>';
+		}
+		$notice = '';
+		if ( $forced ) {
+			$reason = Features::forced_reason( $module );
+			$notice = '<div class="notice notice--warning" role="note"><p>' . esc_html(
+				'' !== $reason
+					/* translators: 1: a feature name such as "AI Chatbot", 2: the site's own reason. */
+					? sprintf( __( 'This site\'s setup keeps %1$s off: %2$s', 'flareo' ), $label, $reason )
+					/* translators: %s: a feature name such as "AI Chatbot". */
+					: sprintf( __( 'This site\'s setup keeps %s off. Ask your developer or host.', 'flareo' ), $label )
+			) . '</p></div>';
+		} elseif ( '' !== $failed ) {
+			/* translators: %s: a feature name such as "AI Chatbot". */
+			$notice = '<div class="notice notice--danger" role="alert"><p>' . esc_html( sprintf( __( 'Couldn\'t turn on %s. It\'s still off. Try again.', 'flareo' ), $label ) ) . ' ' . esc_html( $failed ) . '</p></div>';
+		}
+		$form = '';
+		if ( ! $forced && $manage ) {
+			$form = '<form id="flareo-turn-on" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" hidden>'
+				. wp_nonce_field( Features::ACTION . '_' . $module, '_wpnonce', true, false )
+				. '<input type="hidden" name="action" value="' . esc_attr( Features::ACTION ) . '" />'
+				. '<input type="hidden" name="module" value="' . esc_attr( $module ) . '" />'
+				. '<input type="hidden" name="back" value="' . esc_attr( $page ) . '" />'
+				. '<input type="hidden" name="tab" value="' . esc_attr( 'settings' === $current ? '' : $current ) . '" />'
+				. '</form>';
+		}
+		/* translators: %s: a feature name such as "AI Chatbot". */
+		$title = sprintf( __( '%s is turned off', 'flareo' ), $label );
+		$card  = '<section class="card" aria-labelledby="flareo-off-title"><div class="card__body stack"><div class="gate" data-module="' . esc_attr( $module ) . '">'
+			. '<span class="gate__tile choice__icon" aria-hidden="true">' . ( self::OFF_ICONS[ $module ] ?? '' ) . '</span>'
+			. '<div><h3 class="gate__title" id="flareo-off-title">' . esc_html( $title ) . '</h3><p class="gate__desc">' . esc_html( self::off_kept( $module ) ) . '</p></div>'
+			. $action . '</div>' . $form . $notice . '</div></section>';
+
+		echo '<div class="wrap"><hr class="wp-header-end"><div id="flareo-admin" data-screen="off" data-module="' . esc_attr( $module ) . '"><div class="flareo-admin">' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			. self::topbar( false ) . $nav . '<div class="plugin__body">' . $head . $card . '</div></div></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		// The owner's light/dark choice (the app saves it), so a dark-mode owner gets dark. No app, so no switcher.
+		wp_print_inline_script_tag( '(function(){var s=document.querySelector("#flareo-admin .flareo-admin");if(!s)return;var t="light";try{if(localStorage.getItem("flareo-admin-theme")==="dark")t="dark";}catch(e){}s.setAttribute("data-theme",t);})();', array( 'id' => 'flareo-admin-theme' ) );
 	}
 
 	/**
@@ -389,17 +504,8 @@ final class Admin_Page {
 				? '<div class="skeleton" role="status" aria-label="' . esc_attr( $label ) . '">' . $out . '</div>'
 				: '<div class="skeleton">' . $out . '</div>';
 		};
-		$icon   = Bot_Icon::header_icon();
-		$header = '<header class="plugin__topbar"><h1 class="plugin__brand"><span class="cluster">'
-			. ( '' !== (string) $icon['url'] ? '<img class="brand-mark brand-mark--face" src="' . esc_url( (string) $icon['url'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
-			. esc_html__( 'Flareo AI', 'flareo' ) . '</span></h1>'
-			// The light/dark switcher as the app draws it (moon in light, sun in dark, by data-theme), inert until the app
-			// replaces the frame: no header jump, and the right icon on the first paint.
-			. '<div class="plugin__topbar-actions"><span class="plugin__theme-toggle" aria-hidden="true">'
-			. '<span class="theme-toggle__icon theme-toggle__icon--moon"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></svg></span>'
-			. '<span class="theme-toggle__icon theme-toggle__icon--sun"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></g></svg></span>'
-			. '</span></div></header>';
-		$title = static fn( string $text, string $lead ): string => '<div class="card__header"><header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header></div>';
+		$header = self::topbar();
+		$title  = static fn( string $text, string $lead ): string => '<div class="card__header"><header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header></div>';
 		// D25: a tab's own heading above its cards, as McpScreen and ContextScreen draw it.
 		$head = static fn( string $text, string $lead ): string => '<header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header>';
 
@@ -616,8 +722,11 @@ final class Admin_Page {
 			$tab    = self::mcp_tab();
 		} elseif ( ( self::$screens['chatbot'] ?? '' ) === $hook && Features::loaded( 'chatbot' ) ) {
 			$screen = self::screen();
+		} elseif ( ( self::$screens['chatbot'] ?? '' ) === $hook ) {
+			self::enqueue_style(); // D37: the off page is styled, with no app script (D11: none of the module's code).
+			return;
 		} else {
-			return; // No app here; the chatbot's off-state page needs no assets.
+			return; // No app here.
 		}
 		$chatbot = Features::loaded( 'chatbot' );
 		$js      = P21_FLAREO_DIR . '/build/admin/admin.js';
@@ -680,6 +789,13 @@ final class Admin_Page {
 			) . ';',
 			'before'
 		);
+		self::enqueue_style();
+	}
+
+	/**
+	 * The admin app's stylesheet (every plugin screen, and alone on an off page).
+	 */
+	private static function enqueue_style(): void {
 		$css = P21_FLAREO_DIR . '/build/admin/admin.css';
 		if ( is_readable( $css ) ) {
 			wp_enqueue_style( 'flareo-admin', plugins_url( 'build/admin/admin.css', P21_FLAREO_FILE ), array(), (string) filemtime( $css ) );
