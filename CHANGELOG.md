@@ -38,7 +38,7 @@ Flareo AI's history starts here. Flareo 0.5.0 and earlier were a different plugi
 - Providers are rows with Add provider, keep their last connection test, and show their own marks (D27, D28; #111, #114, #128).
 
 **Skills and Rules (D36, #129, #131)**
-- Skills are Markdown how-to guides, with 5 built-in starter skills that turn on or off. Rules are always-on instructions (up to 6,000 characters in total).
+- Skills are Markdown how-to guides, with 5 built-in starter skills that turn on or off. Rules are always-on instructions; the rules that are on total up to 6,000 characters.
 - Both are listed in MCP get-started and managed through 9 abilities with undo.
 - The chatbot can follow the rules and use the skills (both off by default).
 - They're removed on uninstall only with "Delete all data".
