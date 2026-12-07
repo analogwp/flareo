@@ -424,7 +424,7 @@ final class Admin_Page {
 			. $action . '</div>' . $form . $notice . '</div></section>';
 
 		echo '<div class="wrap"><hr class="wp-header-end"><div id="flareo-admin" data-screen="off" data-module="' . esc_attr( $module ) . '"><div class="flareo-admin">' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-			. self::topbar( false ) . $nav . '<div class="plugin__body plugin__body--full">' . $head . $card . '</div></div></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			. self::topbar( false ) . $nav . '<div class="plugin__body">' . $head . $card . '</div></div></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		// The owner's light/dark choice (the app saves it), so a dark-mode owner gets dark. No app, so no switcher.
 		wp_print_inline_script_tag( '(function(){var s=document.querySelector("#flareo-admin .flareo-admin");if(!s)return;var t="light";try{if(localStorage.getItem("flareo-admin-theme")==="dark")t="dark";}catch(e){}s.setAttribute("data-theme",t);})();', array( 'id' => 'flareo-admin-theme' ) );
 	}

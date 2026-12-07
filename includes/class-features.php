@@ -417,7 +417,9 @@ final class Features {
 			$result = self::set( $module, true );
 		}
 		if ( is_wp_error( $result ) ) {
-			set_transient( self::OFF_ERROR . get_current_user_id(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			if ( '' !== $module ) { // An unknown module has no off page to read it.
+				set_transient( self::OFF_ERROR . get_current_user_id(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			}
 			wp_safe_redirect( Admin\Admin_Page::url( $back, $tab, array( 'flareo_off_error' => '' === $module ? 'unknown' : $module ) ) );
 			exit;
 		}
