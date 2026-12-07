@@ -197,12 +197,11 @@ final class Skills {
 	public static function posts(): array {
 		$posts = get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => array( 'publish', 'draft' ),
-				'numberposts'      => self::MAX_SKILLS * 2,
-				'orderby'          => 'title',
-				'order'            => 'ASC',
-				'suppress_filters' => true,
+				'post_type'   => self::POST_TYPE,
+				'post_status' => array( 'publish', 'draft' ),
+				'numberposts' => self::MAX_SKILLS * 2,
+				'orderby'     => 'title',
+				'order'       => 'ASC',
 			)
 		);
 		usort( $posts, static fn( \WP_Post $a, \WP_Post $b ): int => array( ! self::is_builtin( $a ), strtolower( $a->post_title ) ) <=> array( ! self::is_builtin( $b ), strtolower( $b->post_title ) ) );
@@ -261,11 +260,10 @@ final class Skills {
 		}
 		$posts = get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => array( 'publish', 'draft' ),
-				'name'             => $slug,
-				'numberposts'      => 1,
-				'suppress_filters' => true,
+				'post_type'   => self::POST_TYPE,
+				'post_status' => array( 'publish', 'draft' ),
+				'name'        => $slug,
+				'numberposts' => 1,
 			)
 		);
 		return $posts ? $posts[0] : null;
