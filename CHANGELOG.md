@@ -2,6 +2,54 @@
 
 Flareo AI's history starts here. Flareo 0.5.0 and earlier were a different plugin (confetti effects); their code is in this repository's git history.
 
+## 1.1.0 (2026-12-07)
+
+**Core and modules**
+- MCP Server and AI Chatbot are modules that can be turned off in Flareo AI → Settings. A module that's off loads none of its code (D11, #78).
+- Its off page uses the plugin's own frame. A failed "Turn on" returns there with a notice instead of a bare error page, and a successful one says "{label} is on." (D37, #132, #133).
+- A setup wizard runs after activation (#84).
+
+**Admin**
+- A new menu: Connections (MCP Server, API Providers, Change log), Context (Abilities, Skills, Rules), AI Chatbot (Settings, Knowledge, Conversations) and Settings. Old links redirect (D10, D15, D19; #80, #91, #98).
+- Each tab owns its heading (D25, #107–#109).
+- A shared Select (D16, #102).
+- The save bar stays visible (D34, #123, #127).
+- Toasts v2 (#117).
+- Palette v3 "Warm ink", with no navy left (D29, #113, #115). The chat box uses Warm ink too, and Look gets "Reset to default". Saved 1.0 default colours move to the new ones (D33, #124, #125, #130).
+
+**MCP Server (on the MCP Adapter plugin)**
+- Approve each AI app, with Read, Edit or both. Apps act as the connecting user. Every change is logged and most can be undone. Secrets are masked (#82, #85, #97, #99).
+- 4 tools reach every Flareo ability:
+  - posts and pages;
+  - custom fields;
+  - users (D31, #122; a site admin can't remove a super admin, #126);
+  - media, terms, menus, comments, settings, plugins and themes (#86);
+  - WooCommerce products (#93);
+  - the chatbot's own abilities (#94).
+- Other plugins' abilities, per plugin (#88, #90).
+- The SEO abilities and SEO head output are removed (D32, #121).
+- One Connect picker with app logos (D26, #112).
+- A one-time notice for 1.0.x upgraders (#105).
+- A connection check in Site Health and WP-CLI (#85).
+
+**API Providers**
+- One provider store for every feature, so 1.0 keys move over (D8, #79, #81, #89).
+- Each OpenAI-compatible service is its own provider, and Custom can be added several times (D30, #118, #120).
+- Providers are rows with Add provider, keep their last connection test, and show their own marks (D27, D28; #111, #114, #128).
+
+**Skills and Rules (D36, #129, #131)**
+- Skills are Markdown how-to guides, with 5 built-in starter skills that turn on or off. Rules are always-on instructions (up to 6,000 characters in total).
+- Both are listed in MCP get-started and managed through 9 abilities with undo.
+- The chatbot can follow the rules and use the skills (both off by default).
+- They're removed on uninstall only with "Delete all data".
+
+**Fixes**
+- The consent screen reads `REQUEST_METHOD` unslashed and sanitized (#104).
+- The Freemius notice no longer covers the top bar (#83).
+- The zip ships the Skills and Rules chunk (#134).
+
+**Readme:** the new name "Flareo AI – MCP Server & AI Chatbot with Claude, ChatGPT & other AI Agents", the 1.1 text (D35; #106, #110) and the release-day ChatGPT and Claude lines.
+
 ## 1.0.1 (2026-12-06)
 
 - Opt-in: Freemius's standard opt-in screen and text are back; the custom text is removed (owner). The F1 return-link guard, the 7-day pending state, the notices only on Flareo screens and Skip are unchanged. (#74)
