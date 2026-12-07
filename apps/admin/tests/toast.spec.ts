@@ -36,14 +36,18 @@ const checkPlace = async ( p: Page ) => {
 				document.body.classList.toggle( 'wp-responsive-open', s === 'expanded' && Number( w ) <= 782 );
 			}, [ state, String( width ) ] );
 			await settled( t );
-			const b = ( await t.boundingBox() )!;
 			const where = `${ width } px, menu ${ state }`;
 			// D34: on a screen with the save bar, toasts sit 16 px above it (and above the preview launcher, if any).
-			const bar = ( await p.locator( '.save-bar' ).count() ) ? await p.locator( '.save-bar' ).boundingBox() : null;
-			const clear = bar ? await p.locator( '.flareo-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).getPropertyValue( '--preview-clear-block' ) ) || 0 ) : 0;
-			const bottom = bar ? bar.height + clear + 16 : gap;
+			// Measured together and polled: the bar and the launcher clearance can still be moving after a resize.
+			const measure = async () => {
+				const box = ( await t.boundingBox() )!;
+				const sb = ( await p.locator( '.save-bar' ).count() ) ? await p.locator( '.save-bar' ).boundingBox() : null;
+				const cl = sb ? await p.locator( '.flareo-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).getPropertyValue( '--preview-clear-block' ) ) || 0 ) : 0;
+				return { box, sb, off: Math.abs( height - ( box.y + box.height ) - ( sb ? sb.height + cl + 16 : gap ) ) };
+			};
+			await expect.poll( async () => ( await measure() ).off, { message: `bottom inset at ${ where }`, timeout: 2000 } ).toBeLessThanOrEqual( 2 );
+			const { box: b, sb: bar } = await measure();
 			expect( Math.abs( width - ( b.x + b.width ) - gap ), `end inset at ${ where }` ).toBeLessThanOrEqual( 2 );
-			expect( Math.abs( height - ( b.y + b.height ) - bottom ), `bottom inset at ${ where }` ).toBeLessThanOrEqual( 2 );
 			if ( bar ) expect( bar.y - ( b.y + b.height ), `above the save bar at ${ where }` ).toBeGreaterThanOrEqual( 16 );
 			if ( width <= 600 ) expect( Math.abs( b.x - 16 ), `start inset at ${ where }` ).toBeLessThanOrEqual( 2 );
 			const menu = await p.locator( '#adminmenuwrap' ).boundingBox();
