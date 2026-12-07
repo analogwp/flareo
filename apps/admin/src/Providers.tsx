@@ -3,7 +3,7 @@
  * (ProvidersScreen); a feature only points at one of them. `ProviderPicker` lists the providers that are set up,
  * then that provider's models, and never renders a key field. AI Chatbot uses it now, the Admin Assistant in 1.2.
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactElement } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
 import { adminPage, errorText, get, providersUrl } from './api';
 import type { NativeId, ProviderId, ProviderInfo, ProviderModel, Settings, SettingsResponse } from './types';
@@ -50,6 +50,15 @@ export const ADD_HINT: Record< string, string > = {
 
 /** D30: every provider in the server's order, then Custom (the Add list and the setup wizard). */
 export const PROVIDER_ORDER = [ 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ] as const;
+
+/** D26 addendum: each provider's mark, a file in assets/providers/ (no JS cost). Unknown and custom-* ids use the Custom mark. */
+const MARKS = [ 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ];
+let markRoot: string | undefined;
+export function ProviderMark( { id }: { id: string } ) {
+	markRoot ??= document.querySelector< HTMLScriptElement >( 'script[src*="/build/admin/admin.js"]' )?.src.replace( /\/build\/admin\/admin\.js.*$/, '/assets/providers/' ) ?? '';
+	const key = MARKS.includes( id ) ? id : 'custom';
+	return <span className={ `pmark pmark--${ key }` } aria-hidden="true" style={ markRoot ? ( { '--pmark': `url("${ markRoot }${ key }.svg")` } as CSSProperties ) : undefined } />;
+}
 
 export const labelOf = ( p: Pick< ProviderInfo, 'id' | 'label' > ) => ( p.id.startsWith( 'custom-' ) ? p.label : PROVIDER_LABELS[ p.id ] ?? p.label );
 

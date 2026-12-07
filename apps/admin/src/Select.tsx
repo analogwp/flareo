@@ -23,6 +23,8 @@ export interface SelectOption {
 	/** A sub-row, indented under the option before it (Context → Abilities: one plugin under Other plugins). */
 	sub?: boolean;
 	disabled?: boolean;
+	/** A decorative mark before the label (the Add provider list). */
+	icon?: ReactNode;
 }
 
 interface Props {
@@ -408,6 +410,7 @@ export function Select( { id, value, options: given, onChange, label, ariaLabel,
 												<span className="select__label">{ /* translators: %s: a model id the user typed. */ sprintf( __( 'Use “%s”', 'flareo' ), r.value ) }</span>
 											) : (
 												<>
+													{ r.opt.icon }
 													<span className="select__text">
 														<span className="select__label">{ mark( r.opt.label, q ) }</span>
 														{ r.opt.id && r.opt.id !== r.opt.label && <span className="select__id">{ mark( r.opt.id, q ) }</span> }
