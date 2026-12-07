@@ -35,6 +35,7 @@ final class Context_Controller {
 		'Extension_Tools' => 'plugins',
 		'Woo_Tools'       => 'woo',
 		'Chatbot_Tools'   => 'chatbot',
+		'Skill_Tools'     => 'skills', // D36: "Skills & rules".
 	);
 
 	/**

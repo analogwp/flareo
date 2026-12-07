@@ -65,6 +65,7 @@ final class Tools {
 		Tools\Extension_Tools::class,
 		Tools\Woo_Tools::class,
 		Tools\Chatbot_Tools::class,
+		Tools\Skill_Tools::class, // D36.
 	);
 
 	/**

@@ -209,4 +209,17 @@ final class Mcp_Off_Test extends \WP_UnitTestCase {
 			$this->assertStringContainsString( '<h2 class="page-header__title">' . $title . '</h2>', $html, "$screen/$tab" );
 		}
 	}
+	/**
+	 * D36: skills and rules are Core: their post types and admin routes work with the MCP Server off.
+	 */
+	public function test_skills_and_rules_work_with_mcp_off(): void {
+		$this->assertTrue( post_type_exists( \P21\Flareo\Skills\Skills::POST_TYPE ) );
+		$this->assertTrue( post_type_exists( \P21\Flareo\Skills\Rules::POST_TYPE ) );
+		$request = new \WP_REST_Request( 'POST', '/p21-flareo/v1/admin/rules' );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( '{"text":"Be brief."}' );
+		$this->assertSame( 201, rest_get_server()->dispatch( $request )->get_status() );
+		$this->assertSame( array( 'Be brief.' ), \P21\Flareo\Skills\Rules::enabled() );
+		$this->assertSame( 200, rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/p21-flareo/v1/admin/skills' ) )->get_status() );
+	}
 }

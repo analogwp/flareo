@@ -48,6 +48,14 @@ final class Uninstall_Off_Test extends \WP_UnitTestCase {
 			)
 		);
 		$this->assertGreaterThan( 0, $entry );
+		$skill  = \P21\Flareo\Skills\Skills::create(
+			array(
+				'name' => 'Refunds',
+				'when' => 'When asked about refunds.',
+				'body' => 'Five days.',
+			)
+		)->ID;
+		$rule   = \P21\Flareo\Skills\Rules::create( 'Be brief.', false )->ID; // An off one too.
 		$tables = array( Schema::conversations(), Schema::messages() );
 
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -66,6 +74,8 @@ final class Uninstall_Off_Test extends \WP_UnitTestCase {
 			$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ), $table . ' is still there.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 		$this->assertNull( get_post( $entry ) );
+		$this->assertNull( get_post( $skill ), 'D36: skills go with the data' );
+		$this->assertNull( get_post( $rule ), 'D36: rules go with the data' );
 
 		$included = array_map( 'wp_normalize_path', get_included_files() );
 		foreach ( Features::FILES['chatbot'] as $file ) {

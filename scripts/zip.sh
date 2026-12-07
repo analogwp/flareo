@@ -30,7 +30,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 git archive --format=tar --prefix=flareo/ HEAD | tar -x -C "$STAGE"
 # Only these top-level entries ship (§9a); anything else committed by mistake stops the build.
-ALLOWED=" assets build CHANGELOG.md composer.json flareo.php includes languages LICENSE readme.txt THIRD-PARTY-NOTICES.txt uninstall.php vendor "
+ALLOWED=" assets build CHANGELOG.md composer.json flareo.php includes languages LICENSE readme.txt skills THIRD-PARTY-NOTICES.txt uninstall.php vendor "
 for entry in "$STAGE"/flareo/* "$STAGE"/flareo/.[!.]*; do
 	[[ -e "$entry" ]] || continue
 	name="$(basename "$entry")"

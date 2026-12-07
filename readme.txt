@@ -42,6 +42,7 @@ Flareo AI gives your AI app 4 tools that reach every Flareo ability (and other p
 * **Plugins and themes:** list, install from WordPress.org, activate and update.
 * **Users:** list, create, edit and delete users, change roles and send password reset links, with the same rules as the Users screen: no one can delete themselves or change their own role, and the last administrator is protected. Passwords are never shown or logged. Deleting a user can't be undone.
 * **Site info and health.**
+* **Skills and rules:** write how-to guides (skills) that your AI app loads before a job, and short rules (your voice, what to avoid) that every app follows. Five starter skills are included. Manage them in Flareo AI → Context, or let your app create them for you.
 * **The chatbot's knowledge:** knowledge entries, reindex, chatbot settings and conversations, when AI Chatbot is on.
 * **Other plugins' abilities:** abilities that other plugins, such as SEO plugins, register with the WordPress Abilities API. An administrator chooses which plugins to allow in Flareo AI → Context → Abilities, which also lists every Flareo ability. Flareo AI can't undo other plugins' changes.
 
@@ -152,6 +153,10 @@ Not from us. There are no credits, no daily call limit and nothing to upgrade. Y
 = Can the AI break my site? =
 
 With Read and Edit access, an app can do anything the WordPress user who connected it can do, so yes, it can make big changes. If you only want answers about your site, give the app Read access only. Your safety net: every change is logged and most can be undone, secrets are masked, and you can revoke an app with one click. Some changes can't be undone, such as deleting for good or updating a plugin, so ask your AI app to check with you first, and keep backups. You can also connect an app as a user with a lower role.
+
+= What are Skills and Rules? =
+
+Skills are short how-to guides in Markdown, like "Write and publish a post". Your AI app sees each skill's name and when to use it, and loads the full guide only when a job calls for it. Rules are short instructions that every connected app gets every time, such as "Save new posts as drafts" or your tone of voice. Add them in Flareo AI → Context → Skills and Rules. The chatbot can use them too, if you turn on "Follow Rules" or "Use Skills" in its settings (both off by default).
 
 = Can my AI app work on SEO? =
 
@@ -265,7 +270,8 @@ Chats, the change log and connected apps stay on your site, old chats and log en
 * New: API Providers (in Connections), one place for your AI keys. OpenRouter, Mistral, xAI, Perplexity, Azure OpenAI, Ollama and LM Studio are now separate providers, so you can use several at once, and you can add more than one custom OpenAI-compatible service. Your 1.0 keys move over on their own.
 * New: turn each feature on or off in Flareo AI → Settings. A feature that's off runs no code.
 * New: a setup wizard after activation.
-* Changed: a new Flareo AI menu (Connections, Context, AI Chatbot, Settings). Connections holds MCP Server, API Providers and the change log; Context lists every ability and which other plugins' abilities are allowed. Chatbot options moved to AI Chatbot, keys to Connections → API Providers, and Settings now holds only plugin-wide options (features on/off, plugin data, usage data). Knowledge and Conversations are now tabs in AI Chatbot. Old links keep working.
+* New: Skills and Rules. Skills are how-to guides your AI app loads when it needs them, with five starter skills; Rules are always-on instructions for every app. The chatbot can use both (off by default).
+* Changed: a new Flareo AI menu (Connections, Context, AI Chatbot, Settings). Connections holds MCP Server, API Providers and the change log; Context holds Abilities (every ability, and which other plugins' abilities are allowed), Skills and Rules. Chatbot options moved to AI Chatbot, keys to Connections → API Providers, and Settings now holds only plugin-wide options (features on/off, plugin data, usage data). Knowledge and Conversations are now tabs in AI Chatbot. Old links keep working.
 
 = 1.0.1 =
 * Changed: after activation you see Freemius's standard opt-in screen again. You can skip it, and nothing is sent unless you opt in.

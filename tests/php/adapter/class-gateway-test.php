@@ -365,5 +365,8 @@ final class Gateway_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( 'read', 'edit' ), Gateway::get_started()['access'] );
 		$this->assertStringNotContainsString( 'Permanent', implode( ' ', Gateway::get_started()['how_it_works'] ) . Gateway::instructions() );
 		$this->assertStringContainsString( 'get-started', Gateway::instructions() );
+		$this->assertArrayNotHasKey( 'rules', Gateway::get_started(), 'D36: nothing when there are no rules' );
+		\P21\Flareo\Skills\Rules::create( 'Never publish without asking.' );
+		$this->assertSame( array( 'Never publish without asking.' ), Gateway::get_started()['rules']['items'] );
 	}
 }
