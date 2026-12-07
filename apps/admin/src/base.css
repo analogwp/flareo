@@ -567,6 +567,7 @@ body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--
 .flareo-admin.flareo-admin .diff > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .flareo-admin.flareo-admin .diff del { background: var(--flareo-a-danger-soft); color: var(--flareo-a-danger); text-decoration: line-through 1.5px; border-radius: 4px; padding: 0 3px; }
 .flareo-admin.flareo-admin .diff ins { background: var(--flareo-a-success-soft); color: var(--flareo-a-success); text-decoration: none; font-weight: 600; border-radius: 4px; padding: 0 3px; }
+.flareo-admin.flareo-admin .diff .diff__gap { color: var(--flareo-a-ink-muted); padding: 0 2px; }
 .flareo-admin.flareo-admin .log__change { font-weight: 700; }
 .flareo-admin.flareo-admin .log__tool { display: block; margin-top: 2px; }
 .flareo-admin.flareo-admin .log__undo-none { color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); white-space: nowrap; }

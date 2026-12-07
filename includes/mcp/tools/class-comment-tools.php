@@ -117,7 +117,7 @@ final class Comment_Tools extends Group {
 			'post'    => (int) $c->comment_post_ID,
 			'parent'  => (int) $c->comment_parent,
 			'author'  => $c->comment_author,
-			'date'    => mysql_to_rfc3339( $c->comment_date_gmt ),
+			'date'    => Tools::utc( (string) $c->comment_date_gmt ),
 			'status'  => (string) wp_get_comment_status( $c ),
 			'content' => $c->comment_content,
 		);
