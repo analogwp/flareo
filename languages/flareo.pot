@@ -2048,8 +2048,6 @@ msgstr ""
 
 #: includes/mcp/tools/class-chatbot-tools.php:321
 #: includes/mcp/tools/class-woo-tools.php:411
-#: includes/skills/class-rules.php:207
-#: includes/skills/class-skills.php:379
 msgid "Give at least one field to change."
 msgstr ""
 
@@ -2920,6 +2918,8 @@ msgid "This is the site's only administrator, so their role can't change."
 msgstr ""
 
 #: includes/mcp/tools/class-user-tools.php:424
+#: includes/skills/class-rules.php:207
+#: includes/skills/class-skills.php:379
 msgid "Send at least one field to change."
 msgstr ""
 
@@ -3495,7 +3495,7 @@ msgid "WordPress couldn't delete that skill."
 msgstr ""
 
 #: includes/skills/class-skills.php:434
-msgid "Only built-in skills are duplicated. Edit this one instead."
+msgid "Only built-in skills can be duplicated. Edit this one instead."
 msgstr ""
 
 #. translators: %s: a skill name.

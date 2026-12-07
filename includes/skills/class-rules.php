@@ -204,7 +204,7 @@ final class Rules {
 	public static function update( \WP_Post $post, array $input ) {
 		$input = array_intersect_key( $input, array_flip( array( 'text', 'enabled', 'position' ) ) );
 		if ( array() === $input ) {
-			return Skills::invalid( 'bad_value', '', __( 'Give at least one field to change.', 'flareo' ) );
+			return Skills::invalid( 'bad_value', '', __( 'Send at least one field to change.', 'flareo' ) );
 		}
 		$text    = (string) $post->post_content;
 		$enabled = 'publish' === $post->post_status;

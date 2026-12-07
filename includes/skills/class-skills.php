@@ -376,7 +376,7 @@ final class Skills {
 	public static function update( \WP_Post $post, array $input ) {
 		$input = array_intersect_key( $input, array_flip( array( 'name', 'when', 'body', 'enabled' ) ) );
 		if ( array() === $input ) {
-			return self::invalid( 'bad_value', '', __( 'Give at least one field to change.', 'flareo' ) );
+			return self::invalid( 'bad_value', '', __( 'Send at least one field to change.', 'flareo' ) );
 		}
 		if ( self::is_builtin( $post ) && array_diff( array_keys( $input ), array( 'enabled' ) ) ) {
 			return self::builtin();
@@ -431,7 +431,7 @@ final class Skills {
 	 */
 	public static function duplicate( \WP_Post $post ) {
 		if ( ! self::is_builtin( $post ) ) {
-			return self::invalid( 'bad_value', '', __( 'Only built-in skills are duplicated. Edit this one instead.', 'flareo' ) );
+			return self::invalid( 'bad_value', '', __( 'Only built-in skills can be duplicated. Edit this one instead.', 'flareo' ) );
 		}
 		$names = array_map( static fn( \WP_Post $p ): string => strtolower( $p->post_title ), self::posts() );
 		$name  = '';

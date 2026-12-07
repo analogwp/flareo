@@ -35,8 +35,8 @@ MCP Server uses the free MCP Adapter plugin from WordPress.org (installed with o
 Flareo AI gives your AI app 4 tools that reach every Flareo ability (and other plugins' abilities you allow): one to get started, one to find abilities, one to read how an ability works, and one to run it. Your AI app can use every ability its access allows (Read, Edit or both) and the WordPress user who connected it is allowed to use, and every run goes through the same checks: that user's permissions, the change log, masking and rate limits. The abilities in 1.1:
 
 * **Posts, pages and custom post types:** create and publish, schedule for later, unpublish or make private, edit by replacing exact text, keep revisions, read and change custom fields (post meta), and move to the trash. A new post is saved as a draft unless your app asks to publish it. Publishing can be undone from the change log.
-* **WooCommerce products:** read, create, publish and edit products, prices, stock and descriptions. Bulk edits show a dry run first and can be undone.
-* **Media:** upload files or add an image from a web address. SVG files are cleaned first.
+* **WooCommerce products:** read and edit products, prices, stock and descriptions. Bulk edits show a dry run first and can be undone.
+* **Media:** upload files or add an image from a web address. SVG files are refused, for safety.
 * **Categories, tags, menus and comments.**
 * **Site settings:** read and change a safe list of WordPress settings, with secrets hidden.
 * **Plugins and themes:** list, install from WordPress.org, activate and update.
