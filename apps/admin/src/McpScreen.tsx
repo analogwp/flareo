@@ -1078,7 +1078,7 @@ function Diff( { before, after }: { before: unknown; after: unknown } ) {
 			// A space between a removal and its replacement, as before 1.1.1, so they don't read as one word.
 			if ( p.type === 'del' ) return <Fragment key={ i }><del>{ p.text }</del>{ pieces[ i + 1 ]?.type === 'ins' ? ' ' : '' }</Fragment>;
 			if ( p.type === 'ins' ) return <ins key={ i }>{ p.text }</ins>;
-			if ( p.type === 'gap' ) return <span key={ i } className="diff__gap" aria-hidden="true">{ p.text }</span>;
+			if ( p.type === 'gap' ) return <span key={ i } className="diff__gap">{ p.text }</span>;
 			return <Fragment key={ i }>{ p.text }</Fragment>;
 		} );
 	};
