@@ -281,6 +281,8 @@ final class Admin_Controller {
 				'mail'                 => Transport::status() + array( 'failed_handoffs' => ( new Repository() )->count_email_failed() ),
 				'ai_status'            => Answerer::unavailable_reason(),
 				'killed'               => Plugin::killed(),
+				// D36: the Follow Rules / Use Skills hint ("No rules or skills yet.").
+				'context_counts'       => \P21\Flareo\Skills\Skills::context_counts(),
 			)
 		);
 	}

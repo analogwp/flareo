@@ -231,6 +231,25 @@ final class Skills {
 	}
 
 	/**
+	 * What the Chatbot settings need for the "No rules or skills yet." hint: every saved rule (on or off),
+	 * and the owner's own skills that are on (built-ins don't count).
+	 *
+	 * @return array{rules: int, skills: int}
+	 */
+	public static function context_counts(): array {
+		$skills = 0;
+		foreach ( self::posts() as $post ) {
+			if ( 'publish' === $post->post_status && ! self::is_builtin( $post ) ) {
+				++$skills;
+			}
+		}
+		return array(
+			'rules'  => count( Rules::posts() ),
+			'skills' => $skills,
+		);
+	}
+
+	/**
 	 * A skill by slug.
 	 *
 	 * @param string $slug Slug.

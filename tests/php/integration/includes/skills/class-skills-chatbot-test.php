@@ -66,6 +66,42 @@ final class Skills_Chatbot_Test extends Integration_Test_Case {
 		$this->assertFalse( $settings['use_skills'] );
 	}
 
+	public function test_the_settings_count_every_rule_and_the_owners_enabled_skills(): void {
+		$counts = fn(): array => $this->rest( 'GET', '/admin/settings' )->get_data()['context_counts'];
+		$this->assertSame(
+			array(
+				'rules'  => 0,
+				'skills' => 0,
+			),
+			$counts(),
+			'built-ins do not count'
+		);
+		Rules::create( 'On.' );
+		Rules::create( 'Off.', false );
+		Skills::create(
+			array(
+				'name' => 'Mine',
+				'when' => 'Always.',
+				'body' => 'Steps.',
+			)
+		);
+		Skills::create(
+			array(
+				'name'    => 'Mine off',
+				'when'    => 'Never.',
+				'body'    => 'Steps.',
+				'enabled' => false,
+			)
+		);
+		$this->assertSame(
+			array(
+				'rules'  => 2,
+				'skills' => 1,
+			),
+			$counts()
+		);
+	}
+
 	public function test_follow_rules_puts_the_enabled_rules_before_the_bot_instructions(): void {
 		Rules::create( 'Call customers members.' );
 		Rules::create( 'Off rule.', false );
