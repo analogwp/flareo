@@ -21,7 +21,7 @@ type Features = Partial< Record< Module, boolean > >;
 /** A toast that outlives the reload a module switch needs (modules boot on plugins_loaded). */
 const TOAST_KEY = 'flareo-settings-toast';
 
-const NAMES: Record< Module, string > = {
+export const NAMES: Record< Module, string > = {
 	mcp: __( 'MCP Server', 'flareo' ),
 	chatbot: __( 'AI Chatbot', 'flareo' ),
 	assistant: __( 'AI Admin Assistant', 'flareo' ),
