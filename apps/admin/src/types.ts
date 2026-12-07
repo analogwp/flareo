@@ -4,8 +4,8 @@ export interface KeyStatus {
 	 *  connectors (W5): read at request time from WordPress Connectors (env → constant → option), not stored by Flareo. */
 	source: 'constant' | 'settings' | 'none' | 'unreadable' | 'connectors';
 	last4: string;
-	/** D13 (audit M1), compatible + wp-config key only: the host the key goes to, and whether
-	 *  P21_FLAREO_COMPATIBLE_HOST locks it there. */
+	/** D13 (audit M1), D30: a wp-config key on a provider whose base URL is the owner's (azure, custom): the host the
+	 *  key goes to, and whether the host constant locks it there. */
 	host?: string;
 	host_pinned?: boolean;
 }
@@ -24,7 +24,11 @@ export interface Settings {
 	google_key?: KeyStatus;
 	compatible_key?: KeyStatus;
 	/** W3: '' = the chat provider when it can embed, else none; 'none' = keyword/whole only. */
-	embed_provider?: '' | 'none' | 'openai' | 'google' | 'compatible';
+	embed_provider?: '' | 'none' | ProviderId;
+	/** D30: the model each non-native provider answers with (natives keep {id}_model). Sent as a partial map. */
+	provider_models?: Record< string, string >;
+	/** D30: the embedding model per non-native provider. */
+	embed_models?: Record< string, string >;
 	retrieval?: 'auto' | 'keyword' | 'whole';
 	/** W12: site-wide monthly cap on the estimated cost, USD; 0 = no cap. */
 	budget_month_usd?: number;
@@ -70,6 +74,9 @@ export interface Settings {
 	bot_name: string;
 	/** §7.7: the editable instructions; '' = the default. */
 	instructions: string;
+	/** D36: the chatbot follows the Rules that are on / draws on the Skills that are on. Off by default. */
+	follow_rules?: boolean;
+	use_skills?: boolean;
 	bot_avatar: number;
 	human_card_title: string;
 	bot_card_title: string;
@@ -106,9 +113,12 @@ export interface Settings {
 	models: Partial< Record< ProviderId, ModelOption[] > > & Record< 'anthropic' | 'openai', ModelOption[] >;
 }
 
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'compatible';
+/** D30: natives, the 7 presets, and custom-<n> (one per Custom entry the owner adds). */
+export type NativeId = 'anthropic' | 'openai' | 'google';
+export type PresetId = 'openrouter' | 'mistral' | 'xai' | 'perplexity' | 'azure' | 'ollama' | 'lmstudio';
+export type ProviderId = NativeId | PresetId | `custom-${ number }`;
 
-/** W4: one OpenAI-compatible profile. azure also uses api_version and deployment. */
+/** W4: the 1.0 OpenAI-compatible profile. D30: read-only legacy in settings (kept for a rollback); don't use it. */
 export interface CompatibleProfile {
 	preset: string;
 	base_url: string;
@@ -116,6 +126,8 @@ export interface CompatibleProfile {
 	embed_model?: string;
 	api_version?: string;
 	deployment?: string;
+	/** 1.1 (D8 fix): the model Test sends, apart from the features' choices. */
+	test_model?: string;
 }
 
 export interface Placement {
@@ -127,13 +139,51 @@ export interface Placement {
 /** GET /admin/providers (rest-v1 §3.4). */
 export interface ProviderInfo {
 	id: ProviderId;
+	/** D30: native drivers, a fixed service (preset), or one of the owner's Custom entries. */
+	kind?: 'native' | 'preset' | 'custom';
+	/** custom: the owner's name for it. */
 	label: string;
 	can: { stream: boolean; embed: boolean };
 	key?: KeyStatus;
 	models?: ProviderModel[];
-	presets?: { id: string; label: string; base_url: string; needs_key: boolean }[];
-	/** compatible only: base URL, model (or Azure deployment + api_version) and a key unless the preset runs here. */
+	/** D30: false for Ollama, LM Studio and Custom (a key is optional or not used). */
+	needs_key?: boolean;
 	ready?: boolean;
+	/** 1.1 (D8 §7): the features that point at this provider; an off module's choice is listed with on: false. */
+	used_by?: ProviderUse[];
+	/** 1.1: what a ProviderPicker offers. Compatible: the connection is complete without a model (the model is the
+	 *  feature's choice). Older servers omit it; the picker then falls back on ready / a key. */
+	configured?: boolean;
+	/** D27: the last connection test as set up now (null: never, or the key or address changed since). at: ISO 8601, UTC. */
+	test?: { ok: boolean; at: string; code: string } | null;
+	/** Presets and custom (D30): the saved connection, never the key. */
+	connection?: ProviderConnection;
+}
+export interface ProviderConnection {
+	base_url: string;
+	/** false: the service's fixed address (OpenRouter, Mistral, xAI, Perplexity). */
+	base_url_editable?: boolean;
+	api_version?: string;
+	deployment?: string;
+	test_model?: string;
+	/** custom only. */
+	name?: string;
+}
+export interface ProviderUse {
+	feature: 'chatbot' | 'assistant' | string;
+	use: 'answers' | 'search' | string;
+	model: string;
+	on: boolean;
+}
+/** 1.1, GET/POST /admin/plugin (Core): the site-wide settings on the AI API Provider page. */
+export interface PluginData {
+	delete_on_uninstall: boolean;
+	budget_month_usd: number;
+	/** This month's estimated spend, USD; null when the server can't say. */
+	spent_month_usd: number | null;
+	modules?: Partial< Record< 'chatbot' | 'mcp', boolean > >;
+	/** D15 (WPD #91): the Freemius SDK's opt-in state and where its own opt in / opt out is. */
+	usage_data?: { status: 'on' | 'off' | 'pending' | 'unavailable'; action: 'opt_in' | 'opt_out' | ''; url: string };
 }
 export interface ProviderModel {
 	id: string;
@@ -229,6 +279,8 @@ export interface SettingsResponse {
 	corpus: Corpus;
 	/** rest-v1 §12: the index status next to the old corpus key (WPD's W1–W3). */
 	index?: IndexStatus;
+	/** D36: how many Rules and Skills are on (the chatbot switches' empty hint). */
+	context_counts?: { rules: number; skills: number };
 	cloudflare: { count: number; fetched_at: string; behind: boolean };
 	ai_status: string;
 	killed: boolean;
@@ -356,4 +408,117 @@ export interface KnowledgeImportResult {
 	result: 'created' | 'replaced' | 'refused';
 	id?: number;
 	reason?: 'extension' | 'size' | 'encoding' | 'empty' | string;
+}
+
+/* 1.1 (PR 4a): MCP Server, from WPD's /admin/mcp routes. */
+
+/** Mcp_Adapter::state(): the MCP Adapter plugin from WordPress.org that MCP Server runs on. */
+export interface AdapterState {
+	/** absent (not installed) · inactive · old (endpoint off until updated) · ok · newer (works; a soft note). */
+	status: 'absent' | 'inactive' | 'old' | 'ok' | 'newer';
+	version: string;
+	tested: string;
+	can_install: boolean;
+	can_activate: boolean;
+	/** False when DISALLOW_FILE_MODS (or a filter) turns plugin installs off on this site. */
+	file_mods?: boolean;
+	update_url: string;
+	/** The wp.org slug; 'mcp-adapter' when not sent. */
+	install_slug?: string;
+}
+
+export interface McpSettings {
+	default_server: boolean;
+	retention_days: number;
+	rate_per_minute: number;
+}
+
+export interface McpState {
+	url: string;
+	adapter: AdapterState;
+	https: boolean;
+	/** False in a subfolder install: web apps can't sign in (OAuth discovery lives at the domain root). */
+	oauth: boolean;
+	settings?: McpSettings;
+	/** manage: p21_flareo_mcp_manage (MCP settings, the module switch, Check the server); D18 renamed it from approve. */
+	can: { manage: boolean; connect: boolean };
+	/** D14: ability name → view | edit | permanent (`tools` until the server renames it). */
+	abilities?: Record< string, 'view' | 'edit' | 'permanent' >;
+	tools?: Record< string, 'view' | 'edit' | 'permanent' >;
+}
+
+export interface McpApp {
+	id: string;
+	user_id: number;
+	user: string;
+	client_name: string;
+	/** The redirect host the app proved, shown in plain text under its name. */
+	verified?: string;
+	scope: string[];
+	created: number;
+	last_used: number;
+	expires?: number;
+}
+
+export interface McpChange {
+	id: number;
+	user_id: number;
+	user: string;
+	client_id: string;
+	client_name: string;
+	ability: string;
+	object_type: string;
+	object_id: number;
+	object_title: string;
+	object_url: string;
+	summary: string;
+	args?: unknown;
+	before_data?: unknown;
+	after_data?: unknown;
+	/** D18: only these two exist (the PHP drops every other status). */
+	status: 'applied' | 'undone';
+	/** D21: the change can be undone from Flareo (an applied change of an ability with an undo, not another plugin's). */
+	undoable?: boolean;
+	note?: string;
+	created_at: string;
+	updated_at?: string;
+}
+
+export interface McpChanges {
+	items: McpChange[];
+	total: number;
+	counts?: Record< string, number >;
+}
+
+export interface SelfTest {
+	status: 'good' | 'fallback' | 'blocked' | 'unreachable' | 'off';
+	checks?: Record< string, unknown >;
+	fix?: string;
+	htaccess_fixable?: boolean;
+}
+
+/** D14 (4b-2): GET/POST /admin/mcp/others, other plugins' abilities by namespace. */
+/** D19: one row of Context → Abilities (GET /admin/context/abilities, WPD). */
+export interface ContextAbility {
+	/** The ability id, e.g. flareo/post-update. */
+	name: string;
+	label: string;
+	description: string;
+	/** posts · woo · media · terms · settings · plugins · users · site · chatbot. */
+	area: string;
+	/** D22: a read ability (a Read connection can run it). */
+	readonly?: boolean;
+	/** D24: another plugin's allowed ability (area `other`): which plugin. */
+	plugin?: { id: string; label: string };
+}
+
+export interface OthersState {
+	enabled: boolean;
+	sources: {
+		id: string;
+		label: string;
+		on: boolean;
+		counts: { read: number; write: number; destructive: number };
+		abilities?: { name: string; label: string; description?: string; kind: 'read' | 'write' | 'destructive' }[];
+	}[];
 }

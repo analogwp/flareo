@@ -386,7 +386,13 @@ final class Optin_Sdk_Test extends Integration_Test_Case {
 		$have = array();
 		parse_str( (string) wp_parse_url( $fs->get_activation_url(), PHP_URL_QUERY ), $need );
 		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $have );
-		$this->assertSame( array( 'page' => 'flareo', 'flareo-optin' => '1' ), $need );
+		$this->assertSame(
+			array(
+				'page'         => 'flareo',
+				'flareo-optin' => '1',
+			),
+			$need
+		);
 		$this->assertSame( $need, array_intersect_key( $have, $need ) );
 		$this->assertSame( wp_parse_url( $fs->get_activation_url(), PHP_URL_PATH ), wp_parse_url( $link, PHP_URL_PATH ) );
 

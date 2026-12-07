@@ -22,11 +22,54 @@ final class Settings {
 
 	public const OPTION = 'p21_flareo_settings';
 
+	/**
+	 * D33 (migration 4): clear saved widget colours that equal their 1.0 default. Idempotent: a second run
+	 * finds nothing to clear (and the rev stops it anyway).
+	 */
+	public static function migrate_d33_colours(): void {
+		$stored = get_option( self::OPTION, false );
+		if ( ! is_array( $stored ) ) {
+			return;
+		}
+		$panel = false;
+		$was   = $stored;
+		foreach ( self::OLD_COLOURS as $field => $old ) {
+			if ( isset( $stored[ $field ] ) && is_string( $stored[ $field ] ) && 0 === strcasecmp( $stored[ $field ], $old ) ) {
+				$stored[ $field ] = '';
+				$panel            = $panel || ! in_array( $field, array( 'color_light', 'color_dark' ), true ); // The brand default is unchanged.
+			}
+		}
+		if ( $stored !== $was ) {
+			update_option( self::OPTION, $stored, true );
+			self::flush();
+		}
+		if ( $panel ) {
+			add_option( self::D33_COLOURS, '1', '', false );
+		}
+	}
+
 	/** The settings migrations run on this site (maybe_migrate()). */
 	public const REV_OPTION = 'p21_flareo_settings_rev';
 
 	/** Bump with each new settings migration. */
-	public const REV = 1;
+	public const REV = 4;
+
+	/**
+	 * Migration 4 (D33, 1.1): the widget's 1.0 colour defaults ("Soft", navy). A saved colour byte-equal to
+	 * its field's 1.0 default (case-insensitive) is cleared, so it takes the Warm ink default; any other saved
+	 * colour is the owner's and stays.
+	 */
+	private const OLD_COLOURS = array(
+		'color_bg_light'   => '#ffffff',
+		'color_text_light' => '#141b3c', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_bg_dark'    => '#182046', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_text_dark'  => '#eef0fa', // no-navy-ok: the 1.0 default, matched to clear it.
+		'color_light'      => '#ffc531',
+		'color_dark'       => '#ffc531',
+	);
+
+	/** D33: set when migration 4 cleared a panel colour (the upgrade notice says the colours changed). */
+	public const D33_COLOURS = 'p21_flareo_d33_colours';
 
 	/** Migration 1 (R4): the offsets' new defaults, for a stored old default of 24. */
 	private const NEW_OFFSETS = array(
@@ -42,6 +85,9 @@ final class Settings {
 
 	/** Providers the plugin knows. `mock` is offered only on local and development sites. */
 	public const PROVIDERS = array( 'anthropic', 'openai', 'google', 'compatible', 'mock' );
+
+	/** D30: the 1.0 values of `provider` and `embed_provider`; 1.1 mirrors only these into the 1.0 fields. */
+	private const V10_CHOICES = array( '', 'none', 'anthropic', 'openai', 'google', 'mock' );
 
 	/** Constants that hold provider keys. */
 	public const KEY_CONSTANTS = array(
@@ -81,12 +127,20 @@ final class Settings {
 				'embed_model' => '',
 				'api_version' => '',
 				'deployment'  => '',
+				'test_model'  => '', // The model Test sends, kept apart from the features' choices (D8).
 			),
 			'sources'              => array(),
 			'context_budget'       => 90000,
 			'retrieval_budget'     => 25000,
 			'retrieval'            => 'auto', // W1–W3: auto (whole when it fits, else hybrid or keyword) | keyword | whole.
-			'embed_provider'       => '', // W3: '' = the chat provider when it can embed | none | openai | google | compatible.
+			'embed_provider'       => '', // W3: '' = the chat provider when it can embed | none | a provider id that embeds.
+			// D30: 1.1 keeps the chatbot's provider choices here (any provider id), so `provider` / `embed_provider`
+			// stay readable by 1.0.1 after a rollback; the view shows these under the 1.0 names once choice_rev is 1.
+			'choice_rev'           => 0,
+			'chat_provider'        => '',
+			'chat_embed_provider'  => '',
+			'provider_models'      => array(), // D30: { OpenAI-compatible provider id: chat model }.
+			'embed_models'         => array(), // D30: { OpenAI-compatible provider id: embedding model }.
 			'support_email'        => '',
 			'brand_name'           => '',
 			'logo_url'             => '',
@@ -103,6 +157,8 @@ final class Settings {
 				'post_types'  => array(),
 			),
 			'powered_by'           => false, // §9a row 10: off by default.
+			'follow_rules'         => false, // D36: the enabled Rules join the chatbot's instructions; off by default.
+			'use_skills'           => false, // D36: the enabled Skills join the chatbot's index (never cited); off by default.
 			'budget_month_usd'     => 0, // W12: site-wide monthly cap on the estimated cost; 0 = no cap.
 			'prices'               => array(), // W4: { model_id: { in, out } } USD per 1M tokens, over the registry.
 			// Chat panel palette (#41): empty = the neutral defaults; the widget generates the rest.
@@ -175,9 +231,159 @@ final class Settings {
 	public static function all(): array {
 		if ( null === self::$memo ) {
 			$stored     = get_option( self::OPTION, array() );
-			self::$memo = array_merge( self::defaults(), is_array( $stored ) ? $stored : array() );
+			self::$memo = self::with_store( array_merge( self::defaults(), is_array( $stored ) ? $stored : array() ) );
 		}
 		return self::$memo;
+	}
+
+	/**
+	 * D8: the keys and the compatible connection live in the provider store (AI\Providers). Settings shows
+	 * them under their 1.0 names, so every reader keeps working; before the migration wrote the store, the
+	 * 1.0 fields are read as they are.
+	 *
+	 * @param array<string, mixed> $all Settings.
+	 * @return array<string, mixed>
+	 */
+	private static function with_store( array $all ): array {
+		if ( ! class_exists( AI\Providers::class, false ) || null === AI\Providers::store() ) {
+			return $all; // The unit layer loads Settings alone.
+		}
+		foreach ( AI\Providers::TYPES as $id ) {
+			$item                      = AI\Providers::item( $id );
+			$all[ $id . '_key_enc' ]   = $item['key_enc'];
+			$all[ $id . '_key_last4' ] = $item['key_last4'];
+			if ( 'compatible' === $id ) {
+				$all['compatible'] = array_merge( (array) $all['compatible'], array_intersect_key( $item, array_flip( AI\Providers::CONNECTION ) ) );
+			}
+		}
+		if ( (int) $all['choice_rev'] >= 1 ) {
+			// D30: the 1.1 choices, under the names every reader uses. After a rollback, a choice 1.0.1 saved
+			// (its field no longer holds what 1.1 last left there) wins; its `compatible` is the migrated provider.
+			$to = (string) ( AI\Providers::store()['migrated']['to'] ?? '' );
+			foreach ( array(
+				'provider'       => 'chat_provider',
+				'embed_provider' => 'chat_embed_provider',
+			) as $v10 => $v11 ) {
+				$seen        = $all[ 'v10_' . $v10 ] ?? null;
+				$changed     = null !== $seen && (string) $all[ $v10 ] !== (string) $seen;
+				$value       = $changed ? (string) $all[ $v10 ] : (string) $all[ $v11 ];
+				$all[ $v10 ] = $changed && self::LEGACY === $value ? $to : $value;
+			}
+		}
+		return $all;
+	}
+
+	/**
+	 * D30 migration: point the chatbot's choices at the provider the `compatible` slot became, in the 1.1
+	 * fields only (the 1.0 `provider`, `embed_provider` and `compatible` stay as they are). A search-index
+	 * choice that can't follow (the service has no embeddings API) is cleared and flagged for a notice.
+	 * A site without saved settings gets nothing (the defaults apply).
+	 *
+	 * @param string $target    The new id, or ''.
+	 * @param bool   $can_embed Whether it embeds.
+	 */
+	public static function migrate_d30_choices( string $target, bool $can_embed ): void {
+		$stored = get_option( self::OPTION, false );
+		if ( ! is_array( $stored ) || (int) ( $stored['choice_rev'] ?? 0 ) >= 1 ) {
+			return;
+		}
+		$chat    = (string) ( $stored['provider'] ?? self::defaults()['provider'] );
+		$embed   = (string) ( $stored['embed_provider'] ?? '' );
+		$profile = (array) ( $stored['compatible'] ?? array() );
+		$models  = array();
+		$embeds  = array();
+		$lost    = false;
+		if ( 'compatible' === $chat ) {
+			$chat = $target;
+			if ( '' !== $target && '' !== (string) ( $profile['model'] ?? '' ) ) {
+				$models[ $target ] = (string) $profile['model'];
+			}
+			$lost = '' === $embed && ! $can_embed && '' !== $target;
+		}
+		if ( 'compatible' === $embed ) {
+			$embed = $can_embed ? $target : '';
+			$lost  = ! $can_embed && '' !== $target;
+		}
+		$embeds_on = ( 'compatible' === ( $stored['embed_provider'] ?? '' ) || ( '' === ( $stored['embed_provider'] ?? '' ) && 'compatible' === ( $stored['provider'] ?? '' ) ) );
+		if ( $can_embed && $embeds_on && '' !== (string) ( $profile['embed_model'] ?? '' ) ) {
+			$embeds[ $target ] = (string) $profile['embed_model'];
+		}
+		$stored['choice_rev']          = 1;
+		$stored['chat_provider']       = $chat;
+		$stored['chat_embed_provider'] = $embed;
+		$stored['provider_models']     = $models;
+		$stored['embed_models']        = $embeds;
+		update_option( self::OPTION, self::seen_v10( $stored ), true );
+		if ( $lost ) {
+			// The Notices class then asks the admin to choose a provider for the search index.
+			update_option( self::D30_EMBED_NOTICE, '1', false );
+		}
+		self::flush();
+	}
+
+	/** D30: set when the migration had to clear the search index's provider (it has no embeddings API). */
+	public const D30_EMBED_NOTICE = 'p21_flareo_d30_embed_notice';
+
+	/**
+	 * Drop a deleted provider's model choices (its id is never reused, so this is tidiness).
+	 *
+	 * @param string $id Provider id.
+	 */
+	public static function forget_models( string $id ): void {
+		$stored = get_option( self::OPTION, false );
+		if ( ! is_array( $stored ) ) {
+			return;
+		}
+		$was = $stored;
+		foreach ( array( 'provider_models', 'embed_models' ) as $map ) {
+			if ( is_array( $stored[ $map ] ?? null ) ) {
+				unset( $stored[ $map ][ $id ] );
+			}
+		}
+		if ( $stored !== $was ) {
+			update_option( self::OPTION, $stored, true );
+			self::flush();
+		}
+	}
+
+	/** The 1.0 slot's id, as 1.0.1 stores it in `provider` / `embed_provider`. */
+	private const LEGACY = 'compatible';
+
+	/**
+	 * Remember what the 1.0 choice fields hold now, so a later change by 1.0.1 (after a rollback) shows.
+	 *
+	 * @param array<string, mixed> $stored Stored settings.
+	 * @return array<string, mixed>
+	 */
+	private static function seen_v10( array $stored ): array {
+		$stored['v10_provider']       = (string) ( $stored['provider'] ?? self::defaults()['provider'] );
+		$stored['v10_embed_provider'] = (string) ( $stored['embed_provider'] ?? '' );
+		return $stored;
+	}
+
+	/**
+	 * Clear a feature's provider choice straight in its stored settings (Settings::sanitize() refuses an
+	 * empty provider, which only this path may write). D30: the 1.1 field, and the 1.0 one only when it
+	 * holds a 1.0 value (a rollback keeps its own choice otherwise).
+	 *
+	 * @param string $field provider|embed_provider.
+	 * @param string $value '' or 'none'.
+	 */
+	public static function clear_choice( string $field, string $value ): void {
+		$stored = get_option( self::OPTION, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		$v11    = 'provider' === $field ? 'chat_provider' : 'chat_embed_provider';
+		if ( (int) ( $stored['choice_rev'] ?? 0 ) < 1 ) {
+			$stored['choice_rev']          = 1;
+			$stored['chat_provider']       = (string) ( $stored['provider'] ?? self::defaults()['provider'] );
+			$stored['chat_embed_provider'] = (string) ( $stored['embed_provider'] ?? '' );
+		}
+		$stored[ $v11 ] = $value;
+		if ( in_array( (string) ( $stored[ $field ] ?? '' ), self::V10_CHOICES, true ) ) {
+			$stored[ $field ] = $value;
+		}
+		update_option( self::OPTION, self::seen_v10( $stored ), true );
+		self::flush();
 	}
 
 	/**
@@ -195,6 +401,9 @@ final class Settings {
 	 */
 	public static function flush(): void {
 		self::$memo = null;
+		if ( class_exists( AI\Providers::class, false ) ) {
+			AI\Providers::flush_store();
+		}
 	}
 
 	/**
@@ -203,6 +412,12 @@ final class Settings {
 	public static function maybe_migrate(): void {
 		$rev = (int) get_option( self::REV_OPTION, 0 );
 		if ( $rev >= self::REV ) {
+			$stored = get_option( self::OPTION, false );
+			if ( is_array( $stored ) && ! isset( $stored['choice_rev'] ) && (int) ( AI\Providers::store()['rev'] ?? 0 ) >= 2 ) {
+				// Settings without the 1.1 choices on a migrated site (an older copy put back): point them again.
+				$to = (string) ( AI\Providers::store()['migrated']['to'] ?? '' );
+				self::migrate_d30_choices( $to, '' !== $to && AI\Providers::can( $to )['embed'] );
+			}
 			return;
 		}
 		$stored = get_option( self::OPTION, false );
@@ -216,6 +431,25 @@ final class Settings {
 			}
 			update_option( self::OPTION, $stored, true );
 			self::flush();
+		}
+		if ( $rev < 2 ) {
+			// 2 (D8, 1.1): keys and the compatible connection are copied into the provider store.
+			AI\Providers::migrate( is_array( $stored ) ? $stored : array() );
+			self::flush();
+			if ( is_array( $stored ) ) {
+				Admin\Mcp_Intro::flag(); // A 1.0.x site with saved settings: the one-time MCP notice (D9/D11).
+			}
+		}
+		if ( $rev < 3 ) {
+			// 3 (D30, 1.1): the compatible slot becomes the provider of its service; the choices follow.
+			if ( null === AI\Providers::store() ) {
+				AI\Providers::migrate( is_array( $stored ) ? $stored : array() );
+			}
+			AI\Providers::migrate_d30();
+			self::flush();
+		}
+		if ( $rev < 4 ) {
+			self::migrate_d33_colours();
 		}
 		update_option( self::REV_OPTION, self::REV, true );
 	}
@@ -405,6 +639,9 @@ Instructions:
 		if ( 'mock' === $provider ) {
 			return in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		}
+		if ( class_exists( AI\Providers::class, false ) && null !== AI\Providers::store() && (int) ( AI\Providers::store()['rev'] ?? 1 ) >= 2 ) {
+			return AI\Providers::exists( $provider ); // D30: every provider of this site; `compatible` is frozen.
+		}
 		return in_array( $provider, self::PROVIDERS, true );
 	}
 
@@ -439,24 +676,28 @@ Instructions:
 				);
 			}
 		}
-		$models['compatible'] = array();
-		foreach ( \P21\Flareo\AI\Registry::live( 'compatible' ) as $m ) {
-			$models['compatible'][] = array(
-				'id'      => (string) $m['id'],
-				'label'   => (string) ( $m['label'] ?? $m['id'] ),
-				'default' => false,
-			);
-		}
-		$typed = (string) ( ( (array) self::get( 'compatible' ) )['model'] ?? '' );
-		if ( '' !== $typed && ! in_array( $typed, array_column( $models['compatible'], 'id' ), true ) ) {
-			array_unshift(
-				$models['compatible'],
-				array(
-					'id'      => $typed,
-					'label'   => $typed,
-					'default' => true,
-				)
-			);
+		// D30: each OpenAI-compatible provider offers its live list, and the model the chatbot typed for it.
+		$compat = class_exists( AI\Providers::class, false ) && null !== AI\Providers::store() && (int) ( AI\Providers::store()['rev'] ?? 1 ) >= 2 ? array_values( array_diff( AI\Providers::ids(), AI\Providers::NATIVE ) ) : array( 'compatible' );
+		foreach ( $compat as $id ) {
+			$models[ $id ] = array();
+			foreach ( \P21\Flareo\AI\Registry::live( $id ) as $m ) {
+				$models[ $id ][] = array(
+					'id'      => (string) $m['id'],
+					'label'   => (string) ( $m['label'] ?? $m['id'] ),
+					'default' => false,
+				);
+			}
+			$typed = self::model( $id );
+			if ( '' !== $typed && ! in_array( $typed, array_column( $models[ $id ], 'id' ), true ) ) {
+				array_unshift(
+					$models[ $id ],
+					array(
+						'id'      => $typed,
+						'label'   => $typed,
+						'default' => true,
+					)
+				);
+			}
 		}
 		/**
 		 * Filters the models offered in Settings, per provider.
@@ -465,7 +706,7 @@ Instructions:
 		 */
 		$models = (array) \P21\Flareo\Hooks::filter( 'models', $models );
 		$out    = array();
-		foreach ( array( 'anthropic', 'openai', 'google', 'compatible' ) as $provider ) {
+		foreach ( array_merge( array( 'anthropic', 'openai', 'google' ), $compat ) as $provider ) {
 			$list = array();
 			foreach ( (array) ( $models[ $provider ] ?? array() ) as $m ) {
 				$id = is_array( $m ) ? trim( (string) ( $m['id'] ?? '' ) ) : '';
@@ -493,26 +734,9 @@ Instructions:
 			'openai'     => (string) self::get( 'openai_model' ),
 			'google'     => (string) self::get( 'google_model' ),
 			'compatible' => (string) ( ( (array) self::get( 'compatible' ) )['model'] ?? '' ),
-			default      => 'mock',
+			'mock'       => 'mock',
+			default      => (string) ( ( (array) self::get( 'provider_models' ) )[ $provider ] ?? '' ), // D30.
 		};
-	}
-
-	/**
-	 * A provider key from wp-config, or ''. The compatible key (D13, audit M1) goes only to the host
-	 * named by P21_FLAREO_COMPATIBLE_HOST when that is defined; without it the key is used and the
-	 * admin is warned with the host it goes to (key_status()).
-	 *
-	 * @param string $provider Provider id.
-	 */
-	private static function key_constant( string $provider ): string {
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' === $constant ) {
-			return '';
-		}
-		if ( 'compatible' === $provider && ! self::constant_key_applies( self::compatible_host(), Config::has( 'COMPATIBLE_HOST' ) ? Config::string( 'COMPATIBLE_HOST' ) : null ) ) {
-			return '';
-		}
-		return Config::string( $constant );
 	}
 
 	/**
@@ -544,76 +768,22 @@ Instructions:
 	}
 
 	/**
-	 * The API key of a provider: the constant, else the stored encrypted key, else ''. The filter
-	 * lets a test runner or a secrets manager hand the key in at runtime without writing it anywhere.
+	 * The API key of a provider (D8: AI\Providers::key()).
 	 *
-	 * @param string $provider anthropic|openai.
+	 * @param string $provider anthropic|openai|google|compatible.
 	 */
 	public static function api_key( string $provider ): string {
-		$key      = '';
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== self::key_constant( $provider ) ) {
-			$key = self::key_constant( $provider );
-		} else {
-			$key = self::decrypt( (string) self::get( $provider . '_key_enc' ) );
-		}
-		if ( '' === $key && '' === (string) self::get( $provider . '_key_enc' ) ) {
-			$key = Connectors::key( $provider ); // W5: WordPress 7.x Connectors, read at request time, never stored here.
-		}
-		/**
-		 * Filters the provider API key.
-		 *
-		 * @param string $key      Key, or ''.
-		 * @param string $provider anthropic|openai.
-		 */
-		return (string) \P21\Flareo\Hooks::filter( 'api_key', $key, $provider );
+		return AI\Providers::key( $provider );
 	}
 
 	/**
-	 * What the admin screen may know about a key.
+	 * What the admin screen may know about a key (D8: AI\Providers::status()).
 	 *
 	 * @param string $provider anthropic|openai|google|compatible.
 	 * @return array{set: bool, source: string, last4: string, host?: string, host_pinned?: bool}
 	 */
 	public static function key_status( string $provider ): array {
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== self::key_constant( $provider ) ) {
-			$status = array(
-				'set'    => true,
-				'source' => 'constant',
-				'last4'  => substr( self::key_constant( $provider ), -4 ),
-			);
-			if ( 'compatible' === $provider ) {
-				// D13: where the wp-config key goes; unpinned (no P21_FLAREO_COMPATIBLE_HOST) means a warning.
-				$status['host']        = self::compatible_host();
-				$status['host_pinned'] = Config::has( 'COMPATIBLE_HOST' );
-			}
-			return $status;
-		}
-		$enc = (string) self::get( $provider . '_key_enc' );
-		if ( '' !== $enc && '' === self::decrypt( $enc ) ) {
-			// Stored but not readable (the site's keys changed): never treated as set (§10b).
-			return array(
-				'set'    => false,
-				'source' => 'unreadable',
-				'last4'  => (string) self::get( $provider . '_key_last4' ),
-			);
-		}
-		if ( '' === $enc ) {
-			$shared = Connectors::key( $provider );
-			if ( '' !== $shared ) {
-				return array(
-					'set'    => true,
-					'source' => 'connectors',
-					'last4'  => substr( $shared, -4 ),
-				);
-			}
-		}
-		return array(
-			'set'    => '' !== $enc,
-			'source' => '' !== $enc ? 'settings' : 'none',
-			'last4'  => '' !== $enc ? (string) self::get( $provider . '_key_last4' ) : '',
-		);
+		return AI\Providers::status( $provider );
 	}
 
 	/**
@@ -697,11 +867,67 @@ Instructions:
 	 * @return array<string, mixed>|\WP_Error The saved settings, or the first error.
 	 */
 	public static function update( array $input ) {
+		$stored = get_option( self::OPTION, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		if ( null === AI\Providers::store() ) {
+			AI\Providers::migrate( $stored );
+			AI\Providers::migrate_d30();
+			$stored = get_option( self::OPTION, array() );
+			$stored = is_array( $stored ) ? $stored : array();
+		}
+		if ( (int) ( AI\Providers::store()['rev'] ?? 1 ) >= 2 ) {
+			// D30: the 1.0 compatible slot is frozen for a rollback; its successor saves on AI API Provider.
+			unset( $input['compatible'], $input['compatible_key'] );
+		}
 		$clean = self::sanitize( $input, self::all() );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
-		update_option( self::OPTION, $clean, true );
+		// D30: the chatbot's choices go to the 1.1 fields; the 1.0 ones follow only with a 1.0 value.
+		$clean['choice_rev']          = 1;
+		$clean['chat_provider']       = (string) $clean['provider'];
+		$clean['chat_embed_provider'] = (string) $clean['embed_provider'];
+		foreach ( array( 'provider', 'embed_provider' ) as $field ) {
+			if ( ! in_array( (string) $clean[ $field ], self::V10_CHOICES, true ) ) {
+				if ( array_key_exists( $field, $stored ) ) {
+					$clean[ $field ] = $stored[ $field ];
+				} else {
+					unset( $clean[ $field ] );
+				}
+			}
+		}
+		// D8: keys and the compatible connection go to the provider store. p21_flareo_settings keeps its 1.0
+		// copies untouched (a rollback to 1.0.1 reads them; 1.2 deletes them).
+		$items = array();
+		foreach ( AI\Providers::TYPES as $id ) {
+			$items[ $id ] = array(
+				'key_enc'   => (string) $clean[ $id . '_key_enc' ],
+				'key_last4' => (string) $clean[ $id . '_key_last4' ],
+			);
+			if ( array_key_exists( $id . '_key_enc', $stored ) ) {
+				$clean[ $id . '_key_enc' ]   = $stored[ $id . '_key_enc' ];
+				$clean[ $id . '_key_last4' ] = $stored[ $id . '_key_last4' ] ?? '';
+			} else {
+				unset( $clean[ $id . '_key_enc' ], $clean[ $id . '_key_last4' ] );
+			}
+		}
+		$profile = (array) $clean['compatible'];
+		$kept    = (array) ( $stored['compatible'] ?? array() );
+		foreach ( AI\Providers::CONNECTION as $field ) {
+			$items['compatible'][ $field ] = (string) ( $profile[ $field ] ?? '' );
+			$profile[ $field ]             = (string) ( $kept[ $field ] ?? '' );
+		}
+		$clean['compatible'] = $profile;
+		$changed             = array();
+		foreach ( $items as $id => $fields ) {
+			if ( array_intersect_key( AI\Providers::item( $id ), $fields ) !== $fields ) {
+				$changed[ $id ] = $fields;
+			}
+		}
+		if ( $changed ) {
+			AI\Providers::write( $changed );
+		}
+		update_option( self::OPTION, self::seen_v10( $clean ), true );
 		self::flush();
 		return self::all();
 	}
@@ -725,7 +951,7 @@ Instructions:
 			$out['instructions'] = $instructions;
 		}
 
-		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'powered_by' ) as $flag ) {
+		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'powered_by', 'follow_rules', 'use_skills' ) as $flag ) {
 			if ( array_key_exists( $flag, $input ) ) {
 				$out[ $flag ] = (bool) filter_var( $input[ $flag ], FILTER_VALIDATE_BOOLEAN );
 			}
@@ -836,7 +1062,7 @@ Instructions:
 			'smtp_encryption' => array( 'none', 'ssl', 'starttls' ),
 			'launcher_icon'   => array( 'assistant', 'face', 'chat', 'sparkles', 'help', 'image' ), // The bot's icon (§8.8).
 			'retrieval'       => array( 'auto', 'keyword', 'whole' ),
-			'embed_provider'  => array( '', 'none', 'openai', 'google', 'compatible' ),
+			'embed_provider'  => self::embed_choices(),
 			'theme'           => array( 'clean', 'bold' ),
 			'mode_default'    => array( 'popup', 'inline', 'fullscreen' ),
 		);
@@ -869,6 +1095,16 @@ Instructions:
 			if ( self::host( (string) $profile['base_url'] ) !== $was && ! $new_key ) {
 				$out['compatible_key_enc']   = '';
 				$out['compatible_key_last4'] = '';
+			}
+		}
+
+		foreach ( array( 'provider_models', 'embed_models' ) as $name ) {
+			if ( array_key_exists( $name, $input ) ) {
+				$map = self::clean_model_map( $name, $input[ $name ], (array) $out[ $name ] );
+				if ( is_wp_error( $map ) ) {
+					return $map;
+				}
+				$out[ $name ] = $map;
 			}
 		}
 
@@ -1029,14 +1265,95 @@ Instructions:
 	}
 
 	/**
+	 * What `embed_provider` may be: '' (the chat provider), none, and every provider that embeds.
+	 *
+	 * @return list<string>
+	 */
+	private static function embed_choices(): array {
+		if ( ! class_exists( AI\Providers::class, false ) || null === AI\Providers::store() || (int) ( AI\Providers::store()['rev'] ?? 1 ) < 2 ) {
+			return array( '', 'none', 'openai', 'google', 'compatible' );
+		}
+		$out = array( '', 'none' );
+		foreach ( AI\Providers::ids() as $id ) {
+			if ( AI\Providers::can( $id )['embed'] ) {
+				$out[] = $id;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * D30: a partial { provider id: model } map for OpenAI-compatible providers. An empty model removes the
+	 * entry; ids that aren't OpenAI-compatible providers of this site are refused.
+	 *
+	 * @param string               $name    provider_models | embed_models.
+	 * @param mixed                $input   Value from the request.
+	 * @param array<string, mixed> $current Stored map.
+	 * @return array<string, string>|\WP_Error
+	 */
+	private static function clean_model_map( string $name, $input, array $current ) {
+		if ( ! is_array( $input ) ) {
+			return self::error( $name, __( 'The models are not valid.', 'flareo' ) );
+		}
+		$out = array_map( 'strval', $current );
+		foreach ( $input as $id => $model ) {
+			$id = (string) $id;
+			if ( ! is_string( $model ) ) {
+				return self::error( $name, __( 'The models are not valid.', 'flareo' ) );
+			}
+			$model = trim( $model );
+			if ( ! class_exists( AI\Providers::class, false ) || ! AI\Providers::is_compat( $id ) ) {
+				return self::error( $name, __( 'Unknown AI provider.', 'flareo' ) );
+			}
+			if ( 'embed_models' === $name && '' !== $model && ! AI\Providers::can( $id )['embed'] ) {
+				return self::error( $name, __( 'This provider has no embeddings API.', 'flareo' ) );
+			}
+			if ( '' === $model ) {
+				unset( $out[ $id ] );
+				continue;
+			}
+			if ( ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,200}$/', $model ) ) { // ARCH D30: up to 200 characters.
+				return self::error( $name, __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
+			}
+			$out[ $id ] = $model;
+		}
+		return $out;
+	}
+
+	/**
+	 * A host that is (or resolves to) a link-local address: the cloud metadata service (169.254.169.254 and
+	 * the like) a base URL must never reach. Private LAN addresses stay allowed (a self-hosted model on
+	 * another machine is a normal set-up); the admin who sets the URL is trusted with those.
+	 *
+	 * @param string $host Host.
+	 */
+	public static function metadata_host( string $host ): bool {
+		$host = strtolower( trim( $host, '[]' ) );
+		if ( in_array( $host, array( 'metadata.google.internal', 'metadata', 'instance-data' ), true ) ) {
+			return true;
+		}
+		$ips = filter_var( $host, FILTER_VALIDATE_IP ) ? array( $host ) : (array) gethostbynamel( $host );
+		foreach ( $ips as $ip ) {
+			$ip = (string) $ip;
+			if ( str_starts_with( $ip, '169.254.' ) || 0 === stripos( $ip, 'fe80:' ) || 0 === stripos( $ip, 'fd00:ec2::' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The OpenAI-compatible profile (W4). The base URL is https, or http only to this server (Ollama,
 	 * LM Studio). Azure also needs a deployment and an api-version. Fields not sent stay as stored.
 	 *
 	 * @param mixed                $input   Value from the request.
 	 * @param array<string, mixed> $current Stored profile.
+	 * @param bool                 $fields  Name each error by its own field (base_url, test_model, …) rather than
+	 *                                      `compatible` (D30: the provider screens highlight the field).
 	 * @return array<string, string>|\WP_Error
 	 */
-	public static function clean_compatible( $input, array $current ) {
+	public static function clean_compatible( $input, array $current, bool $fields = false ) {
+		$at = static fn( string $field ): string => $fields ? $field : 'compatible';
 		if ( ! is_array( $input ) ) {
 			return self::error( 'compatible', __( 'The OpenAI-compatible settings are not valid.', 'flareo' ) );
 		}
@@ -1060,16 +1377,19 @@ Instructions:
 				$scheme = is_array( $parts ) ? strtolower( (string) ( $parts['scheme'] ?? '' ) ) : '';
 				$host   = is_array( $parts ) ? strtolower( (string) ( $parts['host'] ?? '' ) ) : '';
 				if ( '' === $host || ! ( 'https' === $scheme || ( 'http' === $scheme && self::is_loopback( $host ) ) ) || isset( $parts['query'] ) || isset( $parts['user'] ) ) {
-					return self::error( 'compatible', __( 'The base URL must be https (http only for this server, such as Ollama).', 'flareo' ) );
+					return self::error( $at( 'base_url' ), __( 'The base URL must be https (http only for this server, such as Ollama).', 'flareo' ) );
+				}
+				if ( self::metadata_host( $host ) ) {
+					return self::error( $at( 'base_url' ), __( 'That address is the server\'s own cloud metadata service, not an AI provider.', 'flareo' ) );
 				}
 			}
 			$out['base_url'] = '' === $url ? '' : esc_url_raw( $url, array( 'http', 'https' ) );
 		}
-		foreach ( array( 'model', 'embed_model', 'deployment' ) as $field ) {
+		foreach ( array( 'model', 'embed_model', 'deployment', 'test_model' ) as $field ) {
 			if ( array_key_exists( $field, $input ) ) {
 				$value = trim( (string) $input[ $field ] );
 				if ( '' !== $value && ! preg_match( '/^[A-Za-z0-9._:\/\-@]{1,150}$/', $value ) ) {
-					return self::error( 'compatible', __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
+					return self::error( $at( $field ), __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'flareo' ) );
 				}
 				$out[ $field ] = $value;
 			}
@@ -1077,7 +1397,7 @@ Instructions:
 		if ( array_key_exists( 'api_version', $input ) ) {
 			$version = trim( (string) $input['api_version'] );
 			if ( '' !== $version && ! preg_match( '/^\d{4}-\d{2}-\d{2}(-preview)?$/', $version ) ) {
-				return self::error( 'compatible', __( 'The Azure api-version looks like 2024-10-21.', 'flareo' ) );
+				return self::error( $at( 'api_version' ), __( 'The Azure api-version looks like 2024-10-21.', 'flareo' ) );
 			}
 			$out['api_version'] = $version;
 		}
@@ -1329,5 +1649,25 @@ Instructions:
 				'field'  => $field,
 			)
 		);
+	}
+
+	/**
+	 * Whether the OpenAI-compatible profile is complete: a base URL, a model (or Azure's deployment and API
+	 * version), and a key unless the preset runs without one.
+	 */
+	public static function compatible_ready(): bool {
+		$profile = (array) self::get( 'compatible' );
+		$preset  = AI\Registry::preset( (string) ( $profile['preset'] ?? '' ) );
+		if ( '' === (string) ( $profile['base_url'] ?? '' ) ) {
+			return false;
+		}
+		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
+			if ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) {
+				return false;
+			}
+		} elseif ( '' === (string) ( $profile['model'] ?? '' ) ) {
+			return false;
+		}
+		return ! ( ( $preset['needs_key'] ?? true ) && '' === self::api_key( 'compatible' ) );
 	}
 }

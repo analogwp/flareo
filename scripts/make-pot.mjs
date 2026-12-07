@@ -25,12 +25,18 @@ const tmp = mkdtempSync( join( tmpdir(), 'flareo-pot-' ) );
 try {
 	const vite = spawnSync( 'npx', [ 'vite', 'build', '--config', 'apps/admin/vite.config.ts', '--minify', 'false', '--outDir', join( tmp, 'build/admin' ), '--emptyOutDir', '--logLevel', 'warn' ], { cwd: ROOT, stdio: 'inherit' } );
 	if ( vite.status !== 0 ) process.exit( 1 );
+	// 1.1 PR 4c: core-ui.js (the notice and profile strings), at its shipped path for the JSON file's hash.
+	const core = spawnSync( 'npx', [ 'vite', 'build', '--config', 'apps/admin/vite.core-ui.config.ts', '--minify', 'false', '--outDir', join( tmp, 'build/admin-core' ), '--emptyOutDir', '--logLevel', 'warn' ], { cwd: ROOT, stdio: 'inherit' } );
+	if ( core.status !== 0 ) process.exit( 1 );
+	// D36: the lazy Skills/Rules chunk, at its shipped path (Admin_Page registers it for its translations).
+	const skills = spawnSync( 'npx', [ 'vite', 'build', '--config', 'apps/admin/vite.skills.config.ts', '--minify', 'false', '--outDir', join( tmp, 'build/admin-skills' ), '--emptyOutDir', '--logLevel', 'warn' ], { cwd: ROOT, stdio: 'inherit' } );
+	if ( skills.status !== 0 ) process.exit( 1 );
 	cpSync( join( ROOT, 'includes' ), join( tmp, 'includes' ), { recursive: true } );
 	cpSync( join( ROOT, 'flareo.php' ), join( tmp, 'flareo.php' ) );
 	// The block (A6): block.json (title, description, keywords) and the editor script's __() calls.
 	if ( existsSync( join( ROOT, 'build/block/index.js' ) ) ) cpSync( join( ROOT, 'build/block' ), join( tmp, 'build/block' ), { recursive: true } );
 	const out = join( tmp, 'flareo.pot' );
-	const pot = spawnSync( 'wp', [ 'i18n', 'make-pot', '.', out, '--slug=flareo', '--domain=flareo', '--skip-audit', '--exclude=build/admin/admin.css', '--headers={"Report-Msgid-Bugs-To":"https://github.com/analogwp/flareo/issues"}' ], { cwd: tmp, encoding: 'utf8' } );
+	const pot = spawnSync( 'wp', [ 'i18n', 'make-pot', '.', out, '--slug=flareo', '--domain=flareo', '--skip-audit', '--exclude=build/admin/admin.css,build/admin-skills/skills.css', '--headers={"Report-Msgid-Bugs-To":"https://github.com/analogwp/flareo/issues"}' ], { cwd: tmp, encoding: 'utf8' } );
 	if ( pot.status !== 0 ) {
 		process.stderr.write( pot.stderr );
 		process.exit( 1 );

@@ -281,6 +281,8 @@ final class Admin_Controller {
 				'mail'                 => Transport::status() + array( 'failed_handoffs' => ( new Repository() )->count_email_failed() ),
 				'ai_status'            => Answerer::unavailable_reason(),
 				'killed'               => Plugin::killed(),
+				// D36: the Follow Rules / Use Skills hint ("No rules or skills yet.").
+				'context_counts'       => \P21\Flareo\Skills\Skills::context_counts(),
 			)
 		);
 	}
@@ -292,8 +294,47 @@ final class Admin_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function save_settings( \WP_REST_Request $request ) {
-		$input  = (array) $request->get_json_params();
-		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'instructions', 'embed_provider', 'retrieval' ); // Instructions are in the counted prefix (§7.7).
+		$input = (array) $request->get_json_params();
+		// 1.1 (D8, release gate): keys and connections are saved on AI API Provider only.
+		$moved = array();
+		foreach ( \P21\Flareo\AI\Providers::TYPES as $provider ) {
+			if ( array_key_exists( $provider . '_key', $input ) ) {
+				$moved[] = $provider . '_key';
+			}
+		}
+		foreach ( \P21\Flareo\AI\Providers::CONNECTION as $field ) {
+			if ( is_array( $input['compatible'] ?? null ) && array_key_exists( $field, $input['compatible'] ) ) {
+				$moved[] = 'compatible.' . $field;
+			}
+		}
+		if ( $moved ) {
+			return new \WP_Error(
+				'moved_to_providers',
+				__( 'Keys and connections are saved on AI API Provider.', 'flareo' ),
+				array(
+					'status' => 400,
+					'field'  => $moved[0],
+				)
+			);
+		}
+		// A feature picks only a provider that is set up (D8 §4); saving the current value again is always fine.
+		foreach ( array( 'provider', 'embed_provider' ) as $field ) {
+			$picked = isset( $input[ $field ] ) && is_string( $input[ $field ] ) ? $input[ $field ] : '';
+			if ( '' === $picked || (string) Settings::get( $field ) === $picked || in_array( $picked, array( 'none', 'mock' ), true ) ) {
+				continue;
+			}
+			if ( \P21\Flareo\AI\Providers::exists( $picked ) && ! \P21\Flareo\AI\Providers::configured( $picked ) ) {
+				return new \WP_Error(
+					'provider_not_ready',
+					__( 'Set up this provider on AI API Provider first.', 'flareo' ),
+					array(
+						'status' => 400,
+						'field'  => $field,
+					)
+				);
+			}
+		}
+		$watch  = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'openai_key_enc', 'google_key_enc', 'compatible', 'provider_models', 'embed_models', 'instructions', 'embed_provider', 'retrieval', 'follow_rules', 'use_skills' ); // Instructions and Rules are in the counted prefix (§7.7); Skills are indexed (D36).
 		$before = array_intersect_key( Settings::all(), array_flip( $watch ) );
 		// Switching Turnstile on needs the saved keys to have passed "Test keys", unchanged (§10b).
 		$enabling = filter_var( $input['turnstile_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN ) && ! Settings::get( 'turnstile_enabled' );

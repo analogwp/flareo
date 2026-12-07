@@ -11,13 +11,6 @@
 .wrap:has(> #flareo-admin) { margin: 0; }
 .wrap:has(> #flareo-admin) > .notice { margin: 16px 20px 0; }
 
-/* Live preview: the save bar keeps its buttons clear of the corner where the preview chat box sits
-   (Preview.tsx sets --preview-clear-left / --preview-clear-right from the launcher's side and offset). */
-.flareo-admin.flareo-admin .save-bar {
-	padding-left: max(28px, var(--preview-clear-left, 0px)); /* physical: the preview's corner is physical too */
-	padding-right: max(28px, var(--preview-clear-right, 0px));
-}
-
 /* Chat box logo preview in Settings: the image at a readable size, never stretched. */
 .flareo-admin.flareo-admin .logo-preview { width: 36px; height: 36px; flex: none; object-fit: contain; border-radius: var(--flareo-a-radius-icon); }
 
@@ -30,7 +23,6 @@
 
 /* Knowledge (plan .flareo-admin.flareo-admin7.6): a monospace textarea for Markdown, the toast corner, Delete in the drawer. */
 .flareo-admin.flareo-admin .field__textarea--code { font-family: var(--flareo-a-font-mono); font-size: 13px; line-height: 1.55; tab-size: 4; min-block-size: 18rem; }
-.flareo-admin.flareo-admin .knowledge__toast { position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 110; }
 .flareo-admin.flareo-admin .knowledge__delete { margin-inline-end: auto; color: var(--flareo-a-danger); }
 .flareo-admin.flareo-admin .knowledge__modal-name { margin: 0 0 8px; font-weight: 600; color: var(--flareo-a-ink); overflow-wrap: anywhere; }
 /* Phones: the table scrolls inside its card instead of widening the page. */
@@ -65,6 +57,7 @@
 
 /* The plugin's own notices (0.2.5), first in the page body: text on the left, the action and × on the right. */
 .flareo-admin.flareo-admin .app-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.flareo-admin.flareo-admin .app-notice__detail { display: block; margin-block-start: 4px; color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .app-notice__actions { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .flareo-admin.flareo-admin .app-notice__dismiss { display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--flareo-a-ink-muted); cursor: pointer; }
 .flareo-admin.flareo-admin .app-notice__dismiss:hover { color: var(--flareo-a-ink); background: var(--flareo-a-soft); }
@@ -75,12 +68,12 @@
 .flareo-admin.flareo-build-frame:empty { display: none; }
 
 /* Dark mode covers the whole wp-admin page on Flareo AI's screens (owner, 0.2.5), not only the app's own box: the
-   body takes the dark canvas (#0D1230; the tokens are scoped to .flareo-admin, so the value is repeated here).
+   body takes the canvas and the footer the muted ink, from the tokens (base.css also sets them on this body).
    :has() follows the app's own data-theme, also on the PHP frame's first paint; the html[data-theme] form (set by the
    app) covers browsers without :has(). This file loads only on Flareo AI's screens. */
-body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin { background: #0D1230; color-scheme: dark; }
-body:has(#flareo-admin .flareo-admin[data-theme="dark"]) #wpfooter, html[data-theme="dark"] body.wp-admin #wpfooter { color: #AEB4D3; }
-body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8; }
+body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin { background: var(--flareo-a-canvas); color-scheme: dark; }
+body:has(#flareo-admin .flareo-admin[data-theme="dark"]) #wpfooter, html[data-theme="dark"] body.wp-admin #wpfooter { color: var(--flareo-a-ink-muted); }
+body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: var(--flareo-a-canvas); }
 
 /* ----- A7: index status, usage chart, placement ----- */
 .flareo-admin.flareo-admin .index-status__why { margin: 0; max-width: 60ch; }
@@ -101,6 +94,10 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .placement__types legend { margin-bottom: 4px; padding: 0; }
 .flareo-admin.flareo-admin .field__message--warning { padding-inline-start: 8px; border-inline-start: 3px solid var(--flareo-a-warning); color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .field__message--error { color: var(--flareo-a-danger); }
+/* D22: Change access (Read, Edit or both) and the app row's two buttons. */
+.flareo-admin.flareo-admin .access-choice { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.flareo-admin.flareo-admin .access-choice__legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.flareo-admin.flareo-admin .abilities__tag { margin-inline-start: 8px; vertical-align: 1px; }
 
 /* Wide tables scroll inside their row on a phone instead of widening the page (colours, usage). */
 .flareo-admin.flareo-admin .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -109,6 +106,29 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .index-status .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .flareo-admin.flareo-admin .index-status .facts__item { padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin :is(.usage__models, .usage__table) th[scope="row"] { text-align: start; font-weight: 400; }
+/* D17 (DSGN knowledge-spec): Knowledge's Search index in the aside. Facts stack with dividers, Rebuild full width; below
+   the entries (601–960) the facts sit side by side and Rebuild is one row. */
+.flareo-admin.flareo-admin .columns__aside .index-status .facts { display: flex; flex-direction: column; gap: 0; }
+.flareo-admin.flareo-admin .columns__aside .index-status .facts__item { padding: 10px 0; border-top: 1px solid var(--flareo-a-border); border-radius: 0; background: none; }
+.flareo-admin.flareo-admin .columns__aside .index-status .facts__item:first-child { border-top: 0; padding-top: 0; }
+.flareo-admin.flareo-admin .columns__aside .index-status :is(dd, .index-status__why) { font-size: var(--flareo-a-text-sm); }
+.flareo-admin.flareo-admin .columns__aside .index-status__rebuild { flex-direction: column; align-items: stretch; gap: 6px; }
+.flareo-admin.flareo-admin .knowledge__row-meta { display: none; }
+@media (max-width: 960px) and (min-width: 601px) {
+	.flareo-admin.flareo-admin .columns__aside .index-status .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; }
+	.flareo-admin.flareo-admin .columns__aside .index-status .facts__item { padding: 0; border: 0; }
+	.flareo-admin.flareo-admin .columns__aside .index-status__rebuild { flex-direction: row; align-items: center; }
+}
+/* ≤ 600: the entries keep Title and Status (as WordPress's list tables do); Source, Length and Updated show under the title. */
+@media (max-width: 600px) {
+	/* Narrow phones: the header's buttons go under the intro, and the search field shrinks with its row. */
+	.flareo-admin.flareo-admin .knowledge-columns .card__header { flex-wrap: wrap; }
+	.flareo-admin.flareo-admin .knowledge-columns .card__header-actions { margin-inline-start: 0; }
+	.flareo-admin.flareo-admin .knowledge-columns .list-table__group { min-width: 0; max-width: 100%; }
+	.flareo-admin.flareo-admin .knowledge-columns .field__input--search { width: auto; min-width: 0; flex: 1 1 8rem; }
+	.flareo-admin.flareo-admin .knowledge-table-wrap :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
+	.flareo-admin.flareo-admin .knowledge__row-meta { display: block; margin: 2px 0 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); overflow-wrap: anywhere; }
+}
 
 /* D5: a citation in a transcript answer, numbered 1, 2, 3… by first use (like the chat box's chips). */
 .flareo-admin.flareo-admin .chat__cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 2px; padding: 0 4px; border-radius: 9px; background: var(--flareo-a-brand); box-shadow: inset 0 0 0 1px var(--flareo-a-edge); color: var(--flareo-a-on-brand); font: 700 11px/1 var(--flareo-a-font); vertical-align: 1px; white-space: nowrap; cursor: default; }
@@ -117,3 +137,79 @@ body:has(#flareo-admin .flareo-admin[data-theme="light"]) { background: #F4F1E8;
 .flareo-admin.flareo-admin .notice .left-out__head { margin-top: 8px; }
 .flareo-admin.flareo-admin .left-out__list { margin: 4px 0 0; padding: 0; padding-inline-start: 20px; list-style: disc; }
 .flareo-admin.flareo-admin .left-out__list li + li { margin-top: 4px; }
+
+/* D19 (DSGN ia-d19-spec): a band tab whose module is off; Context → Abilities, a read-only grouped table (a block per
+   ability ≤ 782 px). Wide tables' scrollers are positioned, so WordPress's absolute .screen-reader-text stays inside. */
+.flareo-admin.flareo-admin .tabs__off { margin-inline-start: 6px; padding: 0 6px; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 600; line-height: 18px; }
+.flareo-admin.flareo-admin .tabs__tab--current .tabs__off { background: var(--flareo-a-surface); color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin :is(.knowledge-table-wrap, .table-scroll, .list-table) { position: relative; }
+/* D24 (DSGN ia-d19 reference/context.css): category nav · table · Other plugins' abilities. ≥ 1200 three columns; 961–1199 the
+   aside goes under the table; ≤ 960 the nav is a chip row; ≤ 600 a select. */
+.flareo-admin.flareo-admin .ab-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr) 280px; grid-template-areas: "nav main aside"; gap: 24px; align-items: start; }
+.flareo-admin.flareo-admin .ab-layout--solo { grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: "nav main"; }
+.flareo-admin.flareo-admin .ab-nav { grid-area: nav; min-width: 0; position: sticky; top: 48px; max-height: calc(100vh - 64px); overflow: auto; }
+.flareo-admin.flareo-admin .ab-main { grid-area: main; min-width: 0; }
+.flareo-admin.flareo-admin .ab-aside { grid-area: aside; min-width: 0; }
+.flareo-admin.flareo-admin .ab-select { display: none; }
+.flareo-admin.flareo-admin .ab-nav__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.flareo-admin.flareo-admin .ab-nav__list > li { margin: 0; }
+.flareo-admin.flareo-admin .ab-nav__item { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px; border-radius: 10px; color: var(--flareo-a-ink); font-size: var(--flareo-a-text-sm); text-decoration: none; }
+.flareo-admin.flareo-admin .ab-nav__item:hover { background: var(--flareo-a-hover); color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .ab-nav__item[aria-current="page"] { background: var(--flareo-a-soft); font-weight: 600; }
+.flareo-admin.flareo-admin .ab-nav__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.flareo-admin.flareo-admin .ab-nav__count { flex: none; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-variant-numeric: tabular-nums; }
+.flareo-admin.flareo-admin [aria-current="page"] > .ab-nav__count { color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .ab-nav__sep { height: 1px; margin: 6px 10px; background: var(--flareo-a-border); }
+.flareo-admin.flareo-admin .ab-nav__sub .ab-nav__item { min-height: 30px; padding-inline-start: 24px; font-size: var(--flareo-a-text-xs); }
+.flareo-admin.flareo-admin .ab-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.flareo-admin.flareo-admin .ab-head__title { margin: 0; color: var(--flareo-a-ink); font-size: var(--flareo-a-text-lg); font-weight: 700; outline: 0; }
+.flareo-admin.flareo-admin .ab-head__title:focus-visible { border-radius: 6px; box-shadow: 0 0 0 2px var(--flareo-a-surface), 0 0 0 4px var(--flareo-a-focus); }
+.flareo-admin.flareo-admin .ab-head__count { margin-inline-start: 6px; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 500; }
+.flareo-admin.flareo-admin .ab-head .field__input--search { width: 240px; max-width: 100%; margin-inline-start: auto; }
+.flareo-admin.flareo-admin .ab-results { margin: 0; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); }
+.flareo-admin.flareo-admin .ab-results:empty { display: none; }
+.flareo-admin.flareo-admin .abilities tbody th[scope="row"] { width: 38%; }
+.flareo-admin.flareo-admin .ab-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.flareo-admin.flareo-admin .is-open > .ab-clamp { display: block; }
+.flareo-admin.flareo-admin .ab-more { margin-top: 2px; font-size: var(--flareo-a-text-xs); }
+.flareo-admin.flareo-admin .ab-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px; color: var(--flareo-a-ink-muted); text-align: center; }
+.flareo-admin.flareo-admin .ab-empty p { margin: 0; }
+.flareo-admin.flareo-admin .ab-empty__title { color: var(--flareo-a-ink); font-weight: 600; }
+@media (max-width: 1199px) {
+	.flareo-admin.flareo-admin .ab-layout:not(.ab-layout--solo) { grid-template-columns: 184px minmax(0, 1fr); grid-template-areas: "nav main" "nav aside"; }
+	.flareo-admin.flareo-admin .ab-layout--solo { grid-template-columns: 184px minmax(0, 1fr); }
+}
+@media (max-width: 960px) {
+	.flareo-admin.flareo-admin :is(.ab-layout, .ab-layout--solo, .ab-layout:not(.ab-layout--solo)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "nav" "main" "aside"; gap: 16px; }
+	/* relative, not static: the .screen-reader-text counts must stay inside this scroller, or the page scrolls sideways */
+	.flareo-admin.flareo-admin .ab-nav { position: relative; top: auto; max-height: none; overflow: auto hidden; padding: 2px 2px 6px; }
+	.flareo-admin.flareo-admin .ab-nav__list { flex-direction: row; gap: 8px; width: max-content; }
+	.flareo-admin.flareo-admin .ab-nav__item, .flareo-admin.flareo-admin .ab-nav__sub .ab-nav__item { min-height: 32px; padding: 4px 12px; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-surface); box-shadow: inset 0 0 0 1px var(--flareo-a-border-control); font-size: var(--flareo-a-text-sm); white-space: nowrap; }
+	.flareo-admin.flareo-admin .ab-nav__item[aria-current="page"] { background: var(--flareo-a-soft); box-shadow: inset 0 0 0 1.5px var(--flareo-a-ink); }
+	.flareo-admin.flareo-admin .ab-nav__sep { width: 1px; height: auto; margin: 4px 2px; }
+}
+@media (max-width: 600px) {
+	.flareo-admin.flareo-admin .ab-layout > .ab-nav { display: none; }
+	.flareo-admin.flareo-admin .ab-layout > .ab-select { display: flex; flex-direction: column; gap: 6px; grid-area: nav; }
+	.flareo-admin.flareo-admin .ab-head .field__input--search { width: 100%; margin-inline-start: 0; }
+	.flareo-admin.flareo-admin .abilities tbody th[scope="row"] { width: auto; }
+}
+.flareo-admin.flareo-admin .abilities { width: 100%; border-collapse: separate; border-spacing: 0; }
+.flareo-admin.flareo-admin .abilities thead th { padding: 10px 12px; text-align: start; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); background: var(--flareo-a-sunken); }
+.flareo-admin.flareo-admin .abilities thead th:first-child { border-start-start-radius: 10px; border-end-start-radius: 10px; }
+.flareo-admin.flareo-admin .abilities thead th:last-child { border-start-end-radius: 10px; border-end-end-radius: 10px; }
+.flareo-admin.flareo-admin .abilities tbody :is(th, td) { padding: 8px 12px; border-top: 1px solid var(--flareo-a-border); vertical-align: top; text-align: start; font-weight: 400; }
+.flareo-admin.flareo-admin .abilities .abilities__group th { padding: 14px 12px 4px; border-top: 0; font-size: var(--flareo-a-text-xs); font-weight: 700; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .abilities .abilities__group + tr :is(th, td) { border-top: 0; }
+.flareo-admin.flareo-admin .abilities__name { display: block; font-weight: 600; }
+.flareo-admin.flareo-admin .abilities__id { display: block; padding: 0; border: 0; border-radius: 0; background: none; font: var(--flareo-a-text-xs)/1.4 var(--flareo-a-font-mono); color: var(--flareo-a-ink-muted); overflow-wrap: anywhere; }
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .abilities thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+	.flareo-admin.flareo-admin :is(.abilities, .abilities tbody) { display: block; }
+	.flareo-admin.flareo-admin .abilities tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--flareo-a-border); }
+	.flareo-admin.flareo-admin .abilities tbody :is(th, td) { display: block; padding: 0; border: 0; }
+	.flareo-admin.flareo-admin .abilities tbody td:nth-child(2) { grid-column: 1 / -1; margin-top: 4px; }
+	.flareo-admin.flareo-admin .abilities .abilities__group { padding: 16px 0 0; border-top: 0; }
+	.flareo-admin.flareo-admin .abilities .abilities__group th { grid-column: 1 / -1; padding: 0; }
+	.flareo-admin.flareo-admin .abilities .abilities__group + tr { border-top: 0; }
+}

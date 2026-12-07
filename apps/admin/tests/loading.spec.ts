@@ -28,7 +28,7 @@ test( 'without the preload, a slow /admin/settings shows the skeleton frame firs
 	const skeleton = page.getByRole( 'status', { name: 'Loading settings' } );
 	await expect( skeleton ).toBeVisible();
 	await expect( page.getByRole( 'heading', { name: 'Settings' } ) ).toBeVisible(); // the frame, not a bare spinner
-	await expect( page.locator( '.tabs__tab' ) ).toHaveCount( 3 );
+	await expect( page.getByRole( 'navigation', { name: 'Settings sections' } ).locator( '.tabs__tab' ) ).toHaveCount( 3 );
 	await expect( page.locator( '#flareo-instructions' ) ).toBeVisible( { timeout: 10000 } );
 	await expect( skeleton ).toHaveCount( 0 );
 } );
@@ -76,8 +76,8 @@ test( 'the live preview says so when widget.js can\'t load', async ( { page } ) 
 	await expect( page.locator( '#flareo-instructions' ) ).toBeVisible();
 } );
 
-// ARCH (Stage 1 report): on phones the "Loading preview…" card sat on the save bar's Save button. While the save bar
-// shows, the card sits above it, on every width.
+// ARCH (Stage 1 report): on phones the "Loading preview…" card sat on the save bar's Save button. The card sits above
+// the bar, on every width (D34: the bar is always shown).
 test( '"Loading preview…" stays clear of the save bar @mobile', async ( { page } ) => {
 	await page.route( '**/widget*.js', () => {} ); // never answers: the card stays
 	await page.goto( '/?screen=settings' );
@@ -93,9 +93,10 @@ test( '"Loading preview…" stays clear of the save bar @mobile', async ( { page
 	} ).toBe( true );
 	// Save is clickable (nothing on top of it).
 	await save.click( { trial: true } );
-	// Saved: the bar goes, and the card returns to the launcher's corner.
+	// Saved: the bar stays (clean), and so does the card above it.
 	await save.click();
-	await expect( page.locator( '.save-bar' ) ).toHaveCount( 0 );
-	const vh = page.viewportSize()!.height;
-	await expect.poll( async () => Math.round( vh - ( ( await card.boundingBox() )!.y + ( await card.boundingBox() )!.height ) ) ).toBeLessThan( 40 );
+	await expect( page.locator( '.save-bar__message' ) ).toHaveText( 'All changes saved' );
+	const bar = ( await page.locator( '.save-bar' ).boundingBox() )!;
+	const c = ( await card.boundingBox() )!;
+	expect( c.y + c.height ).toBeLessThanOrEqual( bar.y );
 } );

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Mail;
 
 use PHPMailer\PHPMailer\PHPMailer;
+use P21\Flareo\Admin\Admin_Page;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Settings;
 
@@ -267,7 +268,7 @@ final class Transport {
 				'%4$s<p>%1$s <a href="%2$s">%3$s</a></p></div>',
 				/* translators: %d: failures in a row. */
 				esc_html( sprintf( __( 'Flareo AI: the last %d emails failed to send.', 'flareo' ), (int) $status['consecutive_failures'] ) ),
-				esc_url( admin_url( 'admin.php?page=flareo#human' ) ),
+				esc_url( Admin_Page::url( Admin_Page::CHATBOT ) . '#human' ),
 				esc_html__( 'Check the mail settings', 'flareo' ),
 				$open // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built with esc_attr() in Notices::classic_open().
 			);
@@ -279,7 +280,7 @@ final class Transport {
 				'%4$s<p>%1$s <a href="%2$s">%3$s</a></p></div>',
 				/* translators: %d: conversations. */
 				esc_html( sprintf( _n( 'Flareo AI: %d handoff email was not sent.', 'Flareo AI: %d handoff emails were not sent.', $failed, 'flareo' ), $failed ) ),
-				esc_url( admin_url( 'admin.php?page=flareo-conversations' ) ),
+				esc_url( Admin_Page::url( Admin_Page::CHATBOT, 'conversations' ) ),
 				esc_html__( 'Open Conversations to retry', 'flareo' ),
 				$open // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built with esc_attr() in Notices::classic_open().
 			);

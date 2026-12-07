@@ -261,7 +261,16 @@ final class Optin {
 	 * @param string $flag The notice's query flag.
 	 */
 	private static function back_to_optin( string $flag ): void {
-		wp_safe_redirect( admin_url( 'admin.php?page=flareo&flareo-optin=1&' . $flag . '=1' ) );
+		wp_safe_redirect(
+			Admin_Page::url(
+				Admin_Page::SLUG,
+				'',
+				array(
+					'flareo-optin' => '1',
+					$flag          => '1',
+				)
+			)
+		);
 		exit;
 	}
 
@@ -549,6 +558,6 @@ final class Optin {
 	 */
 	public static function only_on_flareo_screens( $show ): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; nothing is changed.
-		return true === $show && ( 'flareo' === $page || str_starts_with( $page, 'flareo-' ) );
+		return true === $show && in_array( $page, Admin_Page::slugs(), true );
 	}
 }

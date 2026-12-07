@@ -2,6 +2,7 @@
 // the retrieval mode (whole site / hybrid / keyword) and why, embedding progress while a rebuild runs (polled), and
 // Rebuild now. Built admin.js against dev/mock-api.ts (each status GET moves a running rebuild on by a quarter).
 import { expect, test, type Page } from '@playwright/test';
+import { choose, valuesOf } from './helpers/select';
 
 /** The save bar is sticky at the bottom: bring it into view first (Chromium on a phone otherwise hits the content under it). */
 const save = async ( p: Page ) => {
@@ -72,17 +73,50 @@ test( 'an embedding error is shown, search stays keyword-only, no polling', asyn
 } );
 
 test( 'Settings → Chatbot: the short status, Search and Embeddings save', async ( { page } ) => {
-	await page.goto( '/?screen=settings&provider=anthropic&index=keyword#agent' );
+	await page.goto( '/?screen=settings&keys=all&provider=anthropic&index=keyword#agent' ); // D30: only set-up providers that embed are offered
 	const status = page.locator( '.index-status' );
 	await expect( status.locator( '.badge' ).first() ).toHaveText( 'Keyword search' );
 	await expect( status ).toContainText( 'Anthropic has no embeddings API' );
 	await expect( status.locator( '.facts' ) ).toHaveCount( 0 ); // compact
-	await expect( page.getByRole( 'link', { name: 'Knowledge' } ).first() ).toHaveAttribute( 'href', /page=flareo-knowledge/ );
-	await page.locator( '#flareo-retrieval' ).selectOption( 'whole' );
-	await page.locator( '#flareo-embed' ).selectOption( 'openai' );
+	await expect( page.locator( '.plugin__body' ).getByRole( 'link', { name: 'Knowledge' } ).first() ).toHaveAttribute( 'href', /admin\.php\?page=flareo-chatbot&tab=knowledge$/ );
+	await choose( page.locator( '#flareo-retrieval' ), 'whole' );
+	await choose( page.locator( '#flareo-embed' ), 'openai' );
 	await save( page );
 	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
 	expect( sent ).toMatchObject( { retrieval: 'whole', embed_provider: 'openai' } );
+} );
+
+// D30: Embeddings lists only set-up providers that can embed, by name (a Custom entry by its name).
+test( 'D30: Embeddings offers the set-up providers that embed, by name', async ( { page } ) => {
+	await page.goto( '/?screen=settings&keys=compat-saved#agent' );
+	expect( await valuesOf( page.locator( '#flareo-embed' ) ) ).toEqual( [ '', 'custom-1', 'none' ] );
+	await page.locator( '#flareo-embed' ).click();
+	await expect( page.getByRole( 'option', { name: 'Company server' } ) ).toBeVisible();
+	await page.keyboard.press( 'Escape' );
+	await page.goto( '/?screen=settings&keys=openrouter#agent' ); // OpenRouter embeds (models.json), so it is offered
+	expect( await valuesOf( page.locator( '#flareo-embed' ) ) ).toEqual( [ '', 'openrouter', 'none' ] );
+} );
+
+// D30 (ARCH): a non-native provider building the index needs an embedding model, saved as embed_models[id]. The
+// service's list offers only its embedding models; any other id can be typed. Natives show no such field.
+test( 'D30: Embedding model for a non-native index provider @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=settings&keys=compat-saved&models=embed#agent' ); // chat: custom-1, Embeddings: same
+	const pick = page.locator( '#flareo-embed-model' );
+	await expect( pick ).toBeVisible();
+	expect( await valuesOf( pick ) ).toEqual( [ 'mistral-embed' ] );
+	await pick.click();
+	await page.locator( '.select__search' ).fill( 'my-embed-v2' );
+	await page.keyboard.press( 'Enter' );
+	await expect( pick ).toHaveAttribute( 'data-value', 'my-embed-v2' );
+	await save( page );
+	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
+	expect( sent ).toMatchObject( { embed_models: { 'custom-1': 'my-embed-v2' } } );
+	// "None" and a native provider: no field.
+	await choose( page.locator( '#flareo-embed' ), 'none' );
+	await expect( pick ).toHaveCount( 0 );
+	await page.goto( '/?screen=settings&keys=all&provider=openai#agent' );
+	await expect( page.locator( '#flareo-embed' ) ).toBeVisible();
+	await expect( pick ).toHaveCount( 0 );
 } );
 
 test( 'Knowledge entry title says it is shown to visitors when cited', async ( { page } ) => {
@@ -98,14 +132,19 @@ test( 'D6: "Always the whole site" is greyed out over the limit, with the reason
 	await page.goto( '/?screen=settings&index=toolarge#agent' );
 	const select = page.locator( '#flareo-retrieval' );
 	await expect( select ).toBeVisible();
-	const whole = select.locator( 'option[value="whole"]' );
-	await expect( whole ).toBeDisabled();
+	await select.click();
+	const whole = page.locator( '[role="listbox"] [role="option"][data-value="whole"]' );
+	await expect( whole ).toHaveAttribute( 'aria-disabled', 'true' );
 	await expect( whole ).toHaveText( 'Always the whole site (too large)' );
+	await whole.click( { force: true } ); // can't be chosen: the list stays open
+	await expect( whole ).toBeVisible();
+	await page.keyboard.press( 'Escape' );
+	await expect( whole ).toHaveCount( 0 );
 	const why = 'Your content is too large to send whole (about 128,400 tokens; the limit is 40,000), so each question gets the best-matching sections.';
 	await expect( page.locator( '#flareo-whole-why' ) ).toHaveText( why );
 	await expect( select ).toHaveAttribute( 'aria-describedby', 'flareo-whole-why' );
 	// Another choice saves; the server would refuse whole (400 invalid_setting on retrieval).
-	await select.selectOption( 'auto' );
+	await choose( select, 'auto' );
 	await save( page );
 	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
 	expect( sent.retrieval ).toBe( 'auto' );
@@ -116,7 +155,9 @@ test( 'D6: "Always the whole site" is greyed out over the limit, with the reason
 
 test( 'D6: under the limit (or an older server without whole_allowed) the option is available', async ( { page } ) => {
 	await page.goto( '/?screen=settings#agent' );
-	await expect( page.locator( '#flareo-retrieval option[value="whole"]' ) ).toBeEnabled();
+	await page.locator( '#flareo-retrieval' ).click();
+	await expect( page.locator( '[role="listbox"] [role="option"][data-value="whole"]' ) ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	await page.keyboard.press( 'Escape' );
 	await expect( page.locator( '#flareo-whole-why' ) ).toHaveCount( 0 );
 	await expect( page.locator( '#flareo-retrieval' ) ).not.toHaveAttribute( 'aria-describedby', /.+/ );
 } );
@@ -129,7 +170,7 @@ test( 'D11: the left-out warning counts the entries and lists them as links to t
 	await expect( warn.locator( 'p' ).first() ).toHaveText( "2 entries are left out because your knowledge base is over its size limit, so the bot can't use them. Shorten entries or move some to Draft." );
 	const list = warn.getByRole( 'list', { name: 'Left out: over the size limit' } );
 	await expect( list.getByRole( 'link' ) ).toHaveText( [ 'Pricing and licences', 'Refund policy' ] );
-	await expect( list.getByRole( 'link' ).first() ).toHaveAttribute( 'href', '?page=flareo-knowledge&edit=1' );
+	await expect( list.getByRole( 'link' ).first() ).toHaveAttribute( 'href', /admin\.php\?page=flareo-chatbot&tab=knowledge&edit=1$/ );
 	// Above the general provider warning, inside the Knowledge card.
 	expect( await warn.evaluate( ( n ) => !! n.closest( '.card' ) ) ).toBe( true );
 	await list.getByRole( 'link', { name: 'Refund policy' } ).click();

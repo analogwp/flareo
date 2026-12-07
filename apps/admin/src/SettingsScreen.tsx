@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminPage, errorText, get, post } from './api';
+import { adminPage, chatbotUrl, contextUrl, errorText, get, post, type ApiError } from './api';
 import { brandStandContrast, COLOUR_DEFAULTS, onBrandContrast, pairContrast } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
-import { SetupScreen } from './SetupScreen';
 import type { IconName } from './icons';
 import type { CheckStep, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
-import { ConnectionRows } from './Providers';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, SaveBar, Sections, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
+import { ProviderPicker } from './Providers';
 import { IndexPanel, SearchRows } from './IndexStatus';
 import { UsageRows } from './Usage';
 import { PlacementGroup } from './Placement';
+import { Select } from './Select';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -20,8 +20,9 @@ const AI_STATUS: Record< string, string > = {
 	'': __( 'Answering from your content.', 'flareo' ),
 	ai_off: __( 'AI answers are switched off.', 'flareo' ),
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'flareo' ),
+	no_provider: __( 'No AI provider is chosen (Chatbot → Connection).', 'flareo' ),
 	no_sources: __( 'Add an active knowledge base entry (Flareo AI → Knowledge) or choose a post type (Settings → Chatbot → Knowledge).', 'flareo' ),
-	no_key: __( 'The AI provider has no API key (Settings → Chatbot → Connection).', 'flareo' ),
+	no_key: __( 'The AI provider has no API key (Connections → API Providers).', 'flareo' ),
 };
 
 type Tab = 'chat-box' | 'agent' | 'human';
@@ -50,7 +51,6 @@ export function SettingsScreen() {
 	const [ data, setData ] = useState< SettingsResponse | null >( null );
 	const [ draft, setDraft ] = useState< Draft >( {} );
 	const [ error, setError ] = useState( '' );
-	const [ saved, setSaved ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
@@ -65,6 +65,11 @@ export function SettingsScreen() {
 		return () => window.removeEventListener( 'hashchange', onHash );
 	}, [] );
 
+	// 1.0's #setup view is the setup wizard now (1.1).
+	useEffect( () => {
+		if ( view === 'setup' ) window.location.replace( adminPage( 'flareo-setup' ) );
+	}, [ view ] );
+
 	// First paint uses the copy printed into the page (preloaded), so this resolves without a request.
 	const [ attempt, setAttempt ] = useState( 0 );
 	useEffect( () => {
@@ -77,7 +82,6 @@ export function SettingsScreen() {
 		setAttempt( ( n ) => n + 1 );
 	};
 
-	const clearSaved = useCallback( () => setSaved( '' ), [] );
 
 	if ( ! data ) {
 		return <SettingsLoading error={ error } onRetry={ retry } />;
@@ -95,32 +99,30 @@ export function SettingsScreen() {
 		try {
 			const next = await post< SettingsResponse >( '/admin/settings', changes );
 			setData( next );
-			setDraft( {} );
-			setSaved( __( 'Changes saved.', 'flareo' ) );
+			setDraft( {} ); // D34: the bar says "All changes saved"; no toast.
 			return true;
 		} catch ( e ) {
-			setError( errorText( e ) );
+			// D34: the bar stays dirty; the toast sits above it until dismissed. A refusal (4xx) says what to fix, as the
+			// server words it (provider not ready, test the keys first…); a network or server error is the title only.
+			const err = e as ApiError;
+			const status = err?.data?.status ?? 0;
+			// SMM 18 §16, DSGN: a refusal drops "so try again" (retrying won't help until the owner fixes what it names).
+			const why = status >= 400 && status < 500 ? new DOMParser().parseFromString( err.message ?? '', 'text/html' ).body.textContent?.trim() ?? '' : '';
+			showToast( why ? { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here.', 'flareo' ), detail: why } : { kind: 'danger', text: __( 'Couldn\'t save. Your changes are still here, so try again.', 'flareo' ) } );
 			return false;
 		} finally {
 			setBusy( false );
 		}
 	};
 
-	if ( view === 'setup' ) {
-		return (
-			<Shell topbar={ false }>
-				<LivePreview s={ s } data={ data } visible={ false } />
-				<SetupScreen data={ data } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
-			</Shell>
-		);
-	}
+	if ( view === 'setup' ) return null;
 
 	const tab = view;
-	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi };
+	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, realAi, setRealAi };
 	const live = ! data.killed && ! data.settings.admins_only;
 
 	return (
-		<Shell>
+		<Shell tab="settings">
 			<LivePreview s={ s } data={ data } visible realAi={ realAi } instructions={ instructionsText( s, draft, data ) } />
 			<div className="plugin__body">
 				<AppNotices />
@@ -136,7 +138,7 @@ export function SettingsScreen() {
 							</div>
 							<nav className="tabs tabs--card tabs--nav tabs--sticky" aria-label={ __( 'Settings sections', 'flareo' ) }>
 								{ TABS.map( ( t ) => (
-									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'page' : undefined }>
+									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'true' : undefined }>
 										<Icon name={ t.icon } />
 										{ t.label }
 									</a>
@@ -161,23 +163,7 @@ export function SettingsScreen() {
 					</aside>
 				</div>
 			</div>
-			{ dirty && (
-				<div className="save-bar">
-					<span className="save-bar__message">
-						<Icon name="alert-circle" />
-						{ __( 'Unsaved changes', 'flareo' ) }
-					</span>
-					<div className="save-bar__actions">
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'flareo' ) }
-						</button>
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save changes', 'flareo' ) }
-						</button>
-					</div>
-				</div>
-			) }
-			{ saved && ! dirty && <Toast text={ saved } onDone={ clearSaved } /> }
+			<SaveBar dirty={ dirty } busy={ busy } onDiscard={ () => setDraft( {} ) } onSave={ () => void save() } />
 		</Shell>
 	);
 }
@@ -192,7 +178,6 @@ interface TabProps {
 	busy: boolean;
 	setBusy: ( b: boolean ) => void;
 	setError: ( e: string ) => void;
-	setSaved: ( t: string ) => void;
 	realAi: boolean;
 	setRealAi: ( on: boolean ) => void;
 }
@@ -212,7 +197,7 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 				</Row>
 			</Group>
 
-			<Group title={ __( 'Look', 'flareo' ) }>
+			<Group title={ __( 'Look', 'flareo' ) } action={ <LookReset s={ s } set={ set } /> }>
 				<Row label={ __( 'Name', 'flareo' ) } htmlFor="flareo-brand-name" hint={ __( 'Shown in the chat box header. Empty: the site title.', 'flareo' ) }>
 					<input id="flareo-brand-name" className="field__input" type="text" maxLength={ 32 } value={ s.brand_name } onChange={ ( e ) => set( 'brand_name', e.target.value ) } />
 				</Row>
@@ -223,27 +208,27 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 					htmlFor="flareo-scheme"
 					hint={ __( 'Whether the chat box is light or dark. “Follow” matches your page\'s background, else the visitor\'s system setting.', 'flareo' ) }
 				>
-					<select id="flareo-scheme" className="field__select" value={ s.scheme } onChange={ ( e ) => set( 'scheme', e.target.value as Settings[ 'scheme' ] ) }>
-						<option value="auto">{ __( 'Follow the page', 'flareo' ) }</option>
-						<option value="light">{ __( 'Light', 'flareo' ) }</option>
-						<option value="dark">{ __( 'Dark', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-scheme" label={ __( 'Colour scheme', 'flareo' ) } value={ s.scheme } onChange={ ( v ) => set( 'scheme', v as Settings[ 'scheme' ] ) } options={ [
+						{ value: 'auto', label: __( 'Follow the page', 'flareo' ) },
+						{ value: 'light', label: __( 'Light', 'flareo' ) },
+						{ value: 'dark', label: __( 'Dark', 'flareo' ) },
+					] } />
 				</Row>
 				<Row label={ __( 'Font', 'flareo' ) } htmlFor="flareo-font">
-					<select id="flareo-font" className="field__select" value={ s.font } onChange={ ( e ) => set( 'font', e.target.value as Settings[ 'font' ] ) }>
-						<option value="inherit">{ __( 'The site\'s font', 'flareo' ) }</option>
-						<option value="system">{ __( 'System font', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-font" label={ __( 'Font', 'flareo' ) } value={ s.font } onChange={ ( v ) => set( 'font', v as Settings[ 'font' ] ) } options={ [
+						{ value: 'inherit', label: __( 'The site\'s font', 'flareo' ) },
+						{ value: 'system', label: __( 'System font', 'flareo' ) },
+					] } />
 				</Row>
 			</Group>
 
 			<Group title={ __( 'Launcher', 'flareo' ) }>
 				<Row label={ __( 'Position', 'flareo' ) } htmlFor="flareo-position" hint={ __( 'At 0 (the default), the chat tab sits right against the edge of the screen.', 'flareo' ) }>
 					<div className="setting__inline">
-						<select id="flareo-position" className="field__select" value={ s.position } onChange={ ( e ) => set( 'position', e.target.value as Settings[ 'position' ] ) }>
-							<option value="right">{ __( 'Bottom right', 'flareo' ) }</option>
-							<option value="left">{ __( 'Bottom left', 'flareo' ) }</option>
-						</select>
+						<Select id="flareo-position" label={ __( 'Position', 'flareo' ) } value={ s.position } onChange={ ( v ) => set( 'position', v as Settings[ 'position' ] ) } options={ [
+						{ value: 'right', label: __( 'Bottom right', 'flareo' ) },
+						{ value: 'left', label: __( 'Bottom left', 'flareo' ) },
+					] } />
 						<input className="field__input field__input--narrow" type="number" min={ 0 } max={ 200 } aria-label={ __( 'Offset from the side, px', 'flareo' ) } value={ s.offset_x } onChange={ ( e ) => set( 'offset_x', Number( e.target.value ) ) } />
 						<input className="field__input field__input--narrow" type="number" min={ 0 } max={ 200 } aria-label={ __( 'Offset from the bottom, px', 'flareo' ) } value={ s.offset_y } onChange={ ( e ) => set( 'offset_y', Number( e.target.value ) ) } />
 						<span className="setting__note">{ __( 'px from the side and bottom', 'flareo' ) }</span>
@@ -283,9 +268,6 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 						onChange={ ( v ) => set( 'powered_by', v ) }
 					/>
 				</Row>
-				<Row label={ __( 'On delete', 'flareo' ) }>
-					<Toggle label={ __( 'Delete chats and settings', 'flareo' ) } hint={ __( 'When the plugin is deleted. This cannot be undone.', 'flareo' ) } checked={ s.delete_on_uninstall } onChange={ ( v ) => set( 'delete_on_uninstall', v ) } />
-				</Row>
 			</Group>
 
 			<DevPanel>
@@ -299,11 +281,11 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 						</>
 					}
 				>
-					<select id="flareo-ip" className="field__select" value={ s.ip_source } onChange={ ( e ) => set( 'ip_source', e.target.value as Settings[ 'ip_source' ] ) }>
-						<option value="auto">{ __( 'Automatic (recommended)', 'flareo' ) }</option>
-						<option value="remote_addr">{ __( 'The connection (REMOTE_ADDR)', 'flareo' ) }</option>
-						<option value="cloudflare">{ __( 'Cloudflare (CF-Connecting-IP)', 'flareo' ) }</option>
-					</select>
+					<Select id="flareo-ip" label={ __( 'Visitor IP from', 'flareo' ) } value={ s.ip_source } onChange={ ( v ) => set( 'ip_source', v as Settings[ 'ip_source' ] ) } options={ [
+						{ value: 'auto', label: __( 'Automatic (recommended)', 'flareo' ) },
+						{ value: 'remote_addr', label: __( 'The connection (REMOTE_ADDR)', 'flareo' ) },
+						{ value: 'cloudflare', label: __( 'Cloudflare (CF-Connecting-IP)', 'flareo' ) },
+					] } />
 					{ s.ip_source === 'remote_addr' && data.cloudflare.behind && (
 						<Notice kind="warning">{ __( 'Requests reach this site through Cloudflare, so with this setting every visitor shares a few Cloudflare addresses and the rate limits hit everyone at once. Choose Automatic.', 'flareo' ) }</Notice>
 					) }
@@ -317,6 +299,54 @@ function ChatBoxTab( { data, s, set }: TabProps ) {
 // (for a rollback) and the chat box ignores it.
 
 type ColourKey = 'color_bg_light' | 'color_bg_dark' | 'color_text_light' | 'color_text_dark' | 'color_light' | 'color_dark';
+
+/** D33: the Look fields "Reset to default" puts back. Colours: empty = the chat box's default (contrast.ts COLOUR_DEFAULTS). */
+const LOOK_DEFAULTS = { color_bg_light: '', color_text_light: '', color_light: '', color_bg_dark: '', color_text_dark: '', color_dark: '', scheme: 'auto', font: 'inherit' } as const;
+const COLOUR_OF: Record< ColourKey, [ 'light' | 'dark', 'bg' | 'text' | 'brand' ] > = {
+	color_bg_light: [ 'light', 'bg' ],
+	color_text_light: [ 'light', 'text' ],
+	color_light: [ 'light', 'brand' ],
+	color_bg_dark: [ 'dark', 'bg' ],
+	color_text_dark: [ 'dark', 'text' ],
+	color_dark: [ 'dark', 'brand' ],
+};
+
+/** A Look value off its default (saved or unsaved). A colour equal to its default hex counts as the default. */
+const lookChanged = ( s: Settings ) =>
+	( Object.keys( LOOK_DEFAULTS ) as ( keyof typeof LOOK_DEFAULTS )[] ).some( ( k ) => {
+		const v = String( s[ k ] ?? '' ).toLowerCase();
+		if ( k in COLOUR_OF ) {
+			const [ sc, kind ] = COLOUR_OF[ k as ColourKey ];
+			return v !== '' && v !== COLOUR_DEFAULTS[ sc ][ kind ];
+		}
+		return v !== LOOK_DEFAULTS[ k ];
+	} );
+
+/** D33 addendum (DSGN widget-warm §4, SMM 18 §17): shown only off the defaults; a click puts the defaults in as
+ *  unsaved edits (the save bar is the feedback, Discard undoes it). The button then goes away, so focus moves to the
+ *  Look heading. */
+function LookReset( { s, set }: { s: Settings; set: SetFn } ) {
+	if ( ! lookChanged( s ) ) return null;
+	return (
+		<>
+			<button
+				type="button"
+				className="button button--link"
+				aria-describedby="flareo-look-reset-hint"
+				onClick={ ( e ) => {
+					const heading = e.currentTarget.closest( '.card__header' )?.querySelector< HTMLElement >( '.card__section-title' );
+					for ( const [ k, v ] of Object.entries( LOOK_DEFAULTS ) ) if ( String( s[ k as keyof Settings ] ?? '' ) !== v ) set( k as keyof Draft, v as never );
+					requestAnimationFrame( () => heading?.focus() );
+				} }
+			>
+				{ __( 'Reset to default', 'flareo' ) }
+			</button>
+			<span id="flareo-look-reset-hint" className="screen-reader-text">
+				{ __( 'Puts the colours and look options back to the default. Nothing changes until you save.', 'flareo' ) }
+			</span>
+		</>
+	);
+}
 
 /**
  * The chat box's colours (#39 follow-up): Background, Text and Brand, per scheme. Only the scheme(s) the chat box
@@ -346,15 +376,11 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 			if ( text < 4.5 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'text %s:1', 'flareo' ), text.toFixed( 1 ) ) );
 			const onBrand = onBrandContrast( brandColour );
 			if ( onBrand < 4.5 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'text on brand %s:1', 'flareo' ), onBrand.toFixed( 1 ) ) );
-			const stand = brandStandContrast( brandColour, bg ); // the fill or its midnight edge (1.0)
+			const stand = brandStandContrast( brandColour, bg ); // the fill or its ink edge
 			if ( stand < 3 ) out.push( /* translators: %s: contrast ratio. */ sprintf( __( 'brand %s:1', 'flareo' ), stand.toFixed( 1 ) ) );
 			return out.length ? /* translators: 1: Light or Dark, 2: list of low contrasts. */ sprintf( __( '%1$s: %2$s', 'flareo' ), sc === 'light' ? __( 'Light', 'flareo' ) : __( 'Dark', 'flareo' ), out.join( ', ' ) ) : '';
 		} )
 		.filter( Boolean );
-	// Any colour off its default, in either scheme (hidden columns count too: reset covers both).
-	const custom = ( [ 'light', 'dark' ] as const ).some(
-		( sc ) => s[ `color_bg_${ sc }` as ColourKey ] || s[ `color_text_${ sc }` as ColourKey ] || s[ `color_${ sc }` as ColourKey ]
-	);
 	return (
 		<Row
 			label={ __( 'Colours', 'flareo' ) }
@@ -365,7 +391,7 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 					<thead>
 						<tr>
 							<th className="table__head-cell">
-								<span hidden>{ __( 'Colour', 'flareo' ) }</span>
+								<span className="screen-reader-text">{ __( 'Colour', 'flareo' ) }</span>
 							</th>
 							{ schemes.map( ( sc ) => (
 								<th key={ sc } className="table__head-cell">
@@ -406,23 +432,6 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 				<Notice kind="warning">
 					<strong>{ __( 'Low contrast', 'flareo' ) }</strong> · { issues.join( ' · ' ) }
 				</Notice>
-			) }
-			{ custom && (
-				<div className="setting__inline">
-					<button
-						type="button"
-						className="button button--link"
-						onClick={ () => {
-							for ( const sc of [ 'light', 'dark' ] as const ) {
-								set( `color_bg_${ sc }` as ColourKey, '' );
-								set( `color_text_${ sc }` as ColourKey, '' );
-								set( `color_${ sc }` as ColourKey, '' ); // empty = the theme's own brand colour
-							}
-						} }
-					>
-						{ __( 'Reset to defaults', 'flareo' ) }
-					</button>
-				</div>
 			) }
 		</Row>
 	);
@@ -466,7 +475,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 			<InstructionsGroup data={ data } draft={ draft } s={ s } set={ set } realAi={ realAi } setRealAi={ setRealAi } />
 
 			<Group title={ __( 'Connection', 'flareo' ) }>
-				<ConnectionRows data={ data } s={ s } set={ set } draft={ draft } dirty={ dirty } streamTest={ <StreamTest /> } />
+				<ProviderPicker data={ data } s={ s } set={ set } streamTest={ <StreamTest /> } />
 			</Group>
 
 			<Group title={ __( 'Knowledge', 'flareo' ) }>
@@ -486,7 +495,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 					</div>
 				</Row>
 				<SearchRows s={ s } set={ set } ix={ data.index } />
-				<Row label={ __( 'Index', 'flareo' ) } hint={ createInterpolateElement( __( 'Details on the <a>Knowledge</a> screen.', 'flareo' ), { a: <a href={ adminPage( 'flareo-knowledge' ) } /> } ) }>
+				<Row label={ __( 'Index', 'flareo' ) } hint={ createInterpolateElement( __( 'Details on the <a>Knowledge</a> screen.', 'flareo' ), { a: <a href={ chatbotUrl( 'knowledge' ) } /> } ) }>
 					<IndexPanel initial={ data.index } provider={ s.provider } compact />
 				</Row>
 			</Group>
@@ -507,7 +516,7 @@ function AgentTab( { data, s, set, draft, dirty, realAi, setRealAi }: TabProps )
 				<Row label={ __( 'Pricing page', 'flareo' ) } htmlFor="flareo-pricing" hint={ __( 'The chatbot links it for pricing and billing questions and offers a person. Empty: it always offers a person.', 'flareo' ) }>
 					<input id="flareo-pricing" className="field__input" type="url" placeholder="https://" value={ s.pricing_url } onChange={ ( e ) => set( 'pricing_url', e.target.value ) } />
 				</Row>
-				<UsageRows s={ s } set={ set } saved={ data } />
+				<UsageRows saved={ data } />
 			</Group>
 
 		</Sections>
@@ -779,11 +788,11 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 				{ test && ( test.ok ? <Notice kind="success">{ __( 'Secret accepted.', 'flareo' ) }</Notice> : <Notice kind="danger">{ /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'flareo' ), test.codes.join( ', ' ) || __( 'no reason given', 'flareo' ) ) }</Notice> ) }
 			</Row>
 			<Row label={ __( 'Appearance', 'flareo' ) } htmlFor="flareo-ts-look">
-				<select id="flareo-ts-look" className="field__select" value={ s.turnstile_appearance } onChange={ ( e ) => set( 'turnstile_appearance', e.target.value as Settings[ 'turnstile_appearance' ] ) }>
-					<option value="auto">{ __( 'Auto (follow the chat box)', 'flareo' ) }</option>
-					<option value="light">{ __( 'Light', 'flareo' ) }</option>
-					<option value="dark">{ __( 'Dark', 'flareo' ) }</option>
-				</select>
+				<Select id="flareo-ts-look" label={ __( 'Appearance', 'flareo' ) } value={ s.turnstile_appearance } onChange={ ( v ) => set( 'turnstile_appearance', v as Settings[ 'turnstile_appearance' ] ) } options={ [
+						{ value: 'auto', label: __( 'Auto (follow the chat box)', 'flareo' ) },
+						{ value: 'light', label: __( 'Light', 'flareo' ) },
+						{ value: 'dark', label: __( 'Dark', 'flareo' ) },
+					] } />
 			</Row>
 		</Group>
 	);
@@ -1024,10 +1033,10 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 	return (
 		<Group title={ __( 'Sending email', 'flareo' ) }>
 			<Row label={ __( 'Send with', 'flareo' ) } htmlFor="flareo-transport" hint={ __( 'SMTP applies to this plugin\'s emails only; other emails on the site are not affected.', 'flareo' ) }>
-				<select id="flareo-transport" className="field__select" value={ s.mail_transport } onChange={ ( e ) => set( 'mail_transport', e.target.value as Settings[ 'mail_transport' ] ) }>
-					<option value="php">{ __( 'WordPress mail (as the site is set up)', 'flareo' ) }</option>
-					<option value="smtp">{ __( 'SMTP (built in)', 'flareo' ) }</option>
-				</select>
+				<Select id="flareo-transport" label={ __( 'Send with', 'flareo' ) } value={ s.mail_transport } onChange={ ( v ) => set( 'mail_transport', v as Settings[ 'mail_transport' ] ) } options={ [
+						{ value: 'php', label: __( 'WordPress mail (as the site is set up)', 'flareo' ) },
+						{ value: 'smtp', label: __( 'SMTP (built in)', 'flareo' ) },
+					] } />
 			</Row>
 			{ smtp && (
 				<>
@@ -1037,11 +1046,11 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 					<Row label={ __( 'Port and encryption', 'flareo' ) } htmlFor="flareo-smtp-port">
 						<div className="setting__inline">
 							<input id="flareo-smtp-port" className="field__input field__input--narrow" type="number" min={ 1 } max={ 65535 } value={ s.smtp_port } onChange={ ( e ) => set( 'smtp_port', Number( e.target.value ) ) } />
-							<select className="field__select" aria-label={ __( 'Encryption', 'flareo' ) } value={ s.smtp_encryption } onChange={ ( e ) => set( 'smtp_encryption', e.target.value as Settings[ 'smtp_encryption' ] ) }>
-								<option value="starttls">{ __( 'STARTTLS (usually 587)', 'flareo' ) }</option>
-								<option value="ssl">{ __( 'SSL/TLS (usually 465)', 'flareo' ) }</option>
-								<option value="none">{ __( 'None', 'flareo' ) }</option>
-							</select>
+							<Select id="flareo-smtp-encryption" label={ __( 'Encryption', 'flareo' ) } ariaLabel={ __( 'Encryption', 'flareo' ) } value={ s.smtp_encryption } onChange={ ( v ) => set( 'smtp_encryption', v as Settings[ 'smtp_encryption' ] ) } options={ [
+						{ value: 'starttls', label: __( 'STARTTLS (usually 587)', 'flareo' ) },
+						{ value: 'ssl', label: __( 'SSL/TLS (usually 465)', 'flareo' ) },
+						{ value: 'none', label: __( 'None', 'flareo' ) },
+					] } />
 						</div>
 					</Row>
 					<Row label={ __( 'Authentication', 'flareo' ) }>
@@ -1120,7 +1129,7 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 				{ mail.consecutive_failures >= 3 && <Notice kind="danger">{ /* translators: %s: number of emails. */ sprintf( __( 'The last %s emails failed.', 'flareo' ), mail.consecutive_failures.toLocaleString() ) }</Notice> }
 				{ mail.failed_handoffs > 0 && (
 					<Notice kind="warning">
-						{ createInterpolateElement( /* translators: %s: number of emails. */ sprintf( _n( '%s handoff email not sent: retry it in <link>Conversations</link>.', '%s handoff emails not sent: retry them in <link>Conversations</link>.', mail.failed_handoffs, 'flareo' ), mail.failed_handoffs.toLocaleString() ), { link: <a href={ adminPage( 'flareo-conversations' ) } /> } ) }
+						{ createInterpolateElement( /* translators: %s: number of emails. */ sprintf( _n( '%s handoff email not sent: retry it in <link>Conversations</link>.', '%s handoff emails not sent: retry them in <link>Conversations</link>.', mail.failed_handoffs, 'flareo' ), mail.failed_handoffs.toLocaleString() ), { link: <a href={ chatbotUrl( 'conversations' ) } /> } ) }
 					</Notice>
 				) }
 			</Row>
@@ -1236,7 +1245,7 @@ function SetupCard( { data }: { data: SettingsResponse } ) {
 				) ) }
 			</ul>
 			<div className="card__footer">
-				<a className="button" href="#setup">
+				<a className="button" href={ adminPage( 'flareo-setup' ) }>
 					{ __( 'Run setup', 'flareo' ) }
 				</a>
 			</div>
@@ -1315,6 +1324,7 @@ function InstructionsGroup( { data, draft, s, set, realAi, setRealAi }: { data: 
 						</pre>
 					</div>
 				</details>
+				<ContextSwitches data={ data } s={ s } set={ set } />
 				<Toggle
 					label={ __( 'Try with real AI in the live preview', 'flareo' ) }
 					hint={ __( 'Questions in the preview get answers from your AI provider with these instructions, saved or not. It costs like a normal question; up to 20 an hour', 'flareo' ) }
@@ -1327,12 +1337,34 @@ function InstructionsGroup( { data, draft, s, set, realAi, setRealAi }: { data: 
 }
 
 /**
+ * D36 (DSGN skills-rules §3; SMM 21 §3): the chatbot follows the Rules and draws on the Skills that are on. Page
+ * settings, saved with the save bar; off by default. With none on yet, a hint links to Context → Rules. After Use
+ * Skills is saved on, a note says the index is rebuilding (the server queues it).
+ */
+function ContextSwitches( { data, s, set }: { data: SettingsResponse; s: Settings; set: SetFn } ) {
+	const [ wasOn ] = useState( !! data.settings.use_skills );
+	const n = data.context_counts;
+	return (
+		<div className="stack stack--tight">
+			<Toggle label={ __( 'Follow Rules', 'flareo' ) } hint={ __( 'Adds the Rules that are on (Context → Rules) to the chatbot\'s instructions. Visitors may see their effect in answers, so leave out anything private.', 'flareo' ) } checked={ !! s.follow_rules } onChange={ ( v ) => set( 'follow_rules', v ) } />
+			<Toggle label={ __( 'Use Skills', 'flareo' ) } hint={ __( 'Lets the chatbot draw on the Skills that are on (Context → Skills) when they match a question. Visitors may see text from them in answers. Skills are never shown as source links.', 'flareo' ) } checked={ !! s.use_skills } onChange={ ( v ) => set( 'use_skills', v ) } />
+			{ n && ! n.rules && ! n.skills && (
+				<p className="field__hint">
+					{ __( 'No rules or skills yet.', 'flareo' ) } <a href={ contextUrl( 'rules' ) }>{ __( 'Add them in Context.', 'flareo' ) }</a>
+				</p>
+			) }
+			{ ! wasOn && data.settings.use_skills && <Notice>{ __( 'The chatbot\'s search index is updating to include your skills.', 'flareo' ) }</Notice> }
+		</div>
+	);
+}
+
+/**
  * The frame while /admin/settings loads, the same as the skeleton PHP prints (Admin_Page::render): no layout
  * jump when the app takes over. A failure shows its reason and "Try again" instead of loading for ever.
  */
 function SettingsLoading( { error, onRetry }: { error: string; onRetry: () => void } ) {
 	return (
-		<Shell>
+		<Shell tab="settings">
 			<div className="plugin__body">
 				<AppNotices />
 				<div className="columns">

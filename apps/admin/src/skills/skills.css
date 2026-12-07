@@ -1,0 +1,55 @@
+/* D36 · Context → Skills and Rules (DSGN design/skills-rules/reference/skills-rules.css). Ships with the lazy chunk
+   (its own CSS file, ≤ 1.5 KB gz), so admin.css does not grow. Preview headings are h4–h6 (the page has h2/h3). */
+.flareo-admin.flareo-admin .sr-card { gap: 0; padding: 0; overflow: hidden; }
+.flareo-admin.flareo-admin .sr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .sr-tools .field__input--search { flex: 1 1 200px; width: auto; max-width: 320px; }
+.flareo-admin.flareo-admin .sr-tools > .button { margin-inline-start: auto; }
+.flareo-admin.flareo-admin .sr-list { margin: 0; padding: 0; list-style: none; }
+.flareo-admin.flareo-admin .sr-list > li + li, .flareo-admin.flareo-admin .sr-foot { border-top: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .sr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .srow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-inline-start: 20px; }
+.flareo-admin.flareo-admin .srow > .prow__btn { grid-template-columns: minmax(0, 1fr) 20px; padding-inline-start: 14px; }
+.flareo-admin.flareo-admin .srow .prow__chev { grid-area: 1 / 2 / 3; }
+.flareo-admin.flareo-admin .srow--open { box-shadow: inset 3px 0 0 var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .srow__when { font-size: var(--flareo-a-text-sm); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .srow__off { font-size: var(--flareo-a-text-xs); font-weight: 400; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .srow__region { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; padding: 4px 20px 20px 20px; }
+.flareo-admin.flareo-admin .srow__region .field__textarea { max-width: none; }
+.flareo-admin.flareo-admin .sr-when.field__textarea { min-height: 0; resize: none; field-sizing: content; }
+.flareo-admin.flareo-admin .sr-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; }
+.flareo-admin.flareo-admin .sr-body { min-block-size: 20rem; }
+.flareo-admin.flareo-admin .sr-preview { min-block-size: 20rem; max-block-size: 32rem; overflow: auto; padding: 4px 20px; border: 1px solid var(--flareo-a-border); border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-sunken); font-size: var(--flareo-a-text-sm); line-height: 1.6; }
+.flareo-admin.flareo-admin .sr-preview :is(p, .flareo-admin.flareo-admin ol, .flareo-admin.flareo-admin ul) { margin: 0 0 10px; }
+.flareo-admin.flareo-admin .sr-preview :is(h4, .flareo-admin.flareo-admin h5, .flareo-admin.flareo-admin h6) { margin: 16px 0 8px; font-size: var(--flareo-a-text-lg); }
+.flareo-admin.flareo-admin .sr-preview code { padding: 1px 5px; border-radius: 6px; background: var(--flareo-a-soft); font: 12px var(--flareo-a-font-mono); }
+.flareo-admin.flareo-admin .sr-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.flareo-admin.flareo-admin .sr-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flareo-admin.flareo-admin .sr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.flareo-admin.flareo-admin .sr-actions > .button--link { margin-inline-start: auto; }
+.flareo-admin.flareo-admin .rrow { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) 28px; gap: 8px 12px; align-items: start; padding: 14px 20px; }
+.flareo-admin.flareo-admin .rrow > .toggle { padding-top: 8px; }
+.flareo-admin.flareo-admin .rrow__grip { display: grid; place-items: center; width: 28px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--flareo-a-ink-muted); cursor: grab; }
+.flareo-admin.flareo-admin .rrow__grip:hover { background: var(--flareo-a-hover); color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .rrow__grip:focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: 0; }
+.flareo-admin.flareo-admin .rrow__text.field__textarea { min-height: 40px; max-width: none; resize: none; field-sizing: content; }
+.flareo-admin.flareo-admin .rrow--off .rrow__text { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .rrow > .app-notice__dismiss { margin-top: 6px; }
+.flareo-admin.flareo-admin .rrow__edit { grid-column: 3 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.flareo-admin.flareo-admin .rrow--grabbed { background: var(--flareo-a-hover); box-shadow: inset 3px 0 0 var(--flareo-a-focus); }
+.flareo-admin.flareo-admin .rules__meter { padding: 16px 20px; border-bottom: 1px solid var(--flareo-a-border); }
+@media (max-width: 600px) {
+	.flareo-admin.flareo-admin .sr-tools .field__input--search { max-width: none; flex-basis: 100%; }
+	.flareo-admin.flareo-admin .sr-tools > .button { margin-inline-start: 0; }
+	.flareo-admin.flareo-admin .srow { padding-inline-start: 16px; }
+	.flareo-admin.flareo-admin .srow__region, .flareo-admin.flareo-admin .rrow, .flareo-admin.flareo-admin .sr-tools, .flareo-admin.flareo-admin .sr-foot, .flareo-admin.flareo-admin .rules__meter { padding-inline: 16px; }
+	.flareo-admin.flareo-admin .rrow { grid-template-columns: 40px minmax(0, 1fr) 28px; column-gap: 10px; }
+	.flareo-admin.flareo-admin .rrow > .toggle { grid-area: 2 / 1; padding-top: 4px; }
+	.flareo-admin.flareo-admin .rrow__text.field__textarea { grid-area: 1 / 2 / 3; }
+	.flareo-admin.flareo-admin .rrow__edit { grid-column: 2 / -1; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin .rrow--grabbed, .flareo-admin.flareo-admin .srow--open { outline: 2px solid Highlight; }
+}
+.flareo-admin.flareo-admin .sr-list > .empty-state { border-top: 0; }
+.flareo-admin.flareo-admin .sr-card .button[aria-disabled="true"] { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); box-shadow: none; cursor: not-allowed; }
+.flareo-admin.flareo-admin .sr-card .button--link[aria-disabled="true"] { background: none; }

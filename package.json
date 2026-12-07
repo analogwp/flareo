@@ -1,13 +1,13 @@
 {
 	"name": "flareo",
-	"version": "1.0.1",
+	"version": "1.1.0",
 	"private": true,
 	"description": "Flareo AI: a chat box with AI answers from your own docs and knowledge base, and an email handoff.",
 	"license": "GPL-2.0-or-later",
 	"type": "module",
 	"scripts": {
 		"build": "npm run build:admin && npm run build:widget && npm run build:block && node scripts/make-pot.mjs --if-available && node scripts/build-version.mjs",
-		"build:admin": "tsc --noEmit -p apps/admin/tsconfig.json && vite build --config apps/admin/vite.config.ts",
+		"build:admin": "tsc --noEmit -p apps/admin/tsconfig.json && vite build --config apps/admin/vite.config.ts && vite build --config apps/admin/vite.core-ui.config.ts && vite build --config apps/admin/vite.skills.config.ts",
 		"build:widget": "node scripts/widget-strings.mjs && node scripts/build-widget.mjs",
 		"build:block": "node scripts/build-block.mjs",
 		"watch:admin": "vite build --watch --config apps/admin/vite.config.ts",
@@ -19,7 +19,12 @@
 		"test:setup": "composer --working-dir=tests install --no-interaction --no-progress",
 		"test:unit": "node tests/bin/ensure-setup.mjs && tests/vendor/bin/phpunit -c tests/phpunit.unit.xml",
 		"test:int": "node tests/bin/ensure-setup.mjs && node tests/bin/int.mjs",
+		"test:int:off": "node tests/bin/ensure-setup.mjs && node tests/bin/int.mjs --modules-off && node tests/bin/int.mjs --modules-off --group uninstall && node tests/bin/fetch-mcp-adapter.mjs && node tests/bin/int.mjs --mcp-off && node tests/bin/int.mjs --mcp-off --group uninstall",
 		"test:int:local": "node tests/bin/ensure-setup.mjs && node tests/bin/int-local.mjs",
+		"test:int:off:local": "node tests/bin/ensure-setup.mjs && node tests/bin/int-local.mjs --modules-off && node tests/bin/int-local.mjs --modules-off --group uninstall && node tests/bin/fetch-mcp-adapter.mjs && node tests/bin/int-local.mjs --mcp-off && node tests/bin/int-local.mjs --mcp-off --group uninstall",
+		"test:adapter:fetch": "node tests/bin/fetch-mcp-adapter.mjs",
+		"test:adapter": "node tests/bin/ensure-setup.mjs && node tests/bin/fetch-mcp-adapter.mjs && node tests/bin/int.mjs --adapter && node tests/bin/fetch-woocommerce.mjs && node tests/bin/int.mjs --woo",
+		"test:adapter:local": "node tests/bin/ensure-setup.mjs && node tests/bin/fetch-mcp-adapter.mjs && node tests/bin/int-local.mjs --adapter && node tests/bin/fetch-woocommerce.mjs && node tests/bin/int-local.mjs --woo",
 		"test:env": "wp-env --config=tests/env/wp-env.json",
 		"evals": "node tests/evals/run.mjs",
 		"audit": "node scripts/audit.mjs",
@@ -30,6 +35,7 @@
 		"check:workflows": "node scripts/check-workflows.mjs"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
 		"@playwright/test": "^1.65.1",
 		"@types/react": "18.3.31",
 		"@wordpress/api-fetch": "8.2.0",

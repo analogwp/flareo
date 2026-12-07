@@ -46,10 +46,11 @@ export function cliContainer() {
  *
  * @param {string}   id      Container id.
  * @param {string[]} command Command and its arguments.
+ * @param {string[]} env     NAME=value pairs for the command (optional).
  * @return {string[]} Arguments after `docker`.
  */
-export function execArgs( id, command ) {
-	return [ 'exec', '-w', '/var/www/html', id, ...command ];
+export function execArgs( id, command, env = [] ) {
+	return [ 'exec', ...env.flatMap( ( e ) => [ '-e', e ] ), '-w', '/var/www/html', id, ...command ];
 }
 
 if ( import.meta.url === `file://${ process.argv[ 1 ] }` ) {

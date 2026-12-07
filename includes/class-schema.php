@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
 	/** Bump when the CREATE TABLE statements change. */
-	public const VERSION = 6; // 6: usage.estimated (D3).
+	public const VERSION = 8; // 6: usage.estimated (D3). 7: changes (MCP change log). 8: change log without held changes (D18).
 
 	/**
 	 * Option holding the installed schema version. Not `p21_flareo_db_version`: Flareo 0.5.0, the confetti
@@ -64,6 +64,14 @@ final class Schema {
 	public static function usage(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'p21_flareo_usage';
+	}
+
+	/**
+	 * MCP change log (D1). Core, like the other tables: the module may be off.
+	 */
+	public static function changes(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'p21_flareo_changes';
 	}
 
 	/**
@@ -140,6 +148,7 @@ final class Schema {
 		$counters      = self::counters();
 		$chunks        = self::chunks();
 		$usage         = self::usage();
+		$changes       = self::changes();
 
 		// dbDelta wants two spaces after PRIMARY KEY and one field per line.
 		dbDelta(
@@ -223,15 +232,52 @@ CREATE TABLE {$usage} (
   tokens_out bigint(20) unsigned NOT NULL DEFAULT 0,
   cost_est decimal(14,6) NOT NULL DEFAULT 0,
   PRIMARY KEY  (day,surface,subject,model)
+) {$charset};
+CREATE TABLE {$changes} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  client_id varchar(64) NOT NULL DEFAULT '',
+  client_name varchar(100) NOT NULL DEFAULT '',
+  ability varchar(100) NOT NULL DEFAULT '',
+  object_type varchar(20) NOT NULL DEFAULT '',
+  object_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  summary varchar(255) NOT NULL DEFAULT '',
+  args longtext NULL,
+  before_data longtext NULL,
+  after_data longtext NULL,
+  status varchar(10) NOT NULL DEFAULT 'applied',
+  note varchar(255) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY status_created (status,created_at),
+  KEY user_id (user_id,id),
+  KEY client_id (client_id)
 ) {$charset};"
 		);
 
 		// FULLTEXT (W2) apart from dbDelta: a server without InnoDB FULLTEXT (MySQL < 5.6) still gets
 		// the table, and search falls back to BM25 in PHP (Search::keyword).
 		self::add_fulltext();
+		self::drop_held_changes();
 		update_option( self::NEEDS_INDEX_OPTION, 1, false );
 
 		update_option( self::OPTION, self::VERSION, true );
+	}
+
+	/**
+	 * D18: 1.1 development builds (schema 7) kept held changes (waiting for an admin) in the change log. dbDelta never drops
+	 * a column, so the decider column goes here, with any row that isn't an applied or undone change.
+	 * Released versions never had them: this runs only on sites that ran those builds.
+	 */
+	private static function drop_held_changes(): void {
+		global $wpdb;
+		$table = self::changes();
+		if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM ' . $table . ' LIKE %s', 'decided_by' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table name.
+			return;
+		}
+		$wpdb->query( "DELETE FROM {$table} WHERE status NOT IN ( 'applied', 'undone' )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table, fixed values.
+		$wpdb->query( "ALTER TABLE {$table} DROP COLUMN decided_by" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- The plugin's own table.
 	}
 
 	/**
@@ -284,7 +330,7 @@ CREATE TABLE {$usage} (
 	public static function drop(): void {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Table names are the plugin's own.
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::messages() . ', ' . self::conversations() . ', ' . self::counters() . ', ' . self::chunks() . ', ' . self::usage() );
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::messages() . ', ' . self::conversations() . ', ' . self::counters() . ', ' . self::chunks() . ', ' . self::usage() . ', ' . self::changes() );
 		delete_option( self::OPTION );
 		delete_option( self::NEEDS_INDEX_OPTION );
 		delete_transient( 'p21_flareo_fulltext' );

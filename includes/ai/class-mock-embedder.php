@@ -49,7 +49,9 @@ final class Mock_Embedder implements Embedder {
 		$vectors = array();
 		foreach ( $texts as $text ) {
 			$vec = array_fill( 0, 64, 0.0 );
-			foreach ( \P21\Flareo\Knowledge\Retriever::terms( $text ) as $term ) {
+			// The chatbot's tokenizer when it's loaded; a plain word split otherwise (nothing to search then).
+			$terms = class_exists( \P21\Flareo\Knowledge\Retriever::class ) ? \P21\Flareo\Knowledge\Retriever::terms( $text ) : (array) preg_split( '/[^\p{L}\p{N}]+/u', mb_strtolower( $text ), -1, PREG_SPLIT_NO_EMPTY );
+			foreach ( $terms as $term ) {
 				$vec[ crc32( $term ) % 64 ] += 1.0;
 			}
 			$vectors[] = $vec;

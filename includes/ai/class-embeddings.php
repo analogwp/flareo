@@ -60,17 +60,20 @@ final class Embeddings {
 				$key = Settings::api_key( 'google' );
 				return '' === $key ? null : new Google_Embedder( $key, self::GOOGLE_MODEL, self::DIMS );
 			case 'compatible':
-				$profile = (array) Settings::get( 'compatible' );
-				$model   = (string) ( $profile['embed_model'] ?? '' );
-				$base    = (string) ( $profile['base_url'] ?? '' );
-				if ( '' === $model || '' === $base ) {
-					return null;
-				}
-				return new OpenAI_Embedder( Settings::api_key( 'compatible' ), $model, self::DIMS, $base, 'compatible' );
+				return null; // D30: the 1.0 slot is frozen; its successor is a provider of its own.
 			case 'mock':
 				return Settings::provider_allowed( 'mock' ) ? new Mock_Embedder() : null;
 			default:
-				return null;
+				// D30: an OpenAI-compatible provider that embeds, with the model the chatbot picked for it.
+				if ( ! Providers::is_compat( $choice ) || ! Providers::can( $choice )['embed'] ) {
+					return null;
+				}
+				$model = Providers::embed_model( $choice );
+				$base  = Providers::profile( $choice )['base_url'];
+				if ( '' === $model || '' === $base ) {
+					return null;
+				}
+				return new OpenAI_Embedder( Providers::key( $choice ), $model, self::DIMS, $base, 'compatible' );
 		}
 	}
 

@@ -79,12 +79,37 @@ final class Translations_Test extends Integration_Test_Case {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		Admin_Page::menu();
 		wp_scripts()->registered = array();
-		Admin_Page::enqueue( 'toplevel_page_' . Admin_Page::SLUG );
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		$script = wp_scripts()->registered['flareo-admin'] ?? null;
 		$this->assertNotNull( $script );
 		$this->assertContains( 'wp-i18n', $script->deps );
 		$this->assertSame( 'flareo', $script->textdomain );
 		$this->assertSame( P21_FLAREO_DIR . '/languages', $script->translations_path );
+	}
+
+	public function test_the_skills_chunk_translations_are_merged_on_the_context_page_only(): void {
+		if ( ! is_readable( P21_FLAREO_DIR . '/build/admin/admin.js' ) ) {
+			$this->markTestSkipped( 'Needs the built admin app (npm run build:admin).' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Admin_Page::menu();
+		$json = '{"domain":"messages","locale_data":{"messages":{"":{"domain":"messages","lang":"de"},"Add rule":["Regel hinzufügen"]}}}';
+		add_filter( 'pre_load_script_translations', static fn( $found, $file, $handle ) => 'flareo-admin-skills' === $handle ? $json : $found, 10, 3 );
+
+		wp_scripts()->registered = array();
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
+		$this->assertArrayNotHasKey( 'flareo-admin-skills', wp_scripts()->registered, 'not on other pages' );
+
+		wp_scripts()->registered = array();
+		wp_scripts()->queue      = array();
+		Admin_Page::enqueue( get_plugin_page_hookname( Admin_Page::CONTEXT, Admin_Page::SLUG ) );
+		$chunk = wp_scripts()->registered['flareo-admin-skills'] ?? null;
+		$this->assertNotNull( $chunk, 'registered' );
+		$this->assertStringEndsWith( '/build/admin-skills/skills.js', $chunk->src );
+		$this->assertSame( wp_scripts()->registered['flareo-admin']->ver, $chunk->ver, 'the same ?ver as admin.js' );
+		$this->assertNotContains( 'flareo-admin-skills', wp_scripts()->queue, 'never enqueued' );
+		$before = implode( '', (array) wp_scripts()->get_data( 'flareo-admin', 'before' ) );
+		$this->assertStringContainsString( "wp.i18n.setLocaleData( localeData, domain ); } )( 'flareo', {$json} );", $before );
 	}
 
 	public function test_the_widget_strings_file_matches_the_widget_source(): void {

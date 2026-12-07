@@ -19,18 +19,20 @@ test( 'a stored theme goes back to the server unchanged on save (kept for a roll
 	await page.goto( '/?screen=settings#chat-box' );
 	await page.locator( '#flareo-brand-name' ).fill( 'Acme support' );
 	await saveBtn( page ).click();
-	await expect( page.getByText( 'Changes saved.' ).first() ).toBeVisible();
+	await expect( page.locator( '.save-bar__message' ) ).toHaveText( 'All changes saved' );
 	// The settings screen sends only what changed: the theme isn't part of it, so the server keeps "clean".
 	const stored = await page.evaluate( async () => ( await ( window as any ).wp.apiFetch( { path: '/p21-flareo/v1/admin/settings' } ) ).settings.theme );
 	expect( stored ).toBe( 'clean' );
 } );
 
-test( 'colour defaults are the Soft ones: brand #ffc531 when the owner clears it', async ( { page } ) => {
+test( 'D33 colour defaults are Warm ink: the table shows them after Reset to default', async ( { page } ) => {
 	await page.goto( '/?screen=settings#chat-box' );
-	await page.getByRole( 'button', { name: 'Reset to defaults' } ).click();
-	const brand = page.locator( '.colour-table tr', { hasText: 'Brand' } );
-	await expect( brand ).toContainText( '#ffc531' );
-	await expect( page.locator( '.colour-table tr', { hasText: 'Text' } ) ).toContainText( '#141b3c' );
-	// Yellow on white is 1.6:1, but the chat box always draws the midnight edge: no contrast warning for it.
+	await page.getByRole( 'button', { name: 'Reset to default' } ).click();
+	await expect( page.locator( '.colour-table tr', { hasText: 'Brand' } ) ).toContainText( '#ffc531' );
+	await expect( page.locator( '.colour-table tr', { hasText: 'Background' } ) ).toContainText( '#fbf9f6' );
+	await expect( page.locator( '.colour-table tr', { hasText: 'Background' } ) ).toContainText( '#1f1d1a' );
+	await expect( page.locator( '.colour-table tr', { hasText: 'Text' } ) ).toContainText( '#1e1c18' );
+	await expect( page.locator( '.colour-table tr', { hasText: 'Text' } ) ).toContainText( '#f4f1e8' );
+	// Yellow on the light card is low, but the chat box always draws the ink edge: no contrast warning for it.
 	await expect( page.getByText( /brand \d/ ) ).toHaveCount( 0 );
 } );

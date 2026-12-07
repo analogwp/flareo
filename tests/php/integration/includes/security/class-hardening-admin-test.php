@@ -137,7 +137,14 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 		$this->answer_http( static fn() => self::json( 502, array() ) );
 		$this->assertTrue( Turnstile::verify( self::TEST_SECRET, 'tok' )['unreachable'], 'a 5xx from Cloudflare counts as unreachable' );
 		remove_all_filters( 'pre_http_request' );
-		$this->answer_http( static fn() => array( 'response' => array( 'code' => 200 ), 'body' => 'not json', 'headers' => array(), 'cookies' => array() ) );
+		$this->answer_http(
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => 'not json',
+				'headers'  => array(),
+				'cookies'  => array(),
+			)
+		);
 		$this->assertFalse( Turnstile::verify( self::TEST_SECRET, 'tok' )['success'] );
 		$this->assertFalse( Turnstile::verify( self::TEST_SECRET, 'tok' )['unreachable'], 'a malformed 200 is a failure, not an outage' );
 		remove_all_filters( 'pre_http_request' );
@@ -173,7 +180,14 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 		$this->assertSame( 'unreachable', $visitor[0]['meta']['turnstile'] ?? null, 'recorded on the conversation' );
 
 		[ $uuid2, $token2 ] = $this->conversation( false );
-		$again              = $this->handoff( $uuid2, $token2, array( 'turnstile_token' => 'tok', 'email' => 'second@example.test' ) );
+		$again              = $this->handoff(
+			$uuid2,
+			$token2,
+			array(
+				'turnstile_token' => 'tok',
+				'email'           => 'second@example.test',
+			)
+		);
 		$this->assertSame( 429, $again->get_status(), 'the stricter limit: 1 per hour per IP during an outage' );
 		$this->assertNull( ( new Repository() )->find_by_uuid( $uuid2 ), 'the refused handoff stored nothing' );
 
@@ -237,7 +251,18 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 			)
 		);
 		$this->assertTrue( $this->rest( 'POST', '/admin/turnstile/test' )->get_data()['ok'], 'a good secret: only the dummy token is rejected' );
-		$this->assertSame( 400, $this->rest( 'POST', '/admin/settings', array( 'turnstile_enabled' => true, 'turnstile_secret' => 'another-secret-1111' ) )->get_status(), 'new keys need a new test' );
+		$this->assertSame(
+			400,
+			$this->rest(
+				'POST',
+				'/admin/settings',
+				array(
+					'turnstile_enabled' => true,
+					'turnstile_secret'  => 'another-secret-1111',
+				)
+			)->get_status(),
+			'new keys need a new test'
+		);
 		$this->assertSame( 200, $this->rest( 'POST', '/admin/settings', array( 'turnstile_enabled' => true ) )->get_status() );
 		$this->assertTrue( Settings::turnstile_on() );
 
@@ -286,7 +311,12 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 		$this->settings( array( 'mail_from_name' => 'Help' ) );
 		$this->assertSame( 'secret-smtp-pass', Settings::smtp_password(), 'an unrelated change keeps it' );
 
-		foreach ( array( 'smtp_host' => 'smtp.attacker.example', 'smtp_port' => 2525, 'smtp_username' => 'other@example.org', 'smtp_encryption' => 'ssl' ) as $field => $value ) {
+		foreach ( array(
+			'smtp_host'       => 'smtp.attacker.example',
+			'smtp_port'       => 2525,
+			'smtp_username'   => 'other@example.org',
+			'smtp_encryption' => 'ssl',
+		) as $field => $value ) {
 			$error = Settings::update( array( $field => $value ) );
 			$this->assertWPError( $error, $field );
 			$this->assertSame( 'The SMTP server or account changed: enter the password again.', $error->get_error_message(), $field );
@@ -394,18 +424,26 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_key_that_cannot_be_decrypted_is_unreadable_not_set(): void {
-		$stored                      = get_option( Settings::OPTION );
-		$stored['anthropic_key_enc'] = base64_encode( random_bytes( 24 ) . 'not-a-box-under-these-keys' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-		$stored['anthropic_key_last4'] = 'AbCd';
-		update_option( Settings::OPTION, $stored );
-		Settings::flush();
+		\P21\Flareo\AI\Providers::write(
+			array(
+				'anthropic' => array(
+					'key_enc'   => base64_encode( random_bytes( 24 ) . 'not-a-box-under-these-keys' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+					'key_last4' => 'AbCd',
+				),
+			)
+		);
 		$status = Settings::key_status( 'anthropic' );
 		$this->assertFalse( $status['set'] );
 		$this->assertSame( 'unreadable', $status['source'] );
 	}
 
 	public function test_secrets_are_encrypted_with_the_wp_salt_key(): void {
-		$this->settings( array( 'smtp_password' => 'salted-pass', 'mail_transport' => 'php' ) );
+		$this->settings(
+			array(
+				'smtp_password'  => 'salted-pass',
+				'mail_transport' => 'php',
+			)
+		);
 		$enc = (string) Settings::get( 'smtp_password_enc' );
 		$this->assertStringNotContainsString( 'salted-pass', $enc );
 		$this->assertSame( 'salted-pass', Settings::decrypt( $enc ) );

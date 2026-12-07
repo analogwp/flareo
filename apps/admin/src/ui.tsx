@@ -2,9 +2,9 @@
  * Small React wrappers around the admin kit's markup (Alpha class names, styled by src/base.css since 1.0).
  * Screens compose these; they add no styles of their own.
  */
-import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Children, Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SPRITE, type IconName } from './icons';
-import { post } from './api';
+import { chatbotUrl, post, type ChatbotTab } from './api';
 import { __ } from '@wordpress/i18n';
 
 export function Icon( { name, size = 'sm' }: { name: IconName; size?: 'sm' | 'md' | 'lg' } ) {
@@ -25,8 +25,101 @@ function readTheme(): '' | 'dark' {
 	}
 }
 
-/** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar. */
-export function Shell( { children, topbar = true }: { children: ReactNode; topbar?: boolean } ) {
+/** The AI Chatbot page's own tabs (D10): real links, each a page load with its own preload. */
+const CHATBOT_TABS: { id: ChatbotTab; label: string }[] = [
+	{ id: 'settings', label: __( 'Settings', 'flareo' ) },
+	{ id: 'knowledge', label: __( 'Knowledge', 'flareo' ) },
+	{ id: 'conversations', label: __( 'Conversations', 'flareo' ) },
+];
+
+/** A feature page's own tabs in the band (DSGN pagenav-spec): real links, each a page load with its own preload. */
+export interface PageTab {
+	id: string;
+	label: string;
+	href: string;
+	/** D19: the tab's module is off: an "Off" marker after the label (part of the link's name). */
+	off?: string;
+}
+
+export function PageNav( { label, current, tabs }: { label: string; current: string; tabs: PageTab[] } ) {
+	// On a narrow screen the row scrolls sideways (it never wraps): bring the current tab into view, moving only
+	// the row, never the page.
+	const ref = useRef< HTMLElement >( null );
+	useEffect( () => {
+		const nav = ref.current;
+		const tab = nav?.querySelector< HTMLElement >( '[aria-current="page"]' );
+		if ( ! nav || ! tab || nav.scrollWidth <= nav.clientWidth ) return;
+		const n = nav.getBoundingClientRect();
+		const t = tab.getBoundingClientRect();
+		if ( t.left < n.left || t.right > n.right ) nav.scrollLeft += t.left < n.left ? t.left - n.left - 28 : t.right - n.right + 28;
+	}, [ current ] );
+	return (
+		<nav ref={ ref } className="tabs tabs--nav plugin__pagenav" aria-label={ label }>
+			{ tabs.map( ( t ) => (
+				<a key={ t.id } className={ `tabs__tab${ t.id === current ? ' tabs__tab--current' : '' }` } href={ t.href } aria-current={ t.id === current ? 'page' : undefined }>
+					{ t.label }
+					{ t.off && <span className="tabs__off">{ t.off }</span> }
+				</a>
+			) ) }
+		</nav>
+	);
+}
+
+export function ChatbotNav( { current }: { current: ChatbotTab } ) {
+	return <PageNav label={ __( 'AI Chatbot', 'flareo' ) } current={ current } tabs={ CHATBOT_TABS.map( ( t ) => ( { ...t, href: chatbotUrl( t.id ) } ) ) } />;
+}
+
+/** The plugin frame: wrapper (scope + dark mode), icon sprite, top bar, and on the AI Chatbot page its tabs. */
+/**
+ * D34: the page-level save bar. Always rendered, fixed to the bottom of the viewport; only its state changes (clean,
+ * dirty, saving). The buttons use aria-disabled, so they stay in the tab order and are announced; a click does nothing
+ * then. The status line is a polite live region. While dirty, leaving the page asks first.
+ */
+export function SaveBar( { dirty, busy, onDiscard, onSave }: { dirty: boolean; busy: boolean; onDiscard: () => void; onSave: () => void } ) {
+	useEffect( () => {
+		if ( ! dirty ) return;
+		const warn = ( e: BeforeUnloadEvent ) => {
+			e.preventDefault();
+			e.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', warn );
+		return () => window.removeEventListener( 'beforeunload', warn );
+	}, [ dirty ] );
+	const off = busy || ! dirty;
+	const state = busy ? 'saving' : dirty ? 'dirty' : 'clean';
+	// SMM 18 §16: announce "Saving changes…" and, after a save, "All changes saved"; never on load, and never "Unsaved
+	// changes". A failed save is announced by its danger toast (an alert).
+	const [ said, setSaid ] = useState( '' );
+	const wasBusy = useRef( false );
+	useEffect( () => {
+		if ( busy ) setSaid( __( 'Saving changes…', 'flareo' ) );
+		else if ( wasBusy.current ) setSaid( dirty ? '' : __( 'All changes saved', 'flareo' ) );
+		else if ( dirty ) setSaid( '' );
+		wasBusy.current = busy;
+	}, [ busy, dirty ] );
+	return (
+		<div className={ `save-bar save-bar--${ state }` }>
+			<span className="save-bar__message">
+				<Icon name={ state === 'clean' ? 'circle-check' : 'alert-circle' } />
+				{ busy ? __( 'Saving changes…', 'flareo' ) : dirty ? __( 'Unsaved changes', 'flareo' ) : __( 'All changes saved', 'flareo' ) }
+			</span>
+			<span className="screen-reader-text" role="status">
+				{ said }
+			</span>
+			<div className="save-bar__actions">
+				<button className="button" type="button" aria-disabled={ off } onClick={ () => ! off && onDiscard() }>
+					{ __( 'Discard', 'flareo' ) }
+				</button>
+				<button className="button button--primary" type="button" aria-disabled={ off } aria-busy={ busy || undefined } onClick={ () => ! off && onSave() }>
+					{ busy ? __( 'Saving…', 'flareo' ) : __( 'Save changes', 'flareo' ) }
+				</button>
+			</div>
+		</div>
+	);
+}
+
+/** `nav`: another page's own tabs (MCP Server); `tab` draws the AI Chatbot's. */
+export function Shell( { children, topbar = true, tab, nav }: { children: ReactNode; topbar?: boolean; tab?: ChatbotTab; nav?: ReactNode } ) {
 	const [ theme, setTheme ] = useState< '' | 'dark' >( readTheme );
 	// Give the page the same light/dark signal a site's switcher gives (<html data-theme>), so the live preview
 	// chat box on "Follow the page" follows the admin's own mode. wp-admin's styles don't use this attribute.
@@ -84,7 +177,10 @@ export function Shell( { children, topbar = true }: { children: ReactNode; topba
 					</div>
 				</header>
 			) }
+			{ topbar && tab && <ChatbotNav current={ tab } /> }
+			{ topbar && ! tab && nav }
 			{ children }
+			<ToastRegion />
 		</div>
 	);
 }
@@ -104,10 +200,18 @@ export function Sections( { children }: { children: ReactNode } ) {
 	);
 }
 
-export function Group( { title, children }: { title: string; children: ReactNode } ) {
+export function Group( { title, action, children }: { title: string; action?: ReactNode; children: ReactNode } ) {
 	return (
 		<div className="stack">
-			<h3 className="card__section-title">{ title }</h3>
+			{ action === undefined ? (
+				<h3 className="card__section-title">{ title }</h3>
+			) : (
+				// A header action (D33 Reset to default): the heading takes focus when the action goes away.
+				<div className="card__header">
+					<h3 className="card__section-title" tabIndex={ -1 }>{ title }</h3>
+					{ action && <div className="card__header-actions">{ action }</div> }
+				</div>
+			) }
 			<div className="settings">{ children }</div>
 		</div>
 	);
@@ -176,18 +280,105 @@ export function Notice( { kind = 'info', children }: { kind?: NoticeKind; childr
 	);
 }
 
-/** Transient result of an action (BIOS toast), gone after a few seconds. */
-export function Toast( { text, onDone }: { text: string; onDone: () => void } ) {
-	useEffect( () => {
-		const t = window.setTimeout( onDone, 4000 );
-		return () => window.clearTimeout( t );
-	}, [ text, onDone ] );
+export type ToastKind = 'success' | 'danger' | 'info';
+export interface ToastInput {
+	text: string;
+	kind?: ToastKind;
+	detail?: string;
+	action?: { label: string; onClick: () => void };
+}
+type ToastItem = ToastInput & { id: number; leaving?: boolean };
+
+// One stack for the page (ARCH toast v2): newest at the bottom, at most 3; a 4th drops the oldest.
+let toasts: ToastItem[] = [];
+let toastId = 0;
+const toastSubs = new Set< () => void >();
+const setToasts = ( next: ToastItem[] ) => {
+	toasts = next;
+	toastSubs.forEach( ( f ) => f() );
+};
+const subscribeToasts = ( f: () => void ) => {
+	toastSubs.add( f );
+	return () => void toastSubs.delete( f );
+};
+
+/** Shows a toast in the page's toast region (bottom right). A repeat of a shown toast replaces it. */
+export function showToast( t: string | ToastInput ) {
+	const item: ToastItem = { kind: 'success', ...( typeof t === 'string' ? { text: t } : t ), id: ++toastId };
+	const live = toasts.filter( ( x ) => ! x.leaving && ! ( x.text === item.text && x.kind === item.kind ) );
+	setToasts( [ ...live.slice( -2 ), item ] );
+	window.dispatchEvent( new CustomEvent( 'flareo-admin:toast', { detail: { kind: item.kind } } ) ); // D34: the preview may make room
+}
+
+function dismissToast( id: number ) {
+	if ( ! toasts.some( ( x ) => x.id === id && ! x.leaving ) ) return;
+	setToasts( toasts.map( ( x ) => ( x.id === id ? { ...x, leaving: true } : x ) ) );
+	window.setTimeout( () => setToasts( toasts.filter( ( x ) => x.id !== id ) ), 120 );
+}
+
+/** Where toasts show: fixed to the viewport's end corner, inside .flareo-admin (Shell mounts it once). */
+function ToastRegion() {
+	const list = useSyncExternalStore( subscribeToasts, () => toasts );
 	return (
-		<div className="toast toast--success" role="status">
-			<span className="toast__message">{ text }</span>
-			<button className="toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'flareo' ) } onClick={ onDone }>
+		<div className="toast-region">
+			{ list.map( ( t ) => (
+				<ToastCard key={ t.id } t={ t } />
+			) ) }
+		</div>
+	);
+}
+
+const TOAST_ICON: Record< ToastKind, IconName > = { success: 'circle-check', danger: 'alert-circle', info: 'info-circle' };
+
+/** One toast. Success and info leave after 5 s (paused on hover or focus); danger stays until dismissed. Focus never moves here. */
+function ToastCard( { t }: { t: ToastItem } ) {
+	const kind = t.kind ?? 'success';
+	const timed = kind !== 'danger';
+	const [ hover, setHover ] = useState( false );
+	const [ focus, setFocus ] = useState( false );
+	const paused = hover || focus;
+	const left = useRef( 5000 );
+	useEffect( () => {
+		if ( ! timed || paused || t.leaving ) return;
+		const start = Date.now();
+		const h = window.setTimeout( () => dismissToast( t.id ), left.current );
+		return () => {
+			window.clearTimeout( h );
+			left.current -= Date.now() - start;
+		};
+	}, [ timed, paused, t.leaving, t.id ] );
+	return (
+		<div
+			className={ `toast toast--${ kind }${ paused ? ' toast--paused' : '' }${ t.leaving ? ' toast--leaving' : '' }` }
+			role={ kind === 'danger' ? 'alert' : 'status' }
+			onMouseEnter={ () => setHover( true ) }
+			onMouseLeave={ () => setHover( false ) }
+			onFocus={ () => setFocus( true ) }
+			onBlur={ ( e ) => setFocus( e.currentTarget.contains( e.relatedTarget as Node | null ) ) }
+		>
+			<span className="toast__icon">
+				<Icon name={ TOAST_ICON[ kind ] } size="md" />
+			</span>
+			<div className="toast__body">
+				<span className="toast__title">{ t.text }</span>
+				{ t.detail && <span className="toast__detail">{ t.detail }</span> }
+				{ t.action && (
+					<button
+						className="toast__action"
+						type="button"
+						onClick={ () => {
+							t.action?.onClick();
+							dismissToast( t.id );
+						} }
+					>
+						{ t.action.label }
+					</button>
+				) }
+			</div>
+			<button className="modal__close toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'flareo' ) } onClick={ () => dismissToast( t.id ) }>
 				<Icon name="x" />
 			</button>
+			{ timed && <span className="toast__time" aria-hidden="true" /> }
 		</div>
 	);
 }
@@ -221,6 +412,11 @@ export function AppNotices() {
 						<span className="app-notice__text">
 							{ n.title && <strong>{ n.title } </strong> }
 							{ withCode( n.text ) }
+							{ n.details?.map( ( d ) => (
+								<span key={ d } className="app-notice__detail">
+									{ d }
+								</span>
+							) ) }
 						</span>
 						<span className="app-notice__actions">
 							{ n.action && (
@@ -229,7 +425,11 @@ export function AppNotices() {
 								</a>
 							) }
 							{ n.choices?.map( ( c, i ) =>
-								c.url ? (
+								c.url && c.same ? (
+									<a key={ c.id } className={ i === 0 ? 'button button--small button--primary' : 'button button--small' } href={ c.url } data-choice={ c.id }>
+										{ c.label }
+									</a>
+								) : c.url ? (
 									<a key={ c.id } className="button button--small button--primary" href={ c.url } target="_blank" rel="noopener noreferrer" onClick={ () => dismiss( n.id, c.id ) }>
 										{ c.label }
 										<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'flareo' ) }</span>
@@ -289,7 +489,7 @@ export function MakerCard() {
 		<section className="card">
 			<div className="card__header card__header--stacked">
 				<div className="card__icon card__icon--ink" aria-hidden="true">
-					<Icon name="sparkles" size="lg" />
+					<Icon name="assistant" size="lg" /> { /* The Flareo mark, as in the header (owner). */ }
 				</div>
 				<div className="card__heading">
 					<h3 className="card__title">{ __( 'Made by AnalogWP', 'flareo' ) }</h3>
@@ -297,8 +497,9 @@ export function MakerCard() {
 				</div>
 			</div>
 			<div className="card__footer cluster">
-				<a className="button button--primary" href="https://analogwp.com/" target="_blank" rel="noopener noreferrer">
-					analogwp.com<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'flareo' ) }</span>
+				{ /* The owner's words. The name says where it goes, and starts with the visible text (WCAG 2.5.3). */ }
+				<a className="button button--primary" href="https://analogwp.com/" target="_blank" rel="noopener noreferrer" aria-label={ __( 'Take a look at analogwp.com (opens in a new tab)', 'flareo' ) }>
+					{ __( 'Take a look', 'flareo' ) }
 				</a>
 			</div>
 		</section>

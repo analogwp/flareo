@@ -111,7 +111,16 @@ final class Transport_Test extends Integration_Test_Case {
 		wp_set_current_user( 0 );
 		[ $uuid, $token ] = $this->conversation();
 		$started          = microtime( true );
-		$response         = $this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => 'ann@example.test', 'text' => 'Stalled server' ), array( 'X-Flareo-Token' => $token ) );
+		$response         = $this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => 'ann@example.test',
+				'text'  => 'Stalled server',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		$took             = microtime( true ) - $started;
 		fclose( $server ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 
@@ -181,7 +190,13 @@ final class Transport_Test extends Integration_Test_Case {
 	}
 
 	public function test_the_check_route_reports_steps_and_needs_manage_options(): void {
-		$this->settings( array( 'smtp_host' => '127.0.0.1', 'smtp_port' => 1, 'smtp_password' => 'secret-smtp-pass' ) ); // §10b: a new host needs the password again.
+		$this->settings(
+			array(
+				'smtp_host'     => '127.0.0.1',
+				'smtp_port'     => 1,
+				'smtp_password' => 'secret-smtp-pass',
+			)
+		); // §10b: a new host needs the password again.
 		$data = $this->rest( 'POST', '/admin/mail/check' )->get_data();
 		$this->assertFalse( $data['ok'] );
 		$this->assertSame( array( 'dns', 'tcp', 'greeting', 'tls', 'auth' ), array_column( $data['steps'], 'step' ) );

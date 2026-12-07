@@ -58,20 +58,28 @@ final class Admin_Controller_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_saved_key_never_comes_back(): void {
-		$response = $this->rest( 'POST', '/admin/settings', array( 'anthropic_key' => 'sk-ant-secret-value-9876' ) );
+		// 1.1 (D8): keys are saved on AI API Provider; /admin/settings refuses them (400 moved_to_providers).
+		$this->assertSame( 400, $this->rest( 'POST', '/admin/settings', array( 'anthropic_key' => 'sk-ant-secret-value-9876' ) )->get_status() );
+		$response = $this->rest( 'POST', '/admin/providers/anthropic', array( 'key' => 'sk-ant-secret-value-9876' ) );
 		$this->assertSame( 200, $response->get_status() );
-		$json = (string) wp_json_encode( $response->get_data() );
-		$this->assertStringNotContainsString( 'sk-ant-secret', $json );
-		$this->assertStringNotContainsString( 'anthropic_key_enc', $json );
+		foreach ( array( $response->get_data(), $this->rest( 'GET', '/admin/settings' )->get_data() ) as $data ) {
+			$json = (string) wp_json_encode( $data );
+			$this->assertStringNotContainsString( 'sk-ant-secret', $json );
+			$this->assertStringNotContainsString( 'anthropic_key_enc', $json );
+		}
 		$this->assertSame(
 			array(
 				'set'    => true,
 				'source' => 'settings',
 				'last4'  => '9876',
 			),
-			$response->get_data()['settings']['anthropic_key']
+			$this->rest( 'GET', '/admin/settings' )->get_data()['settings']['anthropic_key'],
+			'the status stays readable on /admin/settings'
 		);
-		$this->assertStringNotContainsString( 'sk-ant-secret', (string) get_option( 'p21_flareo_settings' )['anthropic_key_enc'], 'stored encrypted' );
+		$stored = (string) get_option( \P21\Flareo\AI\Providers::OPTION )['items']['anthropic']['key_enc'];
+		$this->assertNotSame( '', $stored, 'stored in the provider store (D8)' );
+		$this->assertStringNotContainsString( 'sk-ant-secret', $stored, 'stored encrypted' );
+		$this->assertArrayNotHasKey( 'anthropic_key_enc', (array) get_option( 'p21_flareo_settings' ), 'not in the settings (D8)' );
 	}
 
 	public function test_cloudflare_ranges_are_bundled_only_and_never_downloaded(): void {
@@ -124,7 +132,16 @@ final class Admin_Controller_Test extends Integration_Test_Case {
 
 	public function test_a_transcript_reads_back_without_the_token_hash(): void {
 		[ $uuid, $token ] = $this->conversation();
-		$this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => 'ann@example.test', 'text' => 'Hello' ), array( 'X-Flareo-Token' => $token ) );
+		$this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => 'ann@example.test',
+				'text'  => 'Hello',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		$data = $this->rest( 'GET', "/admin/conversations/{$uuid}" )->get_data();
 		$this->assertArrayNotHasKey( 'token_hash', $data['conversation'] );
 		$this->assertSame( 'Hello', $data['messages'][0]['body'] );

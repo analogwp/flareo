@@ -7,6 +7,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Tests\Integration;
 
+use P21\Flareo\AI\Providers;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Privacy\Privacy;
 use P21\Flareo\Schema;
@@ -23,7 +24,16 @@ final class Privacy_Test extends Integration_Test_Case {
 
 	private function handed_off( string $email ): string {
 		[ $uuid, $token ] = $this->conversation();
-		$this->rest( 'POST', "/conversations/{$uuid}/handoff", array( 'name' => 'Ann', 'email' => $email, 'text' => 'My question' ), array( 'X-Flareo-Token' => $token ) );
+		$this->rest(
+			'POST',
+			"/conversations/{$uuid}/handoff",
+			array(
+				'name'  => 'Ann',
+				'email' => $email,
+				'text'  => 'My question',
+			),
+			array( 'X-Flareo-Token' => $token )
+		);
 		return $uuid;
 	}
 
@@ -44,6 +54,19 @@ final class Privacy_Test extends Integration_Test_Case {
 			$store->setValue( null, array() );
 			set_current_screen( 'front' );
 		}
+	}
+
+	public function test_the_policy_text_says_the_team_may_read_chats_through_an_ai_app_only_with_mcp_on(): void {
+		$line = 'Our team may use an AI app (such as Claude or ChatGPT) to review chats.';
+		update_option( \P21\Flareo\Features::OPTION, array( 'mcp' => true ) );
+		$text = self::policy();
+		$this->assertStringContainsString( $line, $text );
+		$this->assertStringContainsString( 'each time a full chat is opened this way, it is recorded on this site.', $text );
+		$this->assertGreaterThan( strpos( $text, 'export or erase your chats' ), strpos( $text, $line ), 'after the hand-off paragraph (SMM string 5)' );
+		$this->assertLessThan( strpos( $text, 'session storage' ), strpos( $text, $line ), 'before the browser storage one (string 6)' );
+		update_option( \P21\Flareo\Features::OPTION, array( 'mcp' => false ) );
+		$this->assertStringNotContainsString( $line, self::policy() );
+		delete_option( \P21\Flareo\Features::OPTION );
 	}
 
 	public function test_the_policy_text_names_the_processors_actually_used(): void {
@@ -72,24 +95,25 @@ final class Privacy_Test extends Integration_Test_Case {
 		$this->assertStringContainsString( 'we send Anthropic what you type', $text );
 		$this->assertStringContainsString( 'may also be sent to OpenAI, which turns it into numbers used for search', $text, 'the embeddings provider when it differs' );
 
+		Providers::save( 'mistral', array( 'key' => 'mistral-key-0000' ) );
 		$this->settings(
 			array(
-				'provider'       => 'compatible',
-				'embed_provider' => 'none',
-				'compatible'     => array( 'preset' => 'mistral' ),
+				'provider'        => 'mistral',
+				'embed_provider'  => 'none',
+				'provider_models' => array( 'mistral' => 'mistral-small-latest' ),
 			)
 		);
 		$this->assertStringContainsString( 'we send Mistral what you type', self::policy(), 'the preset name' );
 
+		$custom = Providers::add_custom( 'My gateway', 'https://llm.example.net/v1' );
+		$this->assertSame( 'custom-1', $custom );
 		$this->settings(
 			array(
-				'compatible' => array(
-					'preset'   => 'custom',
-					'base_url' => 'https://llm.example.net/v1',
-				),
+				'provider'        => $custom,
+				'provider_models' => array( $custom => 'm1' ),
 			)
 		);
-		$this->assertStringContainsString( 'we send llm.example.net what you type', self::policy(), 'else the host' );
+		$this->assertStringContainsString( 'we send llm.example.net what you type', self::policy(), 'a custom one: its host, not the owner\'s name' );
 
 		$this->settings(
 			array(
@@ -112,11 +136,12 @@ final class Privacy_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_model_on_this_server_is_not_called_an_outside_processor(): void {
+		Providers::save( 'ollama', array( 'test_model' => 'llama3.3' ) );
 		$this->settings(
 			array(
-				'provider'       => 'compatible',
-				'embed_provider' => 'none',
-				'compatible'     => array( 'preset' => 'ollama' ),
+				'provider'        => 'ollama',
+				'embed_provider'  => 'none',
+				'provider_models' => array( 'ollama' => 'llama3.3' ),
 			)
 		);
 		update_option( Settings::OPTION, array_merge( (array) get_option( Settings::OPTION ), array( 'retention_days' => 0 ) ) ); // Stored by hand: a save refuses 0.
@@ -169,5 +194,13 @@ final class Privacy_Test extends Integration_Test_Case {
 
 	public function test_the_purge_runs_daily(): void {
 		$this->assertNotFalse( wp_next_scheduled( 'p21_flareo_purge' ) );
+	}
+
+	public function test_the_change_log_line_shows_with_the_mcp_server_on(): void {
+		if ( ! \P21\Flareo\Features::enabled( 'mcp' ) ) {
+			$this->assertStringNotContainsString( 'change log', self::policy() );
+			return;
+		}
+		$this->assertStringContainsString( 'kept in a change log so the change can be undone. It is deleted after 90 days, and it is included when you ask us to export or erase your personal data.', self::policy(), 'D31, SMM 07 string 9' );
 	}
 }

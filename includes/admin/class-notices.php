@@ -10,9 +10,10 @@ declare( strict_types=1 );
 namespace P21\Flareo\Admin;
 
 use P21\Flareo\Conversations\Repository;
+use P21\Flareo\Features;
 use P21\Flareo\Hooks;
 use P21\Flareo\Mail\Transport;
-use P21\Flareo\Rest\Visitor_Controller;
+use P21\Flareo\Plugin;
 use P21\Flareo\Security\Turnstile;
 use P21\Flareo\Settings;
 
@@ -32,7 +33,7 @@ final class Notices {
 	public const DISMISSED_META = 'p21_flareo_dismissed_notices';
 
 	/** The notices this class knows. */
-	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID );
+	public const IDS = array( 'build-stale', 'mail-failing', 'handoffs-failed', 'turnstile-outage', Review_Ask::ID, Mcp_Intro::ID, Mcp_Intro::ID . '-off', 'search-provider' );
 
 	/**
 	 * Notices of this request (collect() once).
@@ -49,11 +50,11 @@ final class Notices {
 	}
 
 	/**
-	 * Whether this request is one of Flareo AI's three screens (the classic notices skip them).
+	 * Whether this request is one of Flareo AI's admin pages (the classic notices skip them).
 	 */
 	public static function is_flareo_screen(): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; no action.
-		return in_array( $page, array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ), true );
+		return in_array( $page, Admin_Page::slugs(), true );
 	}
 
 	/**
@@ -75,7 +76,11 @@ final class Notices {
 			unset( $notice['fingerprint'] );
 			$out[] = $notice;
 		}
-		$review = Review_Ask::notice(); // Per user, and only here: never in wp-admin's admin_notices.
+		// Per user, and only here: never in wp-admin's admin_notices.
+		foreach ( Mcp_Intro::notices() as $intro ) {
+			$out[] = $intro;
+		}
+		$review = Review_Ask::notice();
 		if ( null !== $review ) {
 			$out[] = $review;
 		}
@@ -132,6 +137,25 @@ final class Notices {
 			);
 		}
 
+		if ( ! Features::loaded( 'chatbot' ) ) {
+			return $out; // The rest are the chatbot's: mail, hand-offs, Turnstile.
+		}
+
+		// D30: the upgrade moved the OpenAI-compatible service to its own provider, which has no embeddings API,
+		// so the search index lost its provider. Until one is chosen (or "none"), say so.
+		if ( '1' === get_option( \P21\Flareo\Settings::D30_EMBED_NOTICE ) && '' === \P21\Flareo\AI\Providers::embed_provider() && 'none' !== (string) \P21\Flareo\Settings::get( 'embed_provider' ) ) {
+			$out[] = self::notice(
+				'search-provider',
+				'warning',
+				__( 'Choose a provider for the search index. The one it used before has no embeddings API, so search uses keywords only until you do.', 'flareo' ),
+				'1',
+				array(
+					'label' => __( 'Choose a provider', 'flareo' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ),
+				)
+			);
+		}
+
 		$status = Transport::status();
 		if ( (int) $status['consecutive_failures'] >= Transport::NOTICE_AFTER ) {
 			$out[] = self::notice(
@@ -142,7 +166,7 @@ final class Notices {
 				(string) $status['last_error_at'],
 				array(
 					'label' => __( 'Check the mail settings', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::SLUG . '#human' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ) . '#human',
 				)
 			);
 		}
@@ -157,7 +181,7 @@ final class Notices {
 				(string) $failed,
 				array(
 					'label' => __( 'Open Conversations to retry', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::CONVERSATIONS ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT, 'conversations' ),
 				)
 			);
 		}
@@ -180,7 +204,7 @@ final class Notices {
 				gmdate( 'YmdH' ),
 				array(
 					'label' => __( 'Spam protection settings', 'flareo' ),
-					'url'   => admin_url( 'admin.php?page=' . Admin_Page::SLUG . '#human' ),
+					'url'   => Admin_Page::url( Admin_Page::CHATBOT ) . '#human',
 				)
 			);
 		}
@@ -215,7 +239,7 @@ final class Notices {
 	public static function dismiss_script(): void {
 		$script = sprintf(
 			'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-flareo-notice] .notice-dismiss");if(!b)return;var n=b.closest("[data-flareo-notice]");window.fetch(%1$s+"admin/notices/"+encodeURIComponent(n.getAttribute("data-flareo-notice"))+"/dismiss",{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":%2$s}});});',
-			wp_json_encode( esc_url_raw( rest_url( Visitor_Controller::NAMESPACE . '/' ) ) ),
+			wp_json_encode( esc_url_raw( rest_url( Plugin::REST_NS . '/' ) ) ),
 			wp_json_encode( wp_create_nonce( 'wp_rest' ) )
 		);
 		wp_print_inline_script_tag( $script, array( 'id' => 'flareo-notice-dismiss' ) );
@@ -245,7 +269,7 @@ final class Notices {
 	 */
 	public static function routes(): void {
 		register_rest_route(
-			Visitor_Controller::NAMESPACE,
+			Plugin::REST_NS,
 			'/admin/notices/(?P<id>[a-z0-9-]{1,40})/dismiss',
 			array(
 				'methods'             => 'POST',
@@ -278,6 +302,13 @@ final class Notices {
 				return new \WP_Error( 'rest_invalid_param', __( 'Choose review, later or never.', 'flareo' ), array( 'status' => 400 ) );
 			}
 			return new \WP_REST_Response( array( 'dismissed' => true ), 200 );
+		}
+		if ( Mcp_Intro::ID === $id ) {
+			Mcp_Intro::dismiss( get_current_user_id() );
+			return new \WP_REST_Response( array( 'dismissed' => true ), 200 );
+		}
+		if ( Mcp_Intro::ID . '-off' === $id ) {
+			return new \WP_REST_Response( array( 'dismissed' => true ), 200 ); // Shown once anyway.
 		}
 		foreach ( self::collect() as $notice ) {
 			if ( $id === $notice['id'] ) {

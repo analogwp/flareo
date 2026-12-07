@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { adminPage, errorText, get, post } from './api';
+import { chatbotUrl, errorText, get, post } from './api';
 import type { Conversation, Message } from './types';
 import { CitedBody } from './cites';
 import { AppNotices, LoadError, MakerCard, Icon, Notice, Shell, SkeletonRows } from './ui';
@@ -42,7 +42,7 @@ export function ConversationsScreen() {
 		return () => window.removeEventListener( 'hashchange', onHash );
 	}, [] );
 
-	return <Shell>{ uuid ? <Transcript uuid={ uuid } /> : <List /> }</Shell>;
+	return <Shell tab="conversations">{ uuid ? <Transcript uuid={ uuid } /> : <List /> }</Shell>;
 }
 
 function StatusBadge( { c }: { c: Conversation } ) {
@@ -72,7 +72,7 @@ function List() {
 	}, [ page, status, query, attempt ] );
 
 	const filtered = status !== '' || query !== '';
-	const settingsUrl = adminPage( 'flareo' );
+	const settingsUrl = chatbotUrl();
 
 	return (
 		<div className="plugin__body plugin__body--full">
@@ -310,7 +310,7 @@ function Transcript( { uuid }: { uuid: string } ) {
 																	<span key={ k.id }>
 																		{ i > 0 && ', ' }
 																		{ window.FlareoAdmin.canManage ? (
-																			<a href={ adminPage( 'flareo-knowledge', { edit: k.id } ) }>{ k.title }</a>
+																			<a href={ chatbotUrl( 'knowledge', { edit: k.id } ) }>{ k.title }</a>
 																		) : (
 																			k.title
 																		) }

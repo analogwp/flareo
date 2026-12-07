@@ -5,7 +5,7 @@
  * rendered. Files are read in the browser; only their text is sent.
  */
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { del, errorField, errorText, get, post, put } from './api';
+import { chatbotUrl, del, errorField, errorText, get, post, put } from './api';
 import {
 	ACCEPT,
 	MAX_BYTES,
@@ -19,8 +19,9 @@ import {
 	type ReadFile,
 } from './knowledge-files';
 import type { KnowledgeEntry, KnowledgeImportResult, KnowledgeList } from './types';
-import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, Toast, Toggle, focusOpener } from './ui';
+import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, showToast, Toggle, focusOpener } from './ui';
 import { IndexPanelView, LeftOutNotice, useIndexStatus } from './IndexStatus';
+import { Select } from './Select';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 type Status = 'all' | 'active' | 'draft';
@@ -61,7 +62,7 @@ export function KnowledgeScreen() {
 	const [ bulk, setBulk ] = useState< Bulk >( '' );
 	const [ panel, setPanel ] = useState< Panel >( () => ( editParam() ? { kind: 'edit', id: editParam() } : null ) );
 	const [ deleting, setDeleting ] = useState< { ids: number[]; title?: string } | null >( null );
-	const [ toast, setToast ] = useState( '' );
+	const setToast = showToast;
 	const [ busy, setBusy ] = useState( false );
 	const [ tick, setTick ] = useState( 0 );
 
@@ -153,20 +154,12 @@ export function KnowledgeScreen() {
 	const allChecked = items.length > 0 && items.every( ( e ) => selected.includes( e.id ) );
 
 	return (
-		<Shell>
+		<Shell tab="knowledge">
 			<div className="plugin__body plugin__body--full">
 				<AppNotices />
-				{ /* A7: the search index (rest-v1 §3.1): mode, why, progress, Rebuild. */ }
-				<section className="card index-card" aria-labelledby="flareo-index-title">
-					<div className="card__header">
-						<h2 className="card__title" id="flareo-index-title">
-							{ __( 'Search index', 'flareo' ) }
-						</h2>
-					</div>
-					<div className="card__body">
-						<IndexPanelView state={ ixState } provider="" />
-					</div>
-				</section>
+				{ /* D17: entries first; the search index in a sidebar, as on MCP Server → Connect (below the entries ≤ 960 px). */ }
+				<div className="columns knowledge-columns">
+				<div className="columns__main">
 				<section className="card card--flush">
 					<div className="card__header">
 						<header className="page-header">
@@ -267,12 +260,19 @@ export function KnowledgeScreen() {
 												void applyBulk( bulk, selected );
 											} }
 										>
-											<select className="field__select" aria-label={ __( 'Bulk actions', 'flareo' ) } value={ bulk } onChange={ ( e ) => setBulk( e.target.value as Bulk ) }>
-												<option value="">{ __( 'Bulk actions', 'flareo' ) }</option>
-												<option value="activate">{ __( 'Make active', 'flareo' ) }</option>
-												<option value="draft">{ __( 'Move to draft', 'flareo' ) }</option>
-												<option value="delete">{ __( 'Delete', 'flareo' ) }</option>
-											</select>
+											<Select
+												id="flareo-bulk"
+												label={ __( 'Bulk actions', 'flareo' ) }
+												ariaLabel={ __( 'Bulk actions', 'flareo' ) }
+												value={ bulk }
+												onChange={ ( v ) => setBulk( v as Bulk ) }
+												options={ [
+													{ value: '', label: __( 'Bulk actions', 'flareo' ) },
+													{ value: 'activate', label: __( 'Make active', 'flareo' ) },
+													{ value: 'draft', label: __( 'Move to draft', 'flareo' ) },
+													{ value: 'delete', label: __( 'Delete', 'flareo' ) },
+												] }
+											/>
 											<button className="button" type="submit" disabled={ busy || ! bulk || ! selected.length }>
 												{ __( 'Apply', 'flareo' ) }
 											</button>
@@ -336,7 +336,7 @@ export function KnowledgeScreen() {
 													<td className="list-table__cell">
 														<a
 															className="list-table__primary"
-															href={ `?page=flareo-knowledge&edit=${ e.id }` }
+															href={ chatbotUrl( 'knowledge', { edit: e.id } ) }
 															onClick={ ( ev ) => {
 																ev.preventDefault();
 																focusOpener( ev );
@@ -345,6 +345,8 @@ export function KnowledgeScreen() {
 														>
 															{ e.title }
 														</a>
+														{ /* D17: ≤ 600 px the Source, Length and Updated columns hide; their values show here instead. */ }
+														<p className="knowledge__row-meta">{ [ e.source || __( 'Written here', 'flareo' ), formatWords( e.words ), minute( e.updated_at ) ].join( ' · ' ) }</p>
 														<div className="list-table__actions">
 															<a
 																className="list-table__action"
@@ -419,12 +421,23 @@ export function KnowledgeScreen() {
 						)
 					) }
 				</section>
-			</div>
-			{ toast && (
-				<div className="knowledge__toast">
-					<Toast text={ toast } onDone={ () => setToast( '' ) } />
 				</div>
-			) }
+				<aside className="columns__aside" aria-labelledby="flareo-index-title">
+					{ /* A7: the search index (rest-v1 §3.1): mode, why, progress, Rebuild. */ }
+					{ /* The aside is the landmark (named by the heading); the card stays a plain section, so it isn't named twice. */ }
+					<section className="card index-card">
+						<div className="card__header">
+							<h2 className="card__title" id="flareo-index-title">
+								{ __( 'Search index', 'flareo' ) }
+							</h2>
+						</div>
+						<div className="card__body">
+							<IndexPanelView state={ ixState } provider="" />
+						</div>
+					</section>
+				</aside>
+				</div>
+			</div>
 			{ panel?.kind === 'edit' && (
 				<EntryDrawer
 					key={ `edit-${ panel.id }` }

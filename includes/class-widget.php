@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class Widget {
 
 	/** Inline JSON flags (audit L1): no raw <, >, &, ' or " can end the script tag or open a comment. */
-	public const INLINE_JSON = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+	public const INLINE_JSON = Plugin::INLINE_JSON;
 
 	public const HANDLE = 'flareo-widget';
 

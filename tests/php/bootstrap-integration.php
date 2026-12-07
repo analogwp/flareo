@@ -26,12 +26,38 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__ ) . '/vendor/yoast/p
 
 require_once $p21_flareo_tests_dir . '/includes/functions.php';
 
+// D11: `npm run test:int:off` loads the plugin with these modules off, through the plugin's own
+// emergency constant (tests/php/modules-off).
+if ( getenv( 'FLAREO_TESTS_MODULES_OFF' ) ) {
+	define( 'P21_FLAREO_DISABLE_MODULES', (string) getenv( 'FLAREO_TESTS_MODULES_OFF' ) );
+}
+
 tests_add_filter(
 	'muplugins_loaded',
 	static function (): void {
 		// The no-HTTP guard: wp-env maps it as a mu-plugin; the local runner has no mu-plugins folder.
 		if ( ! has_filter( 'pre_http_request' ) ) {
 			require_once dirname( __DIR__ ) . '/env/mu-plugins/flareo-tests-http.php';
+		}
+		// tests/php/adapter: the real WordPress.org MCP Adapter, loaded as a plugin before Flareo
+		// (npm run test:adapter fetches it into tests/.cache/mcp-adapter).
+		if ( getenv( 'FLAREO_TESTS_MCP_ADAPTER' ) ) {
+			$p21_flareo_adapter = dirname( __DIR__ ) . '/.cache/mcp-adapter/mcp-adapter.php';
+			if ( ! file_exists( $p21_flareo_adapter ) ) {
+				echo 'The MCP Adapter is missing: run npm run test:adapter:fetch.' . PHP_EOL; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI.
+				exit( 1 );
+			}
+			require_once $p21_flareo_adapter;
+		}
+		// tests/php/woo: WooCommerce, for the product abilities (npm run test:adapter fetches it into
+		// tests/.cache/woocommerce).
+		if ( getenv( 'FLAREO_TESTS_WOO' ) ) {
+			$p21_flareo_woo = dirname( __DIR__ ) . '/.cache/woocommerce/woocommerce.php';
+			if ( ! file_exists( $p21_flareo_woo ) ) {
+				echo 'WooCommerce is missing: run node tests/bin/fetch-woocommerce.mjs.' . PHP_EOL; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI.
+				exit( 1 );
+			}
+			require_once $p21_flareo_woo;
 		}
 		require_once dirname( __DIR__, 2 ) . '/flareo.php';
 	}
@@ -41,6 +67,15 @@ require_once $p21_flareo_tests_dir . '/includes/bootstrap.php';
 
 foreach ( glob( __DIR__ . '/support/class-integration-*.php' ) as $p21_flareo_support ) {
 	require_once $p21_flareo_support;
+}
+
+// WooCommerce's tables and roles, as activating it does.
+if ( getenv( 'FLAREO_TESTS_WOO' ) ) {
+	\WC_Install::install();
+	// It adds the shop manager's capabilities to the stored roles only: load them again (as WooCommerce's own
+	// test bootstrap does). On a fresh database the roles in memory still lack them.
+	$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reload the roles.
+	wp_roles();
 }
 
 // What activating the plugin runs: tables, capabilities, the purge job.

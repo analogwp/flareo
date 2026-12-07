@@ -18,6 +18,9 @@
  * Nothing is written to the repository.
  *
  * `npm run test:int` (wp-env, Docker) stays the house way and what CI runs.
+ * --modules-off and --mcp-off (npm run test:int:off:local) run tests/php/modules-off and tests/php/mcp-off
+ * with that module off (D11); --adapter (npm run test:adapter:local) runs tests/php/adapter with the real
+ * MCP Adapter, then --woo tests/php/woo with WooCommerce.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -79,7 +82,15 @@ define( 'WPLANG', '' );
 `
 );
 
-const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROOT, 'tests/phpunit.integration.xml' ), ...process.argv.slice( 2 ) ], {
+const SUITES = {
+	'--modules-off': { config: 'tests/phpunit.modules-off.xml', env: { FLAREO_TESTS_MODULES_OFF: 'chatbot' } },
+	'--mcp-off': { config: 'tests/phpunit.mcp-off.xml', env: { FLAREO_TESTS_MODULES_OFF: 'mcp', FLAREO_TESTS_MCP_ADAPTER: '1' } },
+	'--adapter': { config: 'tests/phpunit.adapter.xml', env: { FLAREO_TESTS_MCP_ADAPTER: '1' } },
+	'--woo': { config: 'tests/phpunit.woo.xml', env: { FLAREO_TESTS_WOO: '1' } },
+};
+const suite = Object.keys( SUITES ).find( ( flag ) => process.argv.includes( flag ) );
+const config = suite ? SUITES[ suite ].config : 'tests/phpunit.integration.xml';
+const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROOT, config ), ...process.argv.slice( 2 ).filter( ( a ) => ! ( a in SUITES ) ) ], {
 	cwd: ROOT,
 	stdio: 'inherit',
 	env: {
@@ -90,6 +101,7 @@ const r = spawnSync( join( ROOT, 'tests/vendor/bin/phpunit' ), [ '-c', join( ROO
 		FLAREO_TESTS_DB_PASSWORD: db.password ?? '',
 		FLAREO_TESTS_DB_HOST: db.host || 'localhost',
 		FLAREO_TESTS_DB_NAME: db.name,
+		...( suite ? SUITES[ suite ].env : {} ),
 	},
 } );
 process.exit( r.status ?? 1 );

@@ -61,7 +61,7 @@ final class Mock_Provider implements Streaming_Provider {
 		// Rule 5 (W7): cite the doc's number when the prompt numbers docs.
 		$cite = null !== $best && '' !== (string) ( $best['n'] ?? '' ) ? ' [' . (int) $best['n'] . ']' : '';
 
-		if ( Answerer::asks_for_human( $question ) ) {
+		if ( class_exists( Answerer::class ) && Answerer::asks_for_human( $question ) ) { // The chatbot's hand-off; Core has none.
 			$text = "I can connect you with the team: they reply by email.\n\nTest provider: no AI was used.\n" . Answerer::HUMAN_REQUESTED;
 		} elseif ( null === $best || $score < 3.0 ) {
 			$text = "[[NOT_IN_DOCS]]I don't know: I could not find that in the docs. Would you like to talk to a human?\n\nTest provider: no AI was used.";

@@ -105,7 +105,15 @@ final class Instructions_Test extends Integration_Test_Case {
 
 	public function test_preview_is_admin_only_validated_and_limited_to_20_an_hour(): void {
 		$this->assertSame( 400, $this->preview( array( 'question' => '' ) )->get_status() );
-		$this->assertSame( 'instructions', $this->preview( array( 'question' => 'Hi', 'instructions' => str_repeat( 'a', 4001 ) ) )->as_error()->get_error_data()['field'] );
+		$this->assertSame(
+			'instructions',
+			$this->preview(
+				array(
+					'question'     => 'Hi',
+					'instructions' => str_repeat( 'a', 4001 ),
+				)
+			)->as_error()->get_error_data()['field']
+		);
 
 		for ( $i = 1; $i <= 19; $i++ ) {
 			$this->assertSame( 200, $this->preview( array( 'question' => 'How do I switch on snippets?' ) )->get_status(), "preview {$i}" );

@@ -21,43 +21,44 @@
 .flareo-admin.flareo-admin [hidden] { display: none !important; }
 
 /* ---------- tokens (tokens-admin.css) ---------- */
-.flareo-admin {
+/* The wp-admin body on Flareo AI's screens takes the same tokens, so its canvas and footer follow the palette (styles.css). */
+.flareo-admin, body:has(#flareo-admin .flareo-admin[data-theme="light"]) {
 	--flareo-a-font: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 	--flareo-a-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--flareo-a-text-xs: 12px; --flareo-a-text-sm: 13px; --flareo-a-text-md: 14px; --flareo-a-text-lg: 15px; --flareo-a-text-xl: 22px; --flareo-a-text-stat: 26px;
 	--flareo-a-radius-card: 18px; --flareo-a-radius-control: 12px; --flareo-a-radius-icon: 10px; --flareo-a-radius-full: 9999px;
 	--flareo-a-edge-w: 1.5px; --flareo-a-control-h: 40px; --flareo-a-control-h-sm: 32px;
 	--flareo-a-fast: 140ms; --flareo-a-curve: cubic-bezier(.22, 1, .36, 1);
-	--flareo-a-brand: #FFC531; --flareo-a-on-brand: #141B3C; --flareo-a-brand-hover: #F0B31A; --flareo-a-edge: #141B3C;
-	--flareo-a-band: #141B3C; --flareo-a-on-band: #FFFFFF; --flareo-a-on-band-muted: #C9CDE6; --flareo-a-band-hover: #222B5A;
-	--flareo-a-canvas: #F4F1E8; --flareo-a-surface: #FFFFFF; --flareo-a-sunken: #F7F5EF; --flareo-a-hover: #F1EEE5; --flareo-a-soft: #ECE9F7; --flareo-a-soft-hover: #DFDBF2;
-	--flareo-a-ink: #141B3C; --flareo-a-ink-muted: #565C78; --flareo-a-link: #3949AB; --flareo-a-border: #E4E0D4; --flareo-a-border-control: #7C8199;
-	--flareo-a-focus: #3949AB; --flareo-a-focus-on-band: #FFC531;
-	--flareo-a-danger: #B42318; --flareo-a-danger-hover: #93190F; --flareo-a-on-danger: #FFFFFF; --flareo-a-danger-soft: #FDECEA;
-	--flareo-a-warning: #7A5200; --flareo-a-warning-soft: #FFF1CC; --flareo-a-success: #11643C; --flareo-a-success-soft: #DDF3E6;
-	--flareo-a-info: #3949AB; --flareo-a-info-soft: #EEF0FA; --flareo-a-neutral-soft: #EFEDE6;
-	--flareo-a-chart: #141B3C; --flareo-a-check: #141B3C; --flareo-a-on-check: #FFC531;
-	--flareo-a-shadow-card: 0 1px 2px rgb(20 27 60 / .05); --flareo-a-shadow-pop: 0 18px 48px rgb(20 27 60 / .18); --flareo-a-scrim: rgb(13 18 48 / .45);
-	/* Field icons (select chevron, search, checkbox tick) drawn in the muted / on-check colours of each scheme. */
-	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565C78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
-	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565C78' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
+	/* D29 palette v3 "Warm ink" (DSGN design/palette-v3/tokens-3.css): no navy; yellow is the one accent. */
+	--flareo-a-brand: #FFC531; --flareo-a-on-brand: #1E1C18; --flareo-a-brand-hover: #F0B31A; --flareo-a-edge: #1E1C18; --flareo-a-band: #1E1C18;
+	--flareo-a-on-band: #F4F1E8; --flareo-a-on-band-muted: #C8C1B3; --flareo-a-band-hover: #302D27; --flareo-a-canvas: #F4F1E8;
+	--flareo-a-surface: #FFFFFF; --flareo-a-sunken: #F7F5EF; --flareo-a-hover: #F1EEE5; --flareo-a-soft: #EDE9DF; --flareo-a-soft-hover: #E1DCCF;
+	--flareo-a-ink: #1E1C18; --flareo-a-ink-muted: #5E584E; --flareo-a-link: #1E1C18; --flareo-a-border: #E4E0D4; --flareo-a-border-control: #827B6E;
+	--flareo-a-focus: #1E1C18; --flareo-a-focus-on-band: #FFC531; --flareo-a-danger: #B42318; --flareo-a-danger-hover: #93190F;
+	--flareo-a-on-danger: #FFFFFF; --flareo-a-danger-soft: #FDECEA; --flareo-a-warning: #7A5200; --flareo-a-warning-soft: #FFF1CC;
+	--flareo-a-success: #11643C; --flareo-a-success-soft: #DDF3E6; --flareo-a-info: #5E584E; --flareo-a-info-soft: #F2EEE4;
+	--flareo-a-neutral-soft: #EFEDE6; --flareo-a-chart: #1E1C18; --flareo-a-check: #1E1C18; --flareo-a-on-check: #FFC531;
+	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .05); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .18); --flareo-a-scrim: rgb(16 16 16 / .45);
+	--flareo-a-shadow-raise: 0 1px 3px rgb(30 28 24 / .14); --flareo-a-shadow-bar: 0 -8px 24px rgb(30 28 24 / .18); --flareo-a-danger-on-band: #FF8E7E;
+	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E584E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E584E' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
 	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFC531' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
 	--sticky-top: 32px;
 	color-scheme: light;
 }
-.flareo-admin[data-theme="dark"] {
-	--flareo-a-brand-hover: #FFD25E; --flareo-a-band: #1F2A5C; --flareo-a-band-hover: #2A3470;
-	--flareo-a-canvas: #0D1230; --flareo-a-surface: #182046; --flareo-a-sunken: #121939; --flareo-a-hover: #1D2652; --flareo-a-soft: #2A3470; --flareo-a-soft-hover: #343F80;
-	--flareo-a-ink: #EEF0FA; --flareo-a-ink-muted: #AEB4D3; --flareo-a-link: #B7C0FF; --flareo-a-border: #29315C; --flareo-a-border-control: #7983B8;
-	--flareo-a-focus: #FFC531;
-	--flareo-a-danger: #FF8A7A; --flareo-a-danger-hover: #FFA699; --flareo-a-on-danger: #0D1230; --flareo-a-danger-soft: #3A1F2A;
-	--flareo-a-warning: #F2C25B; --flareo-a-warning-soft: #33291A; --flareo-a-success: #6FD3A0; --flareo-a-success-soft: #13352A;
-	--flareo-a-info: #B7C0FF; --flareo-a-info-soft: #232C5E; --flareo-a-neutral-soft: #222B5A;
-	--flareo-a-chart: #B7C0FF; --flareo-a-check: #B7C0FF; --flareo-a-on-check: #0D1230;
-	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .3); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .55); --flareo-a-scrim: rgb(0 0 0 / .55);
-	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AEB4D3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
-	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AEB4D3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
-	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230D1230' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+.flareo-admin[data-theme="dark"], body:has(#flareo-admin .flareo-admin[data-theme="dark"]), html[data-theme="dark"] body.wp-admin {
+	/* Only what differs from the light block. */
+	--flareo-a-on-brand: #141311; --flareo-a-brand-hover: #FFD25E; --flareo-a-edge: #141311; --flareo-a-band: #0D0C0B; --flareo-a-on-band-muted: #B3AC9F;
+	--flareo-a-band-hover: #1F1D1A; --flareo-a-canvas: #141311; --flareo-a-surface: #1F1D1A; --flareo-a-sunken: #181714; --flareo-a-hover: #292723;
+	--flareo-a-soft: #2E2B26; --flareo-a-soft-hover: #3A3630; --flareo-a-ink: #F4F1E8; --flareo-a-ink-muted: #B3AC9F; --flareo-a-link: #F4F1E8;
+	--flareo-a-border: #35322C; --flareo-a-border-control: #857F73; --flareo-a-focus: #FFC531; --flareo-a-danger: #FF8E7E;
+	--flareo-a-danger-hover: #FFA99C; --flareo-a-on-danger: #141311; --flareo-a-danger-soft: #3A2023; --flareo-a-warning: #F6B062;
+	--flareo-a-warning-soft: #33281B; --flareo-a-success: #78D3A3; --flareo-a-success-soft: #183028; --flareo-a-info: #B3AC9F;
+	--flareo-a-info-soft: #28251F; --flareo-a-neutral-soft: #2A2722; --flareo-a-chart: #FFC531; --flareo-a-check: #FFC531; --flareo-a-on-check: #141311;
+	--flareo-a-shadow-card: 0 1px 2px rgb(0 0 0 / .3); --flareo-a-shadow-pop: 0 18px 48px rgb(0 0 0 / .55); --flareo-a-scrim: rgb(0 0 0 / .6);
+	--flareo-a-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3AC9F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+	--flareo-a-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3AC9F' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E");
+	--flareo-a-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141311' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
 	color-scheme: dark;
 }
 /* Sticky settings tabs stop under the wp-admin bar (46px at its mobile width; it scrolls away below 600px). */
@@ -72,11 +73,14 @@
 /* The wrapper is a flex column, so the body grows and the save bar rests at the bottom. */
 .flareo-admin { display: flex; flex-direction: column; min-width: 0; margin: 0; font: var(--flareo-a-text-sm)/1.5 var(--flareo-a-font); color: var(--flareo-a-ink); background: var(--flareo-a-canvas); -webkit-font-smoothing: auto; scroll-padding-top: 56px; }
 .flareo-admin[data-scroll-locked] { overflow: hidden; }
-.flareo-admin.flareo-admin a { color: var(--flareo-a-link); }
+/* D29: links are ink, so they are underlined (WCAG 1.4.1: not colour alone); thicker on hover. */
+.flareo-admin.flareo-admin a { color: var(--flareo-a-link); text-decoration: underline; text-underline-offset: 2px; }
 .flareo-admin.flareo-admin a:hover { color: var(--flareo-a-link); text-decoration-thickness: 2px; }
 .flareo-admin.flareo-admin :is(a, button, summary, input, select, textarea):focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
 .flareo-admin.flareo-admin :is(a, summary):focus-visible { box-shadow: none; }
 .flareo-admin.flareo-admin code { font: var(--flareo-a-text-xs) var(--flareo-a-font-mono); background: var(--flareo-a-sunken); border: 1px solid var(--flareo-a-border); border-radius: 6px; padding: 1px 5px; }
+/* D25 (owner): the inline-code chip is for code in running text; inside a <pre> it boxed every line. */
+.flareo-admin.flareo-admin pre code { background: none; border: 0; border-radius: 0; padding: 0; font: inherit; color: inherit; }
 .flareo-admin.flareo-admin .icon { display: inline-block; width: 18px; height: 18px; flex: none; vertical-align: text-bottom; }
 .flareo-admin.flareo-admin .icon--sm { width: 16px; height: 16px; }
 .flareo-admin.flareo-admin .icon--lg { width: 22px; height: 22px; }
@@ -95,10 +99,34 @@
 .flareo-admin.flareo-admin .plugin__body { display: flex; flex-direction: column; gap: 24px; align-items: flex-start; max-width: 1180px; padding: 24px 28px 32px; }
 .flareo-admin.flareo-admin .plugin__body > * { align-self: stretch; }
 .flareo-admin.flareo-admin .plugin__body--full { max-width: none; }
+/* The AI Chatbot page's tabs (D10), between the top bar and the body, lined up with the body's padding. */
+/* 1.1 (DSGN pagenav-spec): a feature page's own tabs (real links) are an underline row in the dark band, under the
+   topbar; sections inside a page keep the yellow pill, so a screen has one pill. The label text lines up with the
+   page title (28 px = 16 px row padding + 12 px tab padding). The PHP skeleton draws the same markup. */
+.flareo-admin.flareo-admin .tabs.plugin__pagenav { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; padding: 0 16px; background: var(--flareo-a-band); overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 28px; }
+.flareo-admin.flareo-admin .plugin__pagenav::-webkit-scrollbar { display: none; }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { flex: none; height: 44px; padding: 3px 12px 0; border-radius: 10px 10px 0 0; border-bottom: 3px solid transparent; background: transparent; box-shadow: none; color: var(--flareo-a-on-band-muted); font-size: var(--flareo-a-text-md); font-weight: 600; white-space: nowrap; }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:hover { background: var(--flareo-a-band-hover); color: var(--flareo-a-on-band); }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current, .flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current:hover { background: transparent; box-shadow: none; color: var(--flareo-a-on-band); border-bottom-color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:focus-visible { outline: 2px solid var(--flareo-a-focus-on-band); outline-offset: -4px; box-shadow: none; }
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .tabs.plugin__pagenav { padding: 0 20px; scroll-padding-inline: 28px; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { padding: 3px 8px 0; }
+	/* Sections wrap instead of scrolling, so every one stays visible ("Human support" was cut off). */
+	.flareo-admin.flareo-admin .plugin__body .tabs--nav:not(.plugin__pagenav) { flex-wrap: wrap; overflow: visible; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin .tabs.plugin__pagenav { border-bottom: 1px solid CanvasText; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab { color: LinkText; border-bottom-color: Canvas; outline: 0; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:hover { text-decoration: underline; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab--current { color: CanvasText; border-bottom-color: Highlight; }
+	.flareo-admin.flareo-admin .plugin__pagenav .tabs__tab:focus-visible { outline: 2px solid Highlight; outline-offset: -4px; }
+	.flareo-admin.flareo-admin .plugin__body .tabs__tab--current { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 .flareo-admin.flareo-admin .columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .flareo-admin.flareo-admin .columns__main, .flareo-admin.flareo-admin .columns__aside { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (max-width: 960px) { .flareo-admin.flareo-admin .columns { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .plugin__topbar { padding: 0 16px; } .flareo-admin.flareo-admin .plugin__body { padding: 16px 12px 24px; } .flareo-admin.flareo-admin .tabs.plugin__pagenav { padding: 0 4px; } }
 .flareo-admin.flareo-admin .page-header { display: flex; flex-direction: column; gap: 4px; }
 .flareo-admin.flareo-admin .page-header__title { margin: 0; font-size: var(--flareo-a-text-xl); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 .flareo-admin.flareo-admin .page-header__lead { margin: 0; max-width: 640px; color: var(--flareo-a-ink-muted); text-wrap: pretty; }
@@ -120,7 +148,7 @@
 .flareo-admin.flareo-admin .segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-soft); }
 .flareo-admin.flareo-admin .segmented__option { position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: var(--flareo-a-radius-full); color: var(--flareo-a-ink-muted); font-weight: 600; cursor: pointer; user-select: none; }
 .flareo-admin.flareo-admin .segmented__option:hover { color: var(--flareo-a-ink); }
-.flareo-admin.flareo-admin .segmented__option--current { background: var(--flareo-a-surface); color: var(--flareo-a-ink); box-shadow: 0 1px 3px rgb(20 27 60 / .14); }
+.flareo-admin.flareo-admin .segmented__option--current { background: var(--flareo-a-surface); color: var(--flareo-a-ink); box-shadow: var(--flareo-a-shadow-raise); }
 .flareo-admin.flareo-admin .segmented__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .flareo-admin.flareo-admin .segmented__option:has(:focus-visible) { box-shadow: 0 0 0 2px var(--flareo-a-focus); }
 
@@ -130,6 +158,9 @@
 .flareo-admin.flareo-admin .card__header--stacked { flex-direction: column; gap: 12px; }
 .flareo-admin.flareo-admin .card__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .flareo-admin.flareo-admin .card__header-actions { display: flex; gap: 8px; flex: none; margin-inline-start: auto; }
+/* A header toggle (MCP Server is on) never wraps its label: the description wraps instead; ≤ 600 px it goes under the title. */
+.flareo-admin.flareo-admin .card__header > .toggle { flex: none; margin-inline-start: auto; white-space: nowrap; }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .card__header:has(> .toggle) { flex-direction: column; gap: 10px; } .flareo-admin.flareo-admin .card__header > .toggle { margin-inline-start: 0; } }
 .flareo-admin.flareo-admin .card__icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--flareo-a-radius-icon); background: var(--flareo-a-soft); color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .card__icon--ink { background: var(--flareo-a-band); color: var(--flareo-a-brand); }
 .flareo-admin.flareo-admin .card__icon .icon { width: 18px; height: 18px; }
@@ -157,7 +188,7 @@
 .flareo-admin.flareo-admin .setting__label { font-weight: 600; color: var(--flareo-a-ink); }
 .flareo-admin.flareo-admin .setting__control { min-width: 0; }
 .flareo-admin.flareo-admin .setting__inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.flareo-admin.flareo-admin .setting__inline > :is(.field__input, .field__select) { max-inline-size: 100%; }
+.flareo-admin.flareo-admin .setting__inline > .field__input { max-inline-size: 100%; }
 .flareo-admin.flareo-admin :is(.setting__note, .field__hint) { margin: 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 
 /* ---------- buttons ---------- */
@@ -172,28 +203,24 @@
 .flareo-admin.flareo-admin .button--link, .flareo-admin.flareo-admin .button--link:hover { height: auto; padding: 0; border-radius: 0; background: none; color: var(--flareo-a-link); text-decoration: underline 2px; text-underline-offset: 3px; }
 .flareo-admin.flareo-admin .button--link:hover { text-decoration-thickness: 3px; }
 .flareo-admin.flareo-admin .button--small { height: var(--flareo-a-control-h-sm); padding: 0 12px; font-size: var(--flareo-a-text-sm); }
-.flareo-admin.flareo-admin .button:disabled, .flareo-admin.flareo-admin .button--disabled, .flareo-admin.flareo-admin .button:disabled:hover { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); box-shadow: none; cursor: not-allowed; }
+.flareo-admin.flareo-admin .button:disabled, .flareo-admin.flareo-admin .button:disabled:hover { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); box-shadow: none; cursor: not-allowed; }
 .flareo-admin.flareo-admin .button--link:disabled, .flareo-admin.flareo-admin .button--link:disabled:hover { background: none; }
 
 /* ---------- fields ---------- */
 .flareo-admin.flareo-admin .field { display: flex; flex-direction: column; gap: 6px; }
 .flareo-admin.flareo-admin .field__label { display: block; font-weight: 600; color: var(--flareo-a-ink); }
-.flareo-admin.flareo-admin :is(.field__input, .field__select, .field__textarea) { width: 100%; max-width: 480px; min-height: var(--flareo-a-control-h); margin: 0; padding: 8px 12px; border: 1px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-control); background-color: var(--flareo-a-surface); color: var(--flareo-a-ink); font: var(--flareo-a-text-sm)/1.4 var(--flareo-a-font); box-shadow: none; }
+.flareo-admin.flareo-admin :is(.field__input, .field__textarea) { width: 100%; max-width: 480px; min-height: var(--flareo-a-control-h); margin: 0; padding: 8px 12px; border: 1px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-control); background-color: var(--flareo-a-surface); color: var(--flareo-a-ink); font: var(--flareo-a-text-sm)/1.4 var(--flareo-a-font); box-shadow: none; }
 .flareo-admin.flareo-admin :is(.field__input, .field__textarea)::placeholder { color: var(--flareo-a-ink-muted); opacity: 1; }
 .flareo-admin.flareo-admin .field__input--narrow { width: 120px; max-width: 120px; }
 .flareo-admin.flareo-admin .field__input--wide { max-width: none; }
 .flareo-admin.flareo-admin .field__textarea { min-height: 96px; resize: vertical; }
-.flareo-admin.flareo-admin .field__select { appearance: none; padding-inline-end: 36px; background: var(--flareo-a-surface) var(--flareo-a-chevron) no-repeat right 10px center / 18px; }
-[dir="rtl"] .flareo-admin.flareo-admin .field__select { background-position: left 10px center; } /* wp-admin sets dir on <html>; :dir() gets lowered to :lang() by the minifier */
-.flareo-admin.flareo-admin .field__input--search { width: 240px; min-height: var(--flareo-a-control-h-sm); padding-block: 4px; padding-inline-start: 34px; background: var(--flareo-a-surface) var(--flareo-a-search) no-repeat left 10px center / 16px; }
+[dir="rtl"] .flareo-admin.flareo-admin .field__input--search { width: 240px; min-height: var(--flareo-a-control-h-sm); padding-block: 4px; padding-inline-start: 34px; background: var(--flareo-a-surface) var(--flareo-a-search) no-repeat left 10px center / 16px; }
 [dir="rtl"] .flareo-admin.flareo-admin .field__input--search { background-position: right 10px center; }
-.flareo-admin.flareo-admin :is(.field__input, .field__select, .field__textarea):focus { border-color: var(--flareo-a-focus); box-shadow: 0 0 0 1px var(--flareo-a-focus); outline: 0; }
-.flareo-admin.flareo-admin :is(.field__input, .field__select, .field__textarea):disabled { background-color: var(--flareo-a-sunken); color: var(--flareo-a-ink-muted); border-style: dashed; }
+.flareo-admin.flareo-admin :is(.field__input, .field__textarea):focus { border-color: var(--flareo-a-focus); box-shadow: 0 0 0 1px var(--flareo-a-focus); outline: 0; }
+.flareo-admin.flareo-admin :is(.field__input, .field__textarea):disabled { background-color: var(--flareo-a-sunken); color: var(--flareo-a-ink-muted); border-style: dashed; }
 .flareo-admin.flareo-admin .field__message { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--flareo-a-text-xs); font-weight: 600; }
-.flareo-admin.flareo-admin .field--error :is(.field__input, .field__select, .field__textarea), .flareo-admin.flareo-admin .field--error :is(.field__input, .field__select, .field__textarea):focus { border-color: var(--flareo-a-danger); box-shadow: 0 0 0 1px var(--flareo-a-danger); }
+.flareo-admin.flareo-admin .field--error :is(.field__input, .field__textarea), .flareo-admin.flareo-admin .field--error :is(.field__input, .field__textarea):focus { border-color: var(--flareo-a-danger); box-shadow: 0 0 0 1px var(--flareo-a-danger); }
 .flareo-admin.flareo-admin .field--error .field__message { color: var(--flareo-a-danger); }
-.flareo-admin.flareo-admin .field--success :is(.field__input, .field__select, .field__textarea) { border-color: var(--flareo-a-success); }
-.flareo-admin.flareo-admin .field--success .field__message { color: var(--flareo-a-success); }
 
 /* ---------- checkbox, radio, toggle ---------- */
 .flareo-admin.flareo-admin :is(.checkbox, .radio, .toggle) { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
@@ -205,7 +232,7 @@
 .flareo-admin.flareo-admin .radio__input:checked { border: 6px solid var(--flareo-a-check); }
 .flareo-admin.flareo-admin :is(.checkbox__input, .radio__input):focus-visible, .flareo-admin.flareo-admin .toggle__input:focus-visible + .toggle__track { outline: 0; box-shadow: 0 0 0 2px var(--flareo-a-surface), 0 0 0 4px var(--flareo-a-focus); }
 .flareo-admin.flareo-admin :is(.checkbox__input, .radio__input):disabled { opacity: .55; cursor: not-allowed; }
-.flareo-admin.flareo-admin :is(.checkbox__hint, .radio__hint, .toggle__hint) { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin :is(.checkbox__hint, .toggle__hint) { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin :is(.checkbox--hint-below .checkbox__hint, .toggle--hint-below .toggle__hint) { display: block; }
 .flareo-admin.flareo-admin .toggle__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .flareo-admin.flareo-admin .toggle__track { position: relative; width: 40px; height: 24px; flex: none; border: 1.5px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-surface); transition: background-color var(--flareo-a-fast); }
@@ -226,13 +253,28 @@
 .flareo-admin.flareo-admin .notice--warning::before { background: var(--flareo-a-warning); }
 .flareo-admin.flareo-admin .notice--danger { background: var(--flareo-a-danger-soft); }
 .flareo-admin.flareo-admin .notice--danger::before { background: var(--flareo-a-danger); }
-.flareo-admin.flareo-admin .toast { display: flex; align-items: center; gap: 12px; max-width: 420px; padding: 12px 14px 12px 16px; border-radius: 14px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); box-shadow: var(--flareo-a-shadow-pop); }
-.flareo-admin.flareo-admin .toast::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--flareo-a-brand); }
-.flareo-admin.flareo-admin .toast--danger::before { background: #FF8A7A; }
-.flareo-admin.flareo-admin .toast__message { flex: 1; }
-.flareo-admin.flareo-admin .toast__dismiss { margin-inline-start: auto; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--flareo-a-on-band-muted); cursor: pointer; }
-.flareo-admin.flareo-admin .toast__dismiss:hover { color: var(--flareo-a-on-band); }
-.flareo-admin.flareo-admin .toast :focus-visible { outline-color: var(--flareo-a-focus-on-band); }
+/* Toast v2 (DSGN toast-v2): one region, fixed to the end corner; cards stack, newest at the bottom. */
+.flareo-admin.flareo-admin .toast-region { position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 110; display: grid; gap: 8px; width: 360px; max-width: calc(100vw - 32px); pointer-events: none; }
+@media (max-width: 600px) { .flareo-admin.flareo-admin .toast-region { inset-inline: 16px; inset-block-end: 16px; width: auto; } }
+.flareo-admin.flareo-admin .toast { --tone: var(--flareo-a-ink); position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) 28px; gap: 12px; align-items: start; padding: 14px 10px 14px 16px; overflow: hidden; border: 1px solid var(--flareo-a-border); border-radius: var(--flareo-a-radius-card); background: var(--flareo-a-surface); color: var(--flareo-a-ink); box-shadow: var(--flareo-a-shadow-pop); pointer-events: auto; overflow-wrap: anywhere; animation: flareo-toast-in 160ms var(--flareo-a-curve) both; }
+.flareo-admin.flareo-admin .toast--leaving { animation: flareo-toast-out 120ms ease-in both; }
+.flareo-admin.flareo-admin .toast--success { --tone: var(--flareo-a-success); }
+.flareo-admin.flareo-admin .toast--danger { --tone: var(--flareo-a-danger); }
+.flareo-admin.flareo-admin :is(.toast__icon, .toast__icon .icon) { width: 20px; height: 20px; color: var(--tone); }
+.flareo-admin.flareo-admin .toast__body { display: grid; justify-items: start; gap: 2px; font-size: var(--flareo-a-text-sm); line-height: 18px; }
+.flareo-admin.flareo-admin .toast__title { font-size: var(--flareo-a-text-md); font-weight: 600; line-height: 20px; }
+.flareo-admin.flareo-admin .toast__detail { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .toast__action { margin: 4px -6px 0; padding: 3px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.flareo-admin.flareo-admin .toast__action:hover { background: var(--flareo-a-hover); }
+.flareo-admin.flareo-admin .modal__close.toast__dismiss { width: 28px; height: 28px; margin-top: -4px; background: none; color: var(--flareo-a-ink-muted); }
+/* Time left: drawn only; a JS timer dismisses (the reduced-motion rule shortens every animation). */
+.flareo-admin.flareo-admin .toast__time { position: absolute; inset-inline-start: 0; bottom: 0; width: 100%; height: 3px; background: var(--tone); opacity: .7; animation: flareo-toast-time 5s linear forwards; }
+.flareo-admin.flareo-admin .toast--paused .toast__time { animation-play-state: paused; }
+@keyframes flareo-toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes flareo-toast-out { to { opacity: 0; } }
+@keyframes flareo-toast-time { to { width: 0; } }
+/* Reduced motion: a fade only, still timed (it beats the rule at the top that cuts every animation). */
+@media (prefers-reduced-motion: reduce) { @keyframes flareo-toast-in { from { opacity: 0; } } .flareo-admin.flareo-admin .toast { animation-duration: 120ms !important; } .flareo-admin.flareo-admin .toast__time { display: none; } }
 .flareo-admin.flareo-admin .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border: 0; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink); font-size: var(--flareo-a-text-xs); font-weight: 600; line-height: 1; white-space: nowrap; }
 .flareo-admin.flareo-admin .badge--success { background: var(--flareo-a-success-soft); color: var(--flareo-a-success); }
 .flareo-admin.flareo-admin .badge--danger { background: var(--flareo-a-danger-soft); color: var(--flareo-a-danger); }
@@ -252,7 +294,8 @@
 .flareo-admin.flareo-admin :is(.list-table, .list-table--flush) { overflow: hidden; border: 0; border-radius: var(--flareo-a-radius-card); background: var(--flareo-a-surface); box-shadow: var(--flareo-a-shadow-card); }
 .flareo-admin.flareo-admin .list-table__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; }
 .flareo-admin.flareo-admin .list-table__toolbar--bottom { border-top: 1px solid var(--flareo-a-border); }
-.flareo-admin.flareo-admin .list-table__toolbar .field__select { width: auto; min-height: var(--flareo-a-control-h-sm); padding-block: 4px; }
+.flareo-admin.flareo-admin :is(.list-table__toolbar, .filters) .select { width: auto; min-width: 140px; }
+.flareo-admin.flareo-admin :is(.list-table__toolbar, .filters) .select__trigger { min-height: var(--flareo-a-control-h-sm); padding-block: 4px; }
 .flareo-admin.flareo-admin .list-table__toolbar .button { height: var(--flareo-a-control-h-sm); padding: 0 12px; font-size: var(--flareo-a-text-sm); }
 .flareo-admin.flareo-admin .list-table__group { display: flex; align-items: center; gap: 8px; }
 .flareo-admin.flareo-admin .list-table__count { margin-inline-start: auto; color: var(--flareo-a-ink-muted); white-space: nowrap; }
@@ -267,7 +310,6 @@
 .flareo-admin.flareo-admin .list-table__check-cell { width: 44px; padding-inline-start: 16px; }
 .flareo-admin.flareo-admin :is(.list-table__cell--muted, .table__cell--muted) { color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin :is(.list-table__row, .table__row):hover > * { background: var(--flareo-a-hover); }
-.flareo-admin.flareo-admin .list-table__row--selected > * { background: var(--flareo-a-info-soft); }
 .flareo-admin.flareo-admin .list-table__row--danger > * { background: var(--flareo-a-danger-soft); }
 .flareo-admin.flareo-admin .list-table__primary { display: block; color: var(--flareo-a-ink); font-weight: 700; text-decoration: none; }
 .flareo-admin.flareo-admin .list-table__primary:hover { color: var(--flareo-a-link); text-decoration: underline; text-underline-offset: 3px; }
@@ -284,7 +326,6 @@
 .flareo-admin.flareo-admin .stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .stat__label { order: -1; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .stat__value { font-size: var(--flareo-a-text-stat); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.flareo-admin.flareo-admin .stat__meta { font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .progress { display: flex; flex-direction: column; gap: 6px; }
 .flareo-admin.flareo-admin .progress__head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--flareo-a-text-xs); }
 .flareo-admin.flareo-admin .progress__label { font-weight: 600; }
@@ -298,7 +339,7 @@
 .flareo-admin.flareo-admin .disclosure__summary { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; color: var(--flareo-a-link); font-weight: 600; }
 .flareo-admin.flareo-admin .disclosure__summary:hover { text-decoration: underline; }
 .flareo-admin.flareo-admin .disclosure__body { padding: 8px 0 4px; padding-inline-start: 16px; color: var(--flareo-a-ink-muted); }
-.flareo-admin.flareo-admin :is(.disclosure, .panel)[open] > summary :is(.disclosure__chevron, .panel__chevron) { transform: rotate(180deg); }
+.flareo-admin.flareo-admin :is(.disclosure, .panel)[open] > summary .panel__chevron { transform: rotate(180deg); }
 .flareo-admin.flareo-admin .panel { border-radius: 14px; background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .panel__header { display: flex; align-items: center; gap: 8px; padding: 14px 16px; font-size: var(--flareo-a-text-md); font-weight: 600; }
 .flareo-admin.flareo-admin .panel__header:focus-visible { outline-offset: -2px; border-radius: 14px; }
@@ -326,7 +367,7 @@
 .flareo-admin.flareo-admin .upload__input::file-selector-button { height: 32px; margin-inline-end: 8px; padding: 0 12px; border: 0; border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-soft); color: var(--flareo-a-ink); font: 600 var(--flareo-a-text-sm) var(--flareo-a-font); cursor: pointer; }
 .flareo-admin.flareo-admin .upload__input:hover::file-selector-button { background: var(--flareo-a-soft-hover); }
 .flareo-admin.flareo-admin .upload--dropzone { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 24px; border: 1.5px dashed var(--flareo-a-border-control); border-radius: 14px; background: var(--flareo-a-sunken); text-align: center; cursor: pointer; }
-.flareo-admin.flareo-admin :is(.upload--dropzone:hover, .upload--over, .upload--dragover) { border-color: var(--flareo-a-focus); background: var(--flareo-a-soft); }
+.flareo-admin.flareo-admin :is(.upload--dropzone:hover, .upload--over) { border-color: var(--flareo-a-focus); background: var(--flareo-a-soft); }
 .flareo-admin.flareo-admin .upload--dropzone:focus-within { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
 .flareo-admin.flareo-admin .upload--dropzone .upload__input { position: absolute; width: 0; height: 0; opacity: 0; }
 .flareo-admin.flareo-admin .upload__text { font-size: var(--flareo-a-text-md); font-weight: 600; }
@@ -399,18 +440,360 @@
 .flareo-admin.flareo-admin :is(.drawer__footer, .modal__footer) { display: flex; flex: none; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--flareo-a-border); background: var(--flareo-a-sunken); }
 .flareo-admin.flareo-admin .drawer__footer { border-end-start-radius: var(--flareo-a-radius-card); }
 
-/* ---------- save bar ---------- */
-.flareo-admin.flareo-admin .save-bar { position: sticky; bottom: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 28px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); box-shadow: 0 -8px 24px rgb(20 27 60 / .18); }
-.flareo-admin.flareo-admin .save-bar__message { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-.flareo-admin.flareo-admin .save-bar__message .icon { color: var(--flareo-a-brand); }
-.flareo-admin.flareo-admin .save-bar__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-inline-start: auto; }
+/* ---------- save bar (D34, DSGN design/savebar): always shown on page-level-save screens, fixed to the viewport bottom,
+   from the WP menu's edge. --save-bar-h lives on the root while a bar is on the page: the preview chat box (a sibling of
+   the app) reads it too. ---------- */
+html:has(.flareo-admin .save-bar) { --save-bar-h: 64px; scroll-padding-block-end: calc(var(--save-bar-h) + 16px); }
+.flareo-admin.flareo-admin .save-bar { position: fixed; inset-block-end: 0; inset-inline: 160px 0; z-index: 99; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: var(--save-bar-h); padding: 12px 28px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); box-shadow: var(--flareo-a-shadow-bar); }
+body.folded .flareo-admin.flareo-admin .save-bar { inset-inline-start: 36px; }
+@media (max-width: 960px) { body.auto-fold .flareo-admin.flareo-admin .save-bar { inset-inline-start: 36px; } }
+@media (max-width: 782px) { body .flareo-admin.flareo-admin .save-bar.save-bar { inset-inline-start: 0; } } /* beats folded and auto-fold */
+.flareo-admin.flareo-admin .save-bar__message { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.flareo-admin.flareo-admin .save-bar__message .icon { flex: none; color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .save-bar--clean .save-bar__message { color: var(--flareo-a-on-band-muted); font-weight: 400; }
+.flareo-admin.flareo-admin .save-bar--clean .save-bar__message .icon { color: inherit; }
+.flareo-admin.flareo-admin .save-bar__actions { display: flex; gap: 8px; margin-inline-start: auto; }
 .flareo-admin.flareo-admin .save-bar .button:not(.button--primary) { background: transparent; color: var(--flareo-a-on-band); box-shadow: inset 0 0 0 1.5px var(--flareo-a-on-band-muted); }
 .flareo-admin.flareo-admin .save-bar .button:not(.button--primary):hover { background: var(--flareo-a-band-hover); }
-.flareo-admin.flareo-admin .save-bar .button--primary:disabled { background: var(--flareo-a-band-hover); color: var(--flareo-a-on-band-muted); }
+.flareo-admin.flareo-admin .save-bar .button[aria-disabled="true"] { background: transparent; color: var(--flareo-a-on-band-muted); box-shadow: inset 0 0 0 1.5px var(--flareo-a-band-hover); cursor: default; }
+.flareo-admin.flareo-admin .save-bar .button--primary[aria-disabled="true"] { background: var(--flareo-a-band-hover); box-shadow: none; }
 .flareo-admin.flareo-admin .save-bar :focus-visible { outline-color: var(--flareo-a-focus-on-band); }
+.flareo-admin.flareo-admin:has(.save-bar)::after { content: ""; display: block; block-size: calc(var(--save-bar-h) + 24px); }
+.flareo-admin.flareo-admin:has(.save-bar) .toast-region { inset-block-end: calc(var(--save-bar-h) + var(--preview-clear-block, 0px) + 16px); }
+/* While the preview panel is open on the bar's side (Preview.tsx measures it), toasts go to the other bottom corner. */
+.flareo-admin.flareo-admin[data-toast-away]:has(.save-bar) .toast-region { inset-inline: var(--toast-start) auto; inset-block-end: calc(var(--save-bar-h) + 16px); width: min(360px, var(--toast-room)); }
+body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--save-bar-h); } /* the preview sits above the bar */
+@media (max-width: 600px) {
+	html:has(.flareo-admin .save-bar) { --save-bar-h: 108px; }
+	.flareo-admin.flareo-admin .save-bar { flex-wrap: wrap; gap: 8px; padding: 10px 16px; }
+	.flareo-admin.flareo-admin .save-bar__actions { flex: 1 0 100%; }
+	.flareo-admin.flareo-admin .save-bar__actions .button { flex: 1; }
+}
+@media (forced-colors: active) { .flareo-admin.flareo-admin .save-bar { border-block-start: 1px solid CanvasText; } }
 
 /* ---------- Windows forced colours: shapes drawn with fills keep an outline ---------- */
 @media (forced-colors: active) {
 	.flareo-admin.flareo-admin :is(.card, .card__body--sections > .stack, .list-table, .tabs__tab--current, .views__view--current, .segmented__option--current, .toggle__track, .notice, .toast, .badge, .stat) { outline: 1px solid CanvasText; }
-	.flareo-admin.flareo-admin .notice::before { background: CanvasText; }
+	.flareo-admin.flareo-admin .notice::before, .flareo-admin.flareo-admin .toast__time { background: CanvasText; }
 }
+
+/* 1.1 (D8, D10): AI API Provider. Each provider is a section: name and status, its key and connection, "Used by". */
+.flareo-admin.flareo-admin .provider__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.flareo-admin.flareo-admin .provider__result { flex-basis: 100%; }
+.flareo-admin.flareo-admin .provider__result:empty { display: none; }
+.flareo-admin.flareo-admin .used-by { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flareo-admin.flareo-admin .used-by__item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.flareo-admin.flareo-admin .used-by__meta { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .used-by__item--off { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .used-by--notice { margin-top: 6px; padding-inline-start: 18px; list-style: disc; }
+.flareo-admin.flareo-admin .provider-empty__title { margin: 0; font-weight: 600; }
+/* D27 (DSGN design/providers-d27): set-up providers as rows in one card; one opens at a time; "Add provider" below. */
+.flareo-admin.flareo-admin .providers__list { gap: 0; padding: 0; }
+.flareo-admin.flareo-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider) { padding: 16px 20px; }
+.flareo-admin.flareo-admin :is(.prow, .providers__add) + :is(.prow, .providers__add) { border-top: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .prow--open { box-shadow: inset 3px 0 0 var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .prow__btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 6px 12px; align-items: center; width: 100%; margin: 0; padding: 16px 20px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.flareo-admin.flareo-admin .prow__btn:hover { background: var(--flareo-a-hover); }
+.flareo-admin.flareo-admin .prow__btn:focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: -2px; border-radius: 12px; }
+.flareo-admin.flareo-admin :is(.prow__title, .prow__meta) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.flareo-admin.flareo-admin .prow__title { font-weight: 600; }
+.flareo-admin.flareo-admin :is(.prow__meta, .prow__preset) { font-weight: 400; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .prow__chip { padding: 1px 8px; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .prow__chev { grid-area: 1 / 3 / 3; display: grid; color: var(--flareo-a-ink-muted); transition: rotate var(--flareo-a-fast); }
+.flareo-admin.flareo-admin [aria-expanded="true"] > .prow__chev { rotate: 180deg; }
+.flareo-admin.flareo-admin .prow__region { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) { .flareo-admin.flareo-admin .prow__chev { transition: none; } }
+/* D26 addendum (DSGN brands/providers-spec.md): a 28 px mark slot. One-colour marks are masks in ink, 22 px (OpenAI's
+ * file has 25 % clear space, so 44 px); OpenRouter and LM Studio keep their colours on a white tile, also in dark. */
+.flareo-admin.flareo-admin .pmark { flex: none; width: 28px; height: 28px; color: var(--flareo-a-ink); background: currentColor; -webkit-mask: var(--pmark) center / 22px no-repeat; mask: var(--pmark) center / 22px no-repeat; }
+.flareo-admin.flareo-admin .pmark--openai { -webkit-mask-size: 44px; mask-size: 44px; }
+.flareo-admin.flareo-admin :is(.pmark--openrouter, .pmark--lmstudio) { -webkit-mask: none; mask: none; border-radius: 8px; background: #fff var(--pmark) center / 20px no-repeat; box-shadow: inset 0 0 0 1px var(--flareo-a-border); }
+.flareo-admin.flareo-admin .prow__btn > .pmark { grid-row: 1 / 3; }
+@media (forced-colors: active) { .flareo-admin.flareo-admin .pmark { forced-color-adjust: none; background-color: CanvasText; } }
+
+/* 1.1 (PR 4a; DSGN mcp/reference/mcp.css, onboarding.css §adapter): MCP Server. Only the new components; the
+ * rest is the kit. Spacing tokens the kit doesn't define yet (space-2/4/5, bw) are written as px. */
+.flareo-admin.flareo-admin .mono { font-family: var(--flareo-a-font-mono); font-size: var(--flareo-a-text-xs); }
+.flareo-admin.flareo-admin .muted { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .cluster--tight { gap: 4px; flex-wrap: wrap; white-space: normal; }
+.flareo-admin.flareo-admin .spinner--sm { border-color: currentColor; border-top-color: transparent; opacity: .7; }
+.flareo-admin.flareo-admin .button .spinner--sm { margin-inline-end: 6px; }
+
+/* gate row (the MCP Adapter card) */
+.flareo-admin.flareo-admin .gate { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px; border-radius: 14px; background: var(--flareo-a-sunken); }
+.flareo-admin.flareo-admin .gate__tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--flareo-a-band); color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .gate__title { margin: 0 0 4px; font-size: var(--flareo-a-text-md); font-weight: 700; line-height: 1.35; }
+.flareo-admin.flareo-admin .gate__desc { margin: 0; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .adapter { display: flex; flex-direction: column; gap: 10px; }
+.flareo-admin.flareo-admin .adapter--warn .gate { background: var(--flareo-a-warning-soft); }
+.flareo-admin.flareo-admin .adapter--err .gate { background: var(--flareo-a-danger-soft); }
+.flareo-admin.flareo-admin :is(.adapter--warn, .adapter--err) .gate__desc { color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .adapter__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .adapter__meta .button--link { margin-inline-start: auto; }
+.flareo-admin.flareo-admin .adapter-note { margin: 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .gate { grid-template-columns: 40px minmax(0, 1fr); }
+	.flareo-admin.flareo-admin .gate > .button { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* copy field + code block */
+.flareo-admin.flareo-admin .copy-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 640px; }
+.flareo-admin.flareo-admin .copy-field__value { flex: 1 1 240px; min-width: 0; height: var(--flareo-a-control-h); padding: 0 12px; border: 1.5px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-sunken); font: 13px/1 var(--flareo-a-font-mono); color: var(--flareo-a-ink); text-overflow: ellipsis; }
+.flareo-admin.flareo-admin .copy-field__value:focus-visible { outline: 0; border-color: var(--flareo-a-focus); box-shadow: 0 0 0 1px var(--flareo-a-focus); }
+.flareo-admin.flareo-admin .copy-field__blocked { flex-basis: 100%; }
+.flareo-admin.flareo-admin .button.is-copied { background: var(--flareo-a-success-soft); color: var(--flareo-a-success); }
+.flareo-admin.flareo-admin .code-block { position: relative; max-width: 640px; }
+.flareo-admin.flareo-admin .code-block__pre { margin: 0; padding: 14px 88px 14px 16px; border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-sunken); box-shadow: inset 0 0 0 1px var(--flareo-a-border); font: 13px/1.6 var(--flareo-a-font-mono); color: var(--flareo-a-ink); white-space: pre; overflow-x: auto; }
+.flareo-admin.flareo-admin .code-block__pre:focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
+.flareo-admin.flareo-admin .code-block__copy { position: absolute; top: 8px; inset-inline-end: 8px; display: flex; flex-direction: column; align-items: end; gap: 4px; }
+
+/* numbered steps */
+.flareo-admin.flareo-admin .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; counter-reset: step; }
+.flareo-admin.flareo-admin .steps__item { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; margin: 0; counter-increment: step; }
+.flareo-admin.flareo-admin .steps__item::before { content: counter(step); width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--flareo-a-band); color: var(--flareo-a-on-band); font-size: var(--flareo-a-text-xs); font-weight: 700; }
+.flareo-admin.flareo-admin .steps__body { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; min-width: 0; }
+.flareo-admin.flareo-admin .steps__path { font-weight: 600; }
+
+/* app identity, key/value, diff, change log */
+.flareo-admin.flareo-admin .client { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.flareo-admin.flareo-admin .client__avatar { width: 32px; height: 32px; flex: none; border-radius: var(--flareo-a-radius-icon); display: grid; place-items: center; background: var(--flareo-a-soft); color: var(--flareo-a-ink); font-weight: 700; font-size: var(--flareo-a-text-md); }
+.flareo-admin.flareo-admin .client__name { display: block; font-weight: 700; }
+.flareo-admin.flareo-admin .client__host { display: block; font-size: var(--flareo-a-text-xs); line-height: 1.4; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.flareo-admin.flareo-admin .kv dt { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.flareo-admin.flareo-admin .diff { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 12px; align-items: baseline; }
+.flareo-admin.flareo-admin .diff > dt { color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 600; }
+.flareo-admin.flareo-admin .diff > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.flareo-admin.flareo-admin .diff del { background: var(--flareo-a-danger-soft); color: var(--flareo-a-danger); text-decoration: line-through 1.5px; border-radius: 4px; padding: 0 3px; }
+.flareo-admin.flareo-admin .diff ins { background: var(--flareo-a-success-soft); color: var(--flareo-a-success); text-decoration: none; font-weight: 600; border-radius: 4px; padding: 0 3px; }
+.flareo-admin.flareo-admin .log__change { font-weight: 700; }
+.flareo-admin.flareo-admin .log__tool { display: block; margin-top: 2px; }
+.flareo-admin.flareo-admin .log__undo-none { color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); white-space: nowrap; }
+.flareo-admin.flareo-admin .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* D25 (owner): a list's one toolbar row: status pills left, filters right, all 32 px and centred. When it doesn't fit,
+   the filters wrap under the pills flush left (space-between puts a lone item at the start); ≤ 600 they stack full width. */
+.flareo-admin.flareo-admin .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 0 0 12px; }
+.flareo-admin.flareo-admin .list-toolbar > :is(.views, .list-table__toolbar) { padding: 0; }
+.flareo-admin.flareo-admin .filters .field__input { width: auto; min-width: 140px; min-height: var(--flareo-a-control-h-sm); padding-block: 4px; }
+@media (max-width: 600px) {
+	.flareo-admin.flareo-admin :is(.kv, .diff) { grid-template-columns: 1fr; gap: 2px; }
+	.flareo-admin.flareo-admin :is(.kv, .diff) > dd { margin-bottom: 8px; }
+	.flareo-admin.flareo-admin .filters :is(.select, .field__input) { flex: 1 1 140px; }
+	.flareo-admin.flareo-admin .list-toolbar { flex-direction: column; align-items: stretch; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin :is(.gate, .copy-field__value, .code-block__pre) { outline: 1px solid CanvasText; }
+	/* Buttons have no border, so forced colours drew them as bare text (D25 check). Focus keeps its 2 px outline. */
+	.flareo-admin.flareo-admin .button:not(.button--link, :focus-visible) { outline: 1px solid ButtonText; outline-offset: -1px; }
+	.flareo-admin.flareo-admin .diff :is(del, ins) { outline: 1px solid CanvasText; }
+}
+/* A list table that becomes one block per row on narrow screens (MCP Server's apps and change log): every cell
+ * keeps its column's name (data-label), and nothing scrolls sideways. */
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .list-table--stack :is(table, tbody, tr, td) { display: block; }
+	.flareo-admin.flareo-admin .list-table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.flareo-admin.flareo-admin .list-table--stack .list-table__row { padding: 12px 16px; border-top: 1px solid var(--flareo-a-border); }
+	.flareo-admin.flareo-admin .list-table--stack .list-table__table .list-table__cell { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 4px 0; border: 0; }
+	.flareo-admin.flareo-admin .list-table--stack .list-table__cell[data-label]::before { content: attr(data-label); color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 600; }
+	.flareo-admin.flareo-admin .list-table--stack .list-table__cell:not([data-label]) { display: block; padding-top: 8px; }
+	.flareo-admin.flareo-admin .list-table--stack .list-table__cell[colspan] { display: block; }
+}
+.flareo-admin.flareo-admin .steps__text { margin: 0; }
+.flareo-admin.flareo-admin .log__tool { width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .list-table--stack .list-table__table .list-table__cell { justify-items: start; align-items: center; }
+}
+
+/* 1.1 PR 6 (DSGN onboarding-spec §2, onboarding.css): the setup wizard. A focused column inside wp-admin; the
+ * 1.0 .stepper / .onboarding above stay for the old chatbot setup until it goes. */
+.flareo-admin.flareo-admin .wizard { min-height: calc(100vh - 32px); background: var(--flareo-a-canvas); }
+.flareo-admin.flareo-admin .wizard__band { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 32px; background: var(--flareo-a-band); color: var(--flareo-a-on-band); }
+.flareo-admin.flareo-admin .wizard__band .brand-mark { width: 26px; height: 26px; color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .wizard__brand { font-size: var(--flareo-a-text-lg); font-weight: 700; }
+.flareo-admin.flareo-admin .wizard__crumb { color: var(--flareo-a-on-band-muted); font-weight: 600; }
+.flareo-admin.flareo-admin .wizard__exit { margin-inline-start: auto; color: var(--flareo-a-on-band); font-weight: 600; text-decoration: underline 2px; text-underline-offset: 3px; text-decoration-color: var(--flareo-a-on-band-muted); }
+.flareo-admin.flareo-admin .wizard__exit:hover { text-decoration-color: currentColor; }
+.flareo-admin.flareo-admin .wizard__exit:focus-visible { outline: 2px solid var(--flareo-a-focus-on-band); outline-offset: 3px; border-radius: 4px; box-shadow: none; }
+.flareo-admin.flareo-admin .wizard__body { max-width: 760px; margin: 0 auto; padding: 32px 24px 0; display: flex; flex-direction: column; gap: 24px; }
+.flareo-admin.flareo-admin .wizard__head { display: flex; flex-direction: column; gap: 6px; }
+.flareo-admin.flareo-admin .wizard__step-of { font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .wizard__title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; outline: 0; }
+.flareo-admin.flareo-admin .wizard__lead { margin: 0; max-width: 600px; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-md); text-wrap: pretty; }
+.flareo-admin.flareo-admin .wizard__form { display: flex; flex-direction: column; gap: 24px; margin: 0; }
+.flareo-admin.flareo-admin .wizard__panel { display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: var(--flareo-a-radius-card); background: var(--flareo-a-surface); box-shadow: var(--flareo-a-shadow-card); }
+.flareo-admin.flareo-admin .wizard__footer { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0; background: var(--flareo-a-canvas); border-top: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .wizard__footer .wizard__skip, .flareo-admin.flareo-admin .wizard__footer .wizard__end:first-child { margin-inline-start: auto; }
+.flareo-admin.flareo-admin .wizard__footer > .button:first-child:not(.wizard__end):not(.wizard__skip) + .wizard__primary { margin-inline-start: auto; }
+.flareo-admin.flareo-admin .wizard__fine { margin: 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin :is(.wizard fieldset, fieldset.field) { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* A legend isn't a flex item, so .field's gap skips it: its own space to the group below, and no UA padding (owner: "Pick your app" sat on the tiles, indented). */
+.flareo-admin.flareo-admin :is(.wizard, fieldset.field) legend.field__label { padding: 0; margin-bottom: 12px; }
+
+.flareo-admin.flareo-admin .wizard__stepper { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flareo-admin.flareo-admin .wizard__stepper-item { display: inline-flex; align-items: center; gap: 8px; height: 32px; margin: 0; padding: 0 12px 0 4px; border-radius: var(--flareo-a-radius-full); color: var(--flareo-a-ink-muted); font-weight: 600; }
+.flareo-admin.flareo-admin .wizard__stepper-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--flareo-a-soft); color: var(--flareo-a-ink); font-size: var(--flareo-a-text-xs); font-weight: 700; }
+.flareo-admin.flareo-admin .wizard__stepper-dot .icon { width: 14px; height: 14px; }
+.flareo-admin.flareo-admin .wizard__stepper-item--current { background: var(--flareo-a-surface); color: var(--flareo-a-ink); box-shadow: var(--flareo-a-shadow-card); }
+.flareo-admin.flareo-admin .wizard__stepper-item--current .wizard__stepper-dot { background: var(--flareo-a-brand); color: var(--flareo-a-on-brand); box-shadow: inset 0 0 0 1.5px var(--flareo-a-edge); }
+.flareo-admin.flareo-admin .wizard__stepper-item--done .wizard__stepper-dot { background: var(--flareo-a-band); color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .wizard__stepper-item--skipped .wizard__stepper-dot { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .wizard__stepper-item--skipped .wizard__stepper-label { text-decoration: line-through 1px; }
+
+.flareo-admin.flareo-admin .choices { display: grid; gap: 12px; }
+.flareo-admin.flareo-admin .choices--3 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.flareo-admin.flareo-admin .choices--4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.flareo-admin.flareo-admin .choice { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px; border-radius: var(--flareo-a-radius-card); background: var(--flareo-a-surface); box-shadow: inset 0 0 0 1.5px var(--flareo-a-border-control); cursor: pointer; }
+.flareo-admin.flareo-admin .choice:hover { background: var(--flareo-a-hover); }
+.flareo-admin.flareo-admin .choice.is-on { background: var(--flareo-a-info-soft); box-shadow: inset 0 0 0 2px var(--flareo-a-check); }
+.flareo-admin.flareo-admin .choice:has(:focus-visible) { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
+.flareo-admin.flareo-admin .choice.is-disabled { opacity: .55; cursor: not-allowed; }
+.flareo-admin.flareo-admin .choice__check { position: absolute; top: 16px; inset-inline-end: 16px; }
+.flareo-admin.flareo-admin .choice__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--flareo-a-band); color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .choice__title { display: block; font-size: var(--flareo-a-text-lg); font-weight: 700; padding-inline-end: 28px; }
+.flareo-admin.flareo-admin .choice__desc { display: block; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .choice__needs { margin-top: auto; padding-top: 4px; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink); }
+.flareo-admin.flareo-admin .choice--compact { flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; }
+.flareo-admin.flareo-admin .choice--compact .choice__title { font-size: var(--flareo-a-text-md); padding-inline-end: 0; }
+
+/* D26 (ARCH): 8 tiles split evenly, never 3 per row. 2 per row, logo left; 4 stacked (logo on top) above 960 px when
+   the picker is 640 px or wider (DSGN picker-spec); 1 at ≤ 480. */
+.flareo-admin.flareo-admin .app-picker { container: app-picker / inline-size; }
+.flareo-admin.flareo-admin .platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.flareo-admin.flareo-admin .platform { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--flareo-a-sunken); font-weight: 600; cursor: pointer; }
+.flareo-admin.flareo-admin .platform:hover { background: var(--flareo-a-hover); }
+.flareo-admin.flareo-admin .platform.is-on { background: var(--flareo-a-info-soft); box-shadow: inset 0 0 0 2px var(--flareo-a-check); }
+.flareo-admin.flareo-admin :is(.platform, .choice--compact):has(:focus-visible) { outline: 2px solid var(--flareo-a-focus); outline-offset: 2px; }
+.flareo-admin.flareo-admin .platform__logo { flex: none; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+@media (forced-colors: active) { .flareo-admin.flareo-admin .platform__logo { forced-color-adjust: none; background: CanvasText; } }
+.flareo-admin.flareo-admin .platform small { font-weight: 400; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .platform__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+/* D26: names and subtitle lines never wrap ("Claude Desktop"). */
+.flareo-admin.flareo-admin .platform__text { display: grid; min-width: 0; }
+.flareo-admin.flareo-admin :is(.platform__name, .platform small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tiles have min-width: 0, so 1fr never grows past the column. */
+@media (min-width: 961px) { @container app-picker (min-width: 640px) {
+	.flareo-admin.flareo-admin .platforms { grid-template-columns: repeat(4, 1fr); }
+	.flareo-admin.flareo-admin .platform { flex-direction: column; align-items: stretch; padding: 14px 12px 12px; }
+} }
+@media (max-width: 480px) { .flareo-admin.flareo-admin .platforms { grid-template-columns: 1fr; } }
+
+.flareo-admin.flareo-admin .live { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--flareo-a-sunken); }
+.flareo-admin.flareo-admin .live > .notice { flex: 1; margin: 0; }
+.flareo-admin.flareo-admin .live:has(> .notice) { padding: 0; background: none; }
+.flareo-admin.flareo-admin .live__pulse { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--flareo-a-ink-muted); }
+@media (prefers-reduced-motion: no-preference) { .flareo-admin.flareo-admin .live__pulse { animation: flareo-pulse 1.6s ease-in-out infinite; } }
+@keyframes flareo-pulse { 50% { opacity: .35; } }
+
+.flareo-admin.flareo-admin .secret { display: flex; gap: 8px; max-width: 560px; }
+.flareo-admin.flareo-admin .secret .field__input { flex: 1; min-width: 0; font-family: var(--flareo-a-font-mono); }
+.flareo-admin.flareo-admin .field__input--error { border-color: var(--flareo-a-danger); }
+.flareo-admin.flareo-admin .field__input--success { border-color: var(--flareo-a-success); }
+
+.flareo-admin.flareo-admin .summary { display: flex; flex-direction: column; }
+.flareo-admin.flareo-admin .summary__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .summary__row:first-child { border-top: 0; padding-top: 0; }
+.flareo-admin.flareo-admin .summary__title { font-weight: 700; font-size: var(--flareo-a-text-md); }
+.flareo-admin.flareo-admin .summary__meta { color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-sm); }
+.flareo-admin.flareo-admin .summary__row--off .choice__icon { background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink-muted); }
+
+@media (max-width: 782px) {
+	.flareo-admin.flareo-admin .wizard__band { padding: 0 16px; }
+	.flareo-admin.flareo-admin .wizard__body { padding: 20px 16px 0; }
+	.flareo-admin.flareo-admin .wizard__panel { padding: 18px; }
+	.flareo-admin.flareo-admin .wizard__stepper-item:not(.wizard__stepper-item--current) .wizard__stepper-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.flareo-admin.flareo-admin .wizard__stepper-item:not(.wizard__stepper-item--current) { padding: 0 4px; }
+	.flareo-admin.flareo-admin .wizard__footer .wizard__primary { order: 3; flex: 1 1 100%; justify-content: center; }
+	.flareo-admin.flareo-admin .summary__row { grid-template-columns: 40px minmax(0, 1fr); }
+	.flareo-admin.flareo-admin .summary__row > :last-child { grid-column: 2; justify-self: start; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin :is(.choice, .platform, .wizard__stepper-item--current, .wizard__panel, .live) { outline: 1px solid CanvasText; }
+	.flareo-admin.flareo-admin :is(.choice.is-on, .platform.is-on) { outline: 3px solid Highlight; }
+}
+
+/* D14 (4b-2): other plugins' abilities in the Safety card (DSGN mcp.css .other-abilities, .plugin-list). */
+.flareo-admin.flareo-admin .other-abilities { display: flex; flex-direction: column; gap: 10px; }
+.flareo-admin.flareo-admin .plugin-list { min-width: 0; margin: 0; padding: 4px 12px; border: 0; border-radius: 12px; background: var(--flareo-a-sunken); }
+.flareo-admin.flareo-admin .plugin-list__legend { float: left; width: 100%; padding: 8px 0 4px; font-size: var(--flareo-a-text-xs); font-weight: 600; color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .plugin-list__item { clear: both; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 10px 0; border-top: 1px solid var(--flareo-a-border); cursor: pointer; }
+.flareo-admin.flareo-admin .plugin-list__name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.flareo-admin.flareo-admin .plugin-list__meta { display: block; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .plugin-list__empty { margin: 0; padding: 12px; border-radius: 12px; background: var(--flareo-a-sunken); font-size: var(--flareo-a-text-sm); color: var(--flareo-a-ink-muted); }
+@media (forced-colors: active) { .flareo-admin.flareo-admin :is(.plugin-list, .plugin-list__empty) { outline: 1px solid CanvasText; } }
+/* D15: Flareo AI → Settings (onboarding-spec §3b): plugin-wide cards, most used first, the destructive one last. */
+.flareo-admin.flareo-admin .plugin-settings { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.flareo-admin.flareo-admin .plugin-settings__cards { display: flex; flex-direction: column; gap: 16px; }
+.flareo-admin.flareo-admin .plugin-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.flareo-admin.flareo-admin .plugin-settings__row > p { margin: 0; }
+.flareo-admin.flareo-admin .plugin-settings .card__body { display: flex; flex-direction: column; gap: 14px; }
+.flareo-admin.flareo-admin .feature-switch { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.flareo-admin.flareo-admin .feature-switch__busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-sm); }
+@media (max-width: 781px) {
+	.flareo-admin.flareo-admin .plugin-settings__row { flex-direction: column; align-items: stretch; }
+	.flareo-admin.flareo-admin .plugin-settings__row > .button { justify-content: center; }
+}
+.flareo-admin.flareo-admin .plugin-settings .card__header { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* D16: the one Select (Select.tsx; DSGN design/select). Closed, it's a text input's twin: height, border, radius, focus, error, disabled. */
+.flareo-admin.flareo-admin .select { position: relative; width: 100%; max-width: 480px; }
+.flareo-admin.flareo-admin .select--wide { max-width: none; }
+.flareo-admin.flareo-admin .select--narrow { width: auto; min-width: 140px; }
+.flareo-admin.flareo-admin .setting__inline > .select { flex: 0 1 auto; width: auto; min-width: 160px; }
+.flareo-admin.flareo-admin .setting__inline > .select--wide { flex: 1 1 16rem; min-width: 0; }
+.flareo-admin.flareo-admin .select__trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--flareo-a-control-h); margin: 0; padding: 8px 12px; border: 1px solid var(--flareo-a-border-control); border-radius: var(--flareo-a-radius-control); background: var(--flareo-a-surface); color: var(--flareo-a-ink); font: var(--flareo-a-text-sm)/1.4 var(--flareo-a-font); text-align: start; cursor: pointer; box-shadow: none; }
+.flareo-admin.flareo-admin .select__trigger:hover { border-color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin :is(.select__trigger:focus-visible, .is-open > .select__trigger, .select__search:focus) { border-color: var(--flareo-a-focus); box-shadow: 0 0 0 1px var(--flareo-a-focus); outline: 0; }
+.flareo-admin.flareo-admin .select__trigger[aria-invalid="true"] { border-color: var(--flareo-a-danger); box-shadow: 0 0 0 1px var(--flareo-a-danger); }
+.flareo-admin.flareo-admin .select__trigger:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--flareo-a-border-control); background: var(--flareo-a-sunken); color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flareo-admin.flareo-admin .select__value .select__id { display: inline; margin-inline-start: 8px; }
+.flareo-admin.flareo-admin .select__value.is-placeholder { color: var(--flareo-a-ink-muted); }
+.flareo-admin.flareo-admin .select__chevron { flex: none; width: 18px; height: 18px; background: var(--flareo-a-chevron) no-repeat center / 18px; transition: transform var(--flareo-a-fast) var(--flareo-a-curve); }
+.flareo-admin.flareo-admin .is-open .select__chevron { transform: rotate(180deg); }
+.flareo-admin.flareo-admin .select__popover { position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 90; min-width: min(280px, 90vw); overflow: hidden; border: 1px solid var(--flareo-a-border); border-radius: 14px; background: var(--flareo-a-surface); box-shadow: var(--flareo-a-shadow-pop); }
+.flareo-admin.flareo-admin .select__popover--up { top: auto; bottom: calc(100% + 4px); }
+.flareo-admin.flareo-admin .select__search-row { padding: 8px; border-bottom: 1px solid var(--flareo-a-border); }
+.flareo-admin.flareo-admin .select__search { width: 100%; height: 36px; margin: 0; padding: 0 10px 0 34px; border: 1px solid var(--flareo-a-border-control); border-radius: 10px; background: var(--flareo-a-sunken) var(--flareo-a-search) no-repeat left 10px center / 16px; color: var(--flareo-a-ink); font: var(--flareo-a-text-sm)/1.4 var(--flareo-a-font); box-shadow: none; }
+[dir="rtl"] .flareo-admin.flareo-admin .select__search { padding: 0 34px 0 10px; background-position: right 10px center; }
+.flareo-admin.flareo-admin .select__search::placeholder { color: var(--flareo-a-ink-muted); opacity: 1; }
+.flareo-admin.flareo-admin .select__list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; outline: 0; }
+.flareo-admin.flareo-admin .select__group { display: flex; align-items: center; height: 28px; padding: 0 10px; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 600; }
+.flareo-admin.flareo-admin .select__option { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 10px 0 34px; border-radius: 10px; color: var(--flareo-a-ink); font-size: var(--flareo-a-text-sm); cursor: pointer; }
+.flareo-admin.flareo-admin .select__option--tall { height: 48px; }
+.flareo-admin.flareo-admin .select__option--sub { padding-inline-start: 52px; }
+.flareo-admin.flareo-admin .select__option.is-active { background: var(--flareo-a-info-soft); box-shadow: inset 0 0 0 2px var(--flareo-a-focus); }
+.flareo-admin.flareo-admin .select__option[aria-selected="true"] { font-weight: 600; }
+.flareo-admin.flareo-admin .select__option[aria-selected="true"]::before { content: ""; position: absolute; inset-inline-start: 12px; top: 50%; width: 10px; height: 5px; border: solid var(--flareo-a-check); border-width: 0 0 2px 2px; transform: translateY(-75%) rotate(-45deg); }
+.flareo-admin.flareo-admin .select__option[aria-disabled="true"] { color: var(--flareo-a-ink-muted); cursor: not-allowed; }
+.flareo-admin.flareo-admin .select__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.flareo-admin.flareo-admin :is(.select__label, .select__id) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flareo-admin.flareo-admin .select__id { color: var(--flareo-a-ink-muted); font: 400 var(--flareo-a-text-xs)/1.4 var(--flareo-a-font-mono); }
+.flareo-admin.flareo-admin .select__meta { flex: none; margin-inline-start: auto; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-xs); font-weight: 400; white-space: nowrap; }
+.flareo-admin.flareo-admin .select__match { padding: 0; border-radius: 3px; background: var(--flareo-a-warning-soft); color: var(--flareo-a-ink); font-weight: 700; }
+.flareo-admin[data-theme="dark"] .select__match { background: none; color: var(--flareo-a-brand); }
+.flareo-admin.flareo-admin .select__custom { margin-top: 4px; border-top: 1px solid var(--flareo-a-border); border-radius: 0 0 10px 10px; }
+.flareo-admin.flareo-admin .select__custom::before { content: "+"; position: absolute; inset-inline-start: 12px; font-weight: 600; }
+.flareo-admin.flareo-admin .select__custom .select__label { font-family: var(--flareo-a-font-mono); font-weight: 600; }
+.flareo-admin.flareo-admin .select__empty { padding: 14px; color: var(--flareo-a-ink-muted); font-size: var(--flareo-a-text-sm); text-align: center; }
+.flareo-admin.flareo-admin .select__scrim, .flareo-admin.flareo-admin .select__sheet-head { display: none; }
+@media (max-width: 600px) {
+	.flareo-admin.flareo-admin .select__scrim { display: block; position: fixed; inset: 0; z-index: 100; background: var(--flareo-a-scrim); }
+	.flareo-admin.flareo-admin .select__popover--sheet { position: fixed; inset: auto 0 0; z-index: 101; display: flex; flex-direction: column; min-width: 0; max-height: 70vh; padding-bottom: env(safe-area-inset-bottom); border: 0; border-radius: 18px 18px 0 0; }
+	.flareo-admin.flareo-admin .select__sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; font-size: var(--flareo-a-text-md); font-weight: 700; }
+	.flareo-admin.flareo-admin .select__popover--sheet .select__list { max-height: none; flex: 1; }
+	.flareo-admin.flareo-admin .select__popover--sheet .select__search { height: 44px; font-size: 16px; } /* 16px: iOS doesn't zoom in */
+	.flareo-admin.flareo-admin .select__popover--sheet .select__option { height: 44px; }
+	.flareo-admin.flareo-admin .select__popover--sheet .select__option--tall { height: 56px; }
+	.flareo-admin.flareo-admin .select__popover--sheet .select__group { height: 32px; }
+}
+@media (forced-colors: active) {
+	.flareo-admin.flareo-admin :is(.select__trigger, .select__search) { border-color: ButtonText; }
+	.flareo-admin.flareo-admin :is(.select__trigger:focus-visible, .is-open > .select__trigger, .select__search:focus) { outline: 2px solid Highlight; }
+	.flareo-admin.flareo-admin .select__popover { border: 1px solid CanvasText; }
+	.flareo-admin.flareo-admin .select__option.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
+	.flareo-admin.flareo-admin .select__option[aria-selected="true"]::before { border-color: CanvasText; }
+	.flareo-admin.flareo-admin .select__match { background: Mark; color: MarkText; }
+	.flareo-admin.flareo-admin .select__chevron { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) { .flareo-admin.flareo-admin .select__chevron { transition: none; } }

@@ -15,7 +15,7 @@ export function ratio( a: string, b: string ): number {
 
 /**
  * The best contrast text on a brand colour gets, with the widget's two text colours
- * (midnight #141B3C or #FFFFFF, apps/widget color.ts). Under 4.5 the screen warns.
+ * (ink #1E1C18 or #FFFFFF, apps/widget color.ts). Under 4.5 the screen warns.
  */
 export function onBrandContrast( brand: string ): number {
 	if ( ! /^#[0-9a-fA-F]{6}$/.test( brand ) ) {
@@ -24,17 +24,17 @@ export function onBrandContrast( brand: string ): number {
 	return Math.max( ratio( brand, EDGE ), ratio( brand, '#FFFFFF' ) );
 }
 
-/** The 1.5px midnight edge the chat box draws around every brand fill (1.0 design), and its dark text. */
-export const EDGE = '#141B3C';
+/** The 1.5px edge the chat box draws around every brand fill, and its dark text: D33 Warm ink (apps/widget color.ts). */
+export const EDGE = '#1E1C18';
 
-/** What the chat box shows when an owner hasn't picked colours: the one 1.0 theme, "Soft" (DSGN21000x's tokens,
- *  apps/widget panel/theme.ts and bubble-css.ts). Background is the cards' surface. */
+/** What the chat box shows when an owner hasn't picked colours (D33 Warm ink, DSGN design/widget-warm §2; apps/widget
+ *  panel/theme.ts and bubble-css.ts). Background is the cards' surface. */
 export const COLOUR_DEFAULTS = {
-	light: { bg: '#ffffff', text: '#141b3c', brand: '#ffc531' },
-	dark: { bg: '#182046', text: '#eef0fa', brand: '#ffc531' },
+	light: { bg: '#fbf9f6', text: '#1e1c18', brand: '#ffc531' },
+	dark: { bg: '#1f1d1a', text: '#f4f1e8', brand: '#ffc531' },
 } as const;
 
-/** A brand fill stands out when the fill or its midnight edge reaches 3:1 on the background (WCAG 1.4.11). */
+/** A brand fill stands out when the fill or its ink edge reaches 3:1 on the background (WCAG 1.4.11). */
 export function brandStandContrast( brand: string, bg: string ): number {
 	return Math.max( pairContrast( brand, bg ), pairContrast( EDGE, bg ) );
 }

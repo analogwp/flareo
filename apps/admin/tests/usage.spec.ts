@@ -2,13 +2,6 @@
 // cost or answers, the numbers as a table, by model, the empty period, and the monthly budget. dev/mock-api.ts.
 import { expect, test, type Page } from '@playwright/test';
 
-/** The save bar is sticky at the bottom: bring it into view first (Chromium on a phone otherwise hits the content under it). */
-const save = async ( p: Page ) => {
-	const b = p.getByRole( 'button', { name: 'Save changes' } );
-	await b.scrollIntoViewIfNeeded();
-	await b.click();
-};
-
 const open = async ( p: Page, query = '' ) => {
 	await p.goto( `/?screen=settings${ query }#agent` );
 	await expect( p.getByRole( 'radiogroup', { name: 'Period' } ) ).toBeVisible();
@@ -65,15 +58,12 @@ test( 'an empty period says so, no chart', async ( { page } ) => {
 	await expect( page.getByText( 'No cap. This month so far: $0.00.' ) ).toBeVisible();
 } );
 
-test( 'budget: over 80% warns; raising it saves budget_month_usd', async ( { page } ) => {
+test( 'budget: over 80% warns; it is set in AI API Provider (1.1), linked from here', async ( { page } ) => {
 	await open( page, '&usage=budget' );
 	const meter = page.locator( '#flareo-budget-state' );
 	await expect( meter ).toHaveClass( /progress--warning/ );
 	await expect( meter.getByRole( 'progressbar' ) ).toHaveAttribute( 'aria-valuenow', '92' );
 	await expect( meter ).toContainText( 'Over 80% of the budget is used.' );
-	await page.locator( '#flareo-budget' ).fill( '20' );
-	await expect( meter ).not.toHaveClass( /progress--warning/ );
-	await save( page );
-	const sent = ( await page.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] ) ).filter( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/settings' ) ).pop()?.data;
-	expect( sent.budget_month_usd ).toBe( 20 );
+	await expect( page.locator( '#flareo-budget' ) ).toHaveCount( 0 );
+	await expect( page.getByRole( 'link', { name: 'Change the budget in Connections → API Providers →' } ) ).toHaveAttribute( 'href', /page=flareo&tab=providers$/ );
 } );

@@ -4,7 +4,10 @@
  *   build/widget/widget.js      loader, on every page with a chat     ≤ 8 KB gzip
  *   build/widget/panel-*.js     panel, lazy, on first open            ≤ 30 KB gzip
  *   build/block/index.js        block editor script (editor only)     ≤ 15 KB gzip, once apps/block exists
- *   build/admin/admin.css       admin styles (base.css + styles.css)  ≤ 12,773 B gzip (R4: no larger than with Alpha)
+ *   build/admin/admin.js        admin app                             ≤ 73,728 B gzip (72 KB: + toast v2, D30; ARCH 2026-12-06, PLAN-MCP D16 "One more raise")
+ *   build/admin/admin.css       admin styles (base.css + styles.css)  ≤ 15,104 B gzip (14.75 KB: + D26 logos/picker, budget aside, D27, toast v2, D30; ARCH 2026-12-06, PLAN-MCP D16 "One more raise")
+ *   build/admin-skills/skills.js  D36 Skills/Rules lazy chunk         ≤ 8 KB gzip (ARCH 2026-12-07, D36 amendments)
+ *   build/admin-skills/skills.css D36 chunk styles                  ≤ 1,536 B gzip (1.5 KB, same)
  * gzip level 9, the same as apps/widget/build.mjs. Exit 1 when a file is over or missing. Writes a Markdown table
  * to $GITHUB_STEP_SUMMARY when CI sets it. Run after `npm run build`.
  */
@@ -18,7 +21,15 @@ const budgets = [
 	{ name: 'widget.js (loader)', dir: 'build/widget', match: /^widget\.js$/, gzip: 8 * KB, required: true },
 	{ name: 'panel-*.js (panel)', dir: 'build/widget', match: /^panel-[0-9a-f]+\.js$/, gzip: 30 * KB, required: true },
 	{ name: 'block index.js (editor)', dir: 'build/block', match: /^index\.js$/, gzip: 15 * KB, required: existsSync( join( ROOT, 'apps/block' ) ) },
-	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 12773, required: existsSync( join( ROOT, 'apps/admin' ) ) },
+	// 1.1 PR 4c: loads on every wp-admin screen while a request waits, and on profiles: keep it tiny.
+	{ name: 'core-ui.js (wp-admin)', dir: 'build/admin-core', match: /^core-ui\.js$/, gzip: 2 * KB, required: existsSync( join( ROOT, 'apps/admin/src/core-ui.ts' ) ) },
+	// 1.1 D16 (ARCH 2026-12-06): 66,283 B with D24 + D16. Raised for D26 (6 inline logos, ~2.4 KB), the budget aside and
+	// Toast v2 + D30 (ARCH 2026-12-06, PLAN-MCP D16 "One more raise"): the last for 1.1; past this, trim. 1.2 splits both per screen.
+	{ name: 'admin.js (admin)', dir: 'build/admin', match: /^admin\.js$/, gzip: 72 * KB, required: existsSync( join( ROOT, 'apps/admin' ) ) },
+	{ name: 'admin.css (admin)', dir: 'build/admin', match: /^admin\.css$/, gzip: 15104, required: existsSync( join( ROOT, 'apps/admin' ) ) },
+	// D36 (ARCH, PLAN-MCP D36 amendments): the lazy Skills/Rules chunk, loaded when Context → Skills or Rules opens.
+	{ name: 'skills.js (admin chunk)', dir: 'build/admin-skills', match: /^skills\.js$/, gzip: 8 * KB, required: existsSync( join( ROOT, 'apps/admin/src/skills' ) ) },
+	{ name: 'skills.css (admin chunk)', dir: 'build/admin-skills', match: /^skills\.css$/, gzip: 1536, required: existsSync( join( ROOT, 'apps/admin/src/skills' ) ) },
 ];
 
 const rows = [];

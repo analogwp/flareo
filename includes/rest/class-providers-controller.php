@@ -11,11 +11,11 @@ namespace P21\Flareo\Rest;
 
 use P21\Flareo\AI\Anthropic_Provider;
 use P21\Flareo\AI\Answer;
-use P21\Flareo\AI\Answerer;
 use P21\Flareo\AI\Google_Provider;
 use P21\Flareo\AI\OpenAI_Provider;
 use P21\Flareo\AI\Prompt;
 use P21\Flareo\AI\Provider;
+use P21\Flareo\AI\Providers;
 use P21\Flareo\AI\Registry;
 use P21\Flareo\Pricing;
 use P21\Flareo\Settings;
@@ -36,8 +36,9 @@ final class Providers_Controller {
 	 * Register routes.
 	 */
 	public function register_routes(): void {
-		$ns  = Visitor_Controller::NAMESPACE;
-		$ids = '(?P<id>anthropic|openai|google|compatible)';
+		$ns = \P21\Flareo\Plugin::REST_NS;
+		// D30: every provider has its own routes (custom-<n> too); an id this site doesn't have answers 404.
+		$ids = '(?P<id>anthropic|openai|google|openrouter|mistral|xai|perplexity|azure|ollama|lmstudio|custom-[1-9][0-9]{0,5})';
 		register_rest_route(
 			$ns,
 			'/admin/providers',
@@ -47,6 +48,89 @@ final class Providers_Controller {
 				'permission_callback' => array( $this, 'can_manage' ),
 			)
 		);
+		// D8: save a provider's key or connection, and remove its key (ARCH, PLAN §18 #9).
+		register_rest_route(
+			$ns,
+			'/admin/providers/' . $ids,
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'key'         => array(
+						'type'      => array( 'string', 'null' ),
+						'maxLength' => 300,
+					),
+					'confirm'     => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'base_url'    => array( 'type' => 'string' ),
+					'api_version' => array( 'type' => 'string' ),
+					'deployment'  => array( 'type' => 'string' ),
+					'test_model'  => array( 'type' => 'string' ),
+					'name'        => array(
+						'type'      => 'string',
+						'maxLength' => 200,
+					),
+				),
+			)
+		);
+		// D30: add a custom (OpenAI-compatible) provider, and delete one.
+		register_rest_route(
+			$ns,
+			'/admin/providers/custom',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'add_custom' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'name'     => array(
+						'type'      => 'string',
+						'required'  => true,
+						'maxLength' => 200,
+					),
+					'base_url' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+					'key'      => array(
+						'type'      => array( 'string', 'null' ),
+						'maxLength' => 300,
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/providers/(?P<id>custom-[1-9][0-9]{0,5})',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'delete_custom' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'confirm' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/providers/' . $ids . '/key',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'remove_key' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'confirm' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				),
+			)
+		);
 		register_rest_route(
 			$ns,
 			'/admin/providers/' . $ids . '/test',
@@ -54,6 +138,13 @@ final class Providers_Controller {
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'test' ),
 				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					// OpenAI-compatible only: the model to test with (saved as the provider's test_model).
+					'model' => array(
+						'type'      => 'string',
+						'maxLength' => 150,
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -75,29 +166,139 @@ final class Providers_Controller {
 	}
 
 	/**
-	 * GET /admin/providers.
+	 * GET /admin/providers (D30): one item per provider: the natives, the presets, then the custom ones.
 	 */
 	public function list(): \WP_REST_Response {
 		$out = array();
-		foreach ( Registry::CHAT as $id ) {
-			$entry = Registry::provider( $id );
-			$item  = array(
-				'id'     => $id,
-				'label'  => $entry['label'],
-				'can'    => $entry['can'],
-				'key'    => Settings::key_status( $id ),
-				'models' => self::models( $id ),
-			);
-			if ( 'compatible' === $id ) {
-				$item['presets'] = array_map(
-					static fn( array $p ): array => array_diff_key( $p, array( 'stream_usage' => true ) ),
-					Registry::presets()
-				);
-				$item['ready']   = Answerer::compatible_ready();
-			}
-			$out[] = $item;
+		foreach ( Providers::ids() as $id ) {
+			$out[] = self::describe( $id );
 		}
 		return new \WP_REST_Response( array( 'providers' => $out ) );
+	}
+
+	/**
+	 * One provider as the screens see it (never its key).
+	 *
+	 * @param string $id Provider id.
+	 * @return array<string, mixed>
+	 */
+	private static function describe( string $id ): array {
+		$item = array(
+			'id'         => $id,
+			'kind'       => Providers::kind( $id ),
+			'label'      => Providers::label( $id ),
+			'can'        => Providers::can( $id ),
+			'key'        => Providers::status( $id ),
+			'needs_key'  => Providers::needs_key( $id ),
+			'models'     => self::models( $id ),
+			'used_by'    => Providers::used_by( $id ), // D8 §7.
+			'ready'      => Providers::ready( $id ), // Callable now (the Test button).
+			'configured' => Providers::configured( $id ), // What a ProviderPicker offers: the model is the feature's choice.
+			'test'       => Providers::last_test( $id ), // D27: {ok, at (ISO 8601 UTC), code} or null (never, or the key/address changed).
+		);
+		if ( Providers::is_compat( $id ) ) {
+			$profile            = Providers::profile( $id );
+			$item['connection'] = array(
+				'base_url'          => $profile['base_url'],
+				'base_url_editable' => Providers::base_url_editable( $id ),
+				'api_version'       => $profile['api_version'],
+				'deployment'        => $profile['deployment'],
+				'test_model'        => $profile['test_model'],
+			);
+			if ( 'custom' === $profile['preset'] ) {
+				$item['connection']['name'] = $profile['name'];
+			}
+		}
+		return $item;
+	}
+
+	/**
+	 * POST /admin/providers/{id}: a new key (replacing one is always allowed) and, for an OpenAI-compatible
+	 * provider, its connection (base_url where editable, Azure's api_version and deployment, test_model; a
+	 * custom one's name). An empty key is a removal: DELETE's rules.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function save( \WP_REST_Request $request ) {
+		$id = (string) $request['id'];
+		if ( ! Providers::exists( $id ) ) {
+			return new \WP_Error( 'unknown_provider', __( 'There is no such provider.', 'flareo' ), array( 'status' => 404 ) );
+		}
+		$key = $request->get_param( 'key' );
+		if ( is_string( $key ) && '' === trim( $key ) ) {
+			$removed = Providers::remove_key( $id, (bool) $request->get_param( 'confirm' ) );
+			if ( is_wp_error( $removed ) ) {
+				return $removed;
+			}
+			$key = null;
+		}
+		if ( Providers::is_compat( $id ) ) {
+			$fields = array();
+			foreach ( array( 'base_url', 'api_version', 'deployment', 'test_model', 'name' ) as $field ) {
+				if ( $request->has_param( $field ) ) {
+					$fields[ $field ] = (string) $request->get_param( $field );
+				}
+			}
+			if ( is_string( $key ) ) {
+				$fields['key'] = $key;
+			}
+			if ( $fields ) {
+				$saved = Providers::save( $id, $fields );
+				if ( is_wp_error( $saved ) ) {
+					return $saved;
+				}
+			}
+		} elseif ( is_string( $key ) ) {
+			$saved = Settings::update( array( $id . '_key' => trim( $key ) ) );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+		}
+		return new \WP_REST_Response( self::describe( $id ) );
+	}
+
+	/**
+	 * POST /admin/providers/custom (D30): a new custom provider, 201 with its item.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function add_custom( \WP_REST_Request $request ) {
+		$id = Providers::add_custom( (string) $request['name'], (string) $request['base_url'], (string) ( $request['key'] ?? '' ) );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		return new \WP_REST_Response( self::describe( $id ), 201 );
+	}
+
+	/**
+	 * DELETE /admin/providers/custom-<n> (D30): remove a custom provider, with the in-use rules of a key.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function delete_custom( \WP_REST_Request $request ) {
+		$result = Providers::delete_custom( (string) $request['id'], (bool) $request['confirm'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return new \WP_REST_Response( $result );
+	}
+
+	/**
+	 * DELETE /admin/providers/{id}/key: blocked (409 provider_in_use) while a feature that is on uses it;
+	 * 409 confirm_clear when only turned-off features do, until sent again with confirm=true.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function remove_key( \WP_REST_Request $request ) {
+		$result = Providers::remove_key( (string) $request['id'], (bool) $request['confirm'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return new \WP_REST_Response( $result + array( 'provider' => self::describe( (string) $request['id'] ) ) );
 	}
 
 	/**
@@ -147,17 +348,24 @@ final class Providers_Controller {
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function test( \WP_REST_Request $request ): \WP_REST_Response {
-		$id       = (string) $request['id'];
+		$id = (string) $request['id'];
+		if ( ! Providers::exists( $id ) ) {
+			return self::result( false, 'unknown_provider', __( 'There is no such provider.', 'flareo' ), 0 );
+		}
+		if ( Providers::is_compat( $id ) ) {
+			$model = self::compatible_test_model( $id, $request );
+			if ( $model instanceof \WP_REST_Response ) {
+				return $model;
+			}
+		} else {
+			$model = Settings::model( $id ); // The built-in default when no feature picked one.
+			if ( '' === Settings::api_key( $id ) ) {
+				return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
+			}
+		}
 		$provider = self::provider( $id );
-		$model    = Settings::model( $id );
-		if ( 'compatible' === $id && ! Answerer::compatible_ready() ) {
-			return self::result( false, 'not_configured', __( 'Fill in the base URL, the model and (unless it runs on this server) the key first.', 'flareo' ), 0 );
-		}
-		if ( 'compatible' !== $id && '' === Settings::api_key( $id ) ) {
-			return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
-		}
-		$started = microtime( true );
-		$result  = $provider->answer(
+		$started  = microtime( true );
+		$result   = $provider->answer(
 			new Prompt( 'This is a connection test. Reply with the single word OK.', '' ),
 			array(
 				array(
@@ -170,9 +378,10 @@ final class Providers_Controller {
 				'max_tokens' => self::TEST_TOKENS,
 			)
 		);
-		$latency = (int) round( ( microtime( true ) - $started ) * 1000 );
+		$latency  = (int) round( ( microtime( true ) - $started ) * 1000 );
 		if ( $result instanceof Answer ) {
 			Usage::record( $result->usage, Pricing::cost( $result->model, $result->usage ), $result->model );
+			Providers::record_test( $id, true, 'ok' );
 			return self::result( true, 'ok', __( 'Connected.', 'flareo' ), $latency );
 		}
 		$data   = (array) $result->get_error_data();
@@ -181,9 +390,46 @@ final class Providers_Controller {
 			Usage::record( (array) $data['usage'], Pricing::cost( (string) ( $data['usage_model'] ?? $model ), (array) $data['usage'] ), (string) ( $data['usage_model'] ?? $model ) );
 		}
 		if ( in_array( $reason, array( 'length', 'empty' ), true ) || 'ai_refused' === $result->get_error_code() ) {
+			Providers::record_test( $id, true, 'ok' );
 			return self::result( true, 'ok', __( 'Connected (the model answered, without text, inside the 16-token test).', 'flareo' ), $latency );
 		}
+		Providers::record_test( $id, false, $reason ); // Only a request that was made: "fill in the URL first" isn't a failed test.
 		return self::result( false, $reason, self::explain( $reason ), $latency );
+	}
+
+	/**
+	 * The model an OpenAI-compatible provider is tested with, whether or not a feature uses it (D8: "add a
+	 * key, test it"): the request's model (then saved as test_model), else the saved test_model; Azure tests
+	 * its deployment. Or the result that says what is missing.
+	 *
+	 * @param string           $id      Provider id.
+	 * @param \WP_REST_Request $request Request.
+	 * @return string|\WP_REST_Response
+	 */
+	private static function compatible_test_model( string $id, \WP_REST_Request $request ) {
+		$profile = Providers::profile( $id );
+		if ( '' === $profile['base_url'] ) {
+			return self::result( false, 'no_base_url', __( 'Fill in the base URL first.', 'flareo' ), 0 );
+		}
+		if ( Providers::needs_key( $id ) && '' === Providers::key( $id ) ) {
+			return self::result( false, 'no_key', __( 'No API key is set for this provider.', 'flareo' ), 0 );
+		}
+		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
+			if ( '' === (string) ( $profile['deployment'] ?? '' ) || '' === (string) ( $profile['api_version'] ?? '' ) ) {
+				return self::result( false, 'not_configured', __( 'Fill in the Azure deployment and API version first.', 'flareo' ), 0 );
+			}
+			return (string) $profile['deployment'];
+		}
+		$asked = trim( (string) $request->get_param( 'model' ) );
+		if ( '' !== $asked ) {
+			$saved = Providers::save( $id, array( 'test_model' => $asked ) );
+			if ( is_wp_error( $saved ) ) {
+				return self::result( false, 'bad_model', $saved->get_error_message(), 0 );
+			}
+			return $asked;
+		}
+		$model = (string) ( $profile['test_model'] ?? '' );
+		return '' !== $model ? $model : self::result( false, 'needs_model', __( 'Load models, then pick one to test with.', 'flareo' ), 0 );
 	}
 
 	/**
@@ -193,7 +439,10 @@ final class Providers_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function refresh( \WP_REST_Request $request ) {
-		$id      = (string) $request['id'];
+		$id = (string) $request['id'];
+		if ( ! Providers::exists( $id ) ) {
+			return new \WP_Error( 'unknown_provider', __( 'There is no such provider.', 'flareo' ), array( 'status' => 404 ) );
+		}
 		$fetched = self::fetch_models( $id );
 		if ( is_wp_error( $fetched ) ) {
 			return $fetched;
@@ -209,7 +458,7 @@ final class Providers_Controller {
 	 * @return array<int, array{id: string, label: string, context: int}>|\WP_Error
 	 */
 	public static function fetch_models( string $id ) {
-		$key = Settings::api_key( $id );
+		$key = Providers::key( $id );
 		switch ( $id ) {
 			case 'anthropic':
 				$url     = 'https://api.anthropic.com/v1/models?limit=1000';
@@ -227,18 +476,18 @@ final class Providers_Controller {
 				$headers = array( 'x-goog-api-key' => $key );
 				break;
 			default:
-				$profile = (array) Settings::get( 'compatible' );
-				if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
+				$profile = Providers::profile( $id );
+				if ( 'azure' === $profile['preset'] ) {
 					return new \WP_Error( 'not_supported', __( 'Azure OpenAI lists deployments in the Azure portal, not through this API. Type the deployment name.', 'flareo' ), array( 'status' => 400 ) );
 				}
-				$base = (string) ( $profile['base_url'] ?? '' );
+				$base = $profile['base_url'];
 				if ( '' === $base ) {
 					return new \WP_Error( 'not_configured', __( 'Set the base URL first.', 'flareo' ), array( 'status' => 400 ) );
 				}
 				$url     = untrailingslashit( $base ) . '/models';
 				$headers = '' !== $key ? array( 'authorization' => 'Bearer ' . $key ) : array();
 		}
-		if ( '' === $key && 'compatible' !== $id ) {
+		if ( '' === $key && Providers::needs_key( $id ) ) {
 			return new \WP_Error( 'no_key', __( 'No API key is set for this provider.', 'flareo' ), array( 'status' => 400 ) );
 		}
 		$response = wp_remote_get(
@@ -301,6 +550,9 @@ final class Providers_Controller {
 	 * @param string $id Provider id.
 	 */
 	private static function provider( string $id ): Provider {
+		if ( Providers::is_compat( $id ) ) {
+			return OpenAI_Provider::compatible( Providers::profile( $id ), Providers::key( $id ) ); // D30.
+		}
 		return match ( $id ) {
 			'openai'     => new OpenAI_Provider( Settings::api_key( 'openai' ) ),
 			'google'     => new Google_Provider( Settings::api_key( 'google' ) ),

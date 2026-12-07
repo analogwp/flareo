@@ -63,18 +63,48 @@ final class Ask_Stream_Test extends Integration_Test_Case {
 			'p21_flareo_stream_transport',
 			static fn() => static function ( $url, $headers, $body, $on_chunk, $on_tick ) use ( $pieces, $fail ) {
 				$e = static fn( string $type, array $data ): string => "event: {$type}\ndata: " . wp_json_encode( array( 'type' => $type ) + $data ) . "\n\n";
-				$on_chunk( $e( 'message_start', array( 'message' => array( 'model' => 'claude-haiku-5-5', 'usage' => array( 'input_tokens' => 50, 'cache_read_input_tokens' => 900, 'output_tokens' => 1 ) ) ) ) );
+				$on_chunk(
+					$e(
+						'message_start',
+						array(
+							'message' => array(
+								'model' => 'claude-haiku-5-5',
+								'usage' => array(
+									'input_tokens'  => 50,
+									'cache_read_input_tokens' => 900,
+									'output_tokens' => 1,
+								),
+							),
+						)
+					)
+				);
 				foreach ( $pieces as $piece ) {
 					$on_tick();
 					// Split each event in two, as a network would.
-					$raw = $e( 'content_block_delta', array( 'delta' => array( 'type' => 'text_delta', 'text' => $piece ) ) );
+					$raw = $e(
+						'content_block_delta',
+						array(
+							'delta' => array(
+								'type' => 'text_delta',
+								'text' => $piece,
+							),
+						)
+					);
 					$on_chunk( substr( $raw, 0, 17 ) );
 					$on_chunk( substr( $raw, 17 ) );
 				}
 				if ( $fail ) {
 					$on_chunk( $e( 'error', array( 'error' => array( 'type' => 'overloaded_error' ) ) ) );
 				} else {
-					$on_chunk( $e( 'message_delta', array( 'delta' => array( 'stop_reason' => 'end_turn' ), 'usage' => array( 'output_tokens' => 30 ) ) ) );
+					$on_chunk(
+						$e(
+							'message_delta',
+							array(
+								'delta' => array( 'stop_reason' => 'end_turn' ),
+								'usage' => array( 'output_tokens' => 30 ),
+							)
+						)
+					);
 				}
 				return array(
 					'status'     => 200,
@@ -101,7 +131,15 @@ final class Ask_Stream_Test extends Integration_Test_Case {
 	}
 
 	private function ask( string $uuid, string $token, string $text, string $accept = 'text/event-stream' ): \WP_REST_Response {
-		return $this->rest( 'POST', "/conversations/{$uuid}/ask", array( 'text' => $text ), array( 'X-Flareo-Token' => $token, 'Accept' => $accept ) );
+		return $this->rest(
+			'POST',
+			"/conversations/{$uuid}/ask",
+			array( 'text' => $text ),
+			array(
+				'X-Flareo-Token' => $token,
+				'Accept'         => $accept,
+			)
+		);
 	}
 
 	public function test_start_deltas_done_with_the_answer_stored_and_usage_recorded(): void {
@@ -189,7 +227,7 @@ final class Ask_Stream_Test extends Integration_Test_Case {
 		delete_option( Index::META_OPTION );
 		Chunks::truncate();
 		Index::unschedule_all();
-		$this->http = array();
+		$this->http       = array();
 		[ $uuid, $token ] = $this->conversation();
 		foreach ( array( 'text/event-stream', 'application/json' ) as $accept ) {
 			$response = $this->ask( $uuid, $token, 'How do I switch on snippets?', $accept );

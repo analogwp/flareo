@@ -420,7 +420,7 @@ const contrast = (p: Page) =>
 	});
 
 test('teaser pill: the panel surface and ink in each scheme (1.0, widget-spec §1) @mobile', async ({ page }) => {
-	for (const [bg, want] of [['', ['rgb(255, 255, 255)', 'rgb(20, 27, 60)']], ['&bg=dark', ['rgb(24, 32, 70)', 'rgb(238, 240, 250)']]] as const) {
+	for (const [bg, want] of [['', ['rgb(251, 249, 246)', 'rgb(30, 28, 24)']], ['&bg=dark', ['rgb(31, 29, 26)', 'rgb(244, 241, 232)']]] as const) {
 		await page.goto(`/?s=ok&teaser=1${bg}`);
 		await expect(teaser(page)).toBeVisible({ timeout: 5000 });
 		const cs = await page.locator('.flareo-teaser__open').evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color, getComputedStyle(el).borderRadius]);

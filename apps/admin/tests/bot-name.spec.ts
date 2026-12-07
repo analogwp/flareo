@@ -67,7 +67,7 @@ test.describe( 'with bot_name "Nova"', () => {
 	} );
 
 	test( 'Setup shows no old name @mobile', async ( { page } ) => {
-		await page.goto( '/?screen=settings&bot=Nova#setup' );
+		await page.goto( '/?screen=setup&bot=Nova' );
 		await expect( page.locator( '.flareo-admin' ) ).toContainText( /Setup|setup/ );
 		await page.waitForLoadState( 'networkidle' );
 		await noOldName( page, 'Setup' );

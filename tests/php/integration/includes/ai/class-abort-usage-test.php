@@ -8,6 +8,7 @@ declare( strict_types=1 );
 namespace P21\Flareo\Tests\Integration;
 
 use P21\Flareo\AI\Answerer;
+use P21\Flareo\AI\Providers;
 use P21\Flareo\Conversations\Repository;
 use P21\Flareo\Security\Visitor_Token;
 use P21\Flareo\Settings;
@@ -87,15 +88,12 @@ final class Abort_Usage_Test extends Integration_Test_Case {
 					'output' => 0,
 				),
 			),
-			'compatible (mistral): usage comes last'    => array(
+			'mistral (D30 preset): usage comes last'    => array(
 				array(
-					'provider'       => 'compatible',
-					'compatible'     => array(
-						'preset' => 'mistral',
-						'model'  => 'mistral-small-latest',
-					),
-					'compatible_key' => 'mistral-key-0000',
-					'prices'         => array(
+					'_keys'           => array( 'mistral' => 'mistral-key-0000' ), // Saved on AI API Provider first.
+					'provider'        => 'mistral',
+					'provider_models' => array( 'mistral' => 'mistral-small-latest' ),
+					'prices'          => array(
 						'mistral-small-latest' => array(
 							'in'  => 0.1,
 							'out' => 0.3,
@@ -151,6 +149,10 @@ final class Abort_Usage_Test extends Integration_Test_Case {
 	 * @param array{input: int, output: int} $reported What the provider reported before the cut.
 	 */
 	public function test_an_aborted_stream_records_its_usage_and_counts_toward_the_cap( array $settings, string $first, array $reported ): void {
+		foreach ( (array) ( $settings['_keys'] ?? array() ) as $id => $key ) {
+			$this->assertTrue( Providers::save( (string) $id, array( 'key' => $key ) ) );
+		}
+		unset( $settings['_keys'] );
 		// A 1-cent cap with 1 micro-dollar of room left: only the aborted answer's cost can reach it.
 		$this->settings(
 			array(

@@ -70,3 +70,28 @@ export function adminPage( page: string, extra: Record< string, string | number 
 	const q = new URLSearchParams( { page, ...Object.fromEntries( Object.entries( extra ).map( ( [ k, v ] ) => [ k, String( v ) ] ) ) } );
 	return `${ php }?${ q.toString() }`;
 }
+
+/** The AI Chatbot page's screens (D10): Settings (no `tab`), Knowledge and Conversations (`&tab=`). */
+export type ChatbotTab = 'settings' | 'knowledge' | 'conversations';
+
+/**
+ * An AI Chatbot page URL, in the order Admin_Page::path() builds it (page, tab, then the rest). Every link to
+ * the chatbot's screens goes through here or adminPage(): no hand-written `?page=` (D10, CI grep).
+ */
+export function chatbotUrl( tab: ChatbotTab = 'settings', extra: Record< string, string | number > = {} ): string {
+	return adminPage( 'flareo-chatbot', tab === 'settings' ? extra : { tab, ...extra } );
+}
+
+/** D19: Connections (`page=flareo`, Core) and its tabs: MCP Server, API Providers, Change log. */
+export type ConnectionsTab = 'mcp' | 'providers' | 'changes';
+export const connectionsUrl = ( tab: ConnectionsTab = 'mcp', extra: Record< string, string | number > = {} ): string => adminPage( 'flareo', { tab, ...extra } );
+
+/** Connections → API Providers (D19; the old flareo-providers page redirects here): every key and connection. */
+export const providersUrl = ( extra: Record< string, string | number > = {} ): string => connectionsUrl( 'providers', extra ); // D27: { add: 1 } opens Add provider, { provider: id } that row
+
+/** D19: Context (`page=flareo-context`, Core): Abilities · Skills · Rules (the last two are "Coming soon" in 1.1). */
+export type ContextTab = 'abilities' | 'skills' | 'rules';
+export const contextUrl = ( tab: ContextTab = 'abilities' ): string => adminPage( 'flareo-context', { tab } );
+
+/** Whether MCP Server is on (Admin_Page prints FlareoAdmin.modules); an older page without it counts as on. */
+export const mcpOn = (): boolean => window.FlareoAdmin.modules?.mcp !== false;

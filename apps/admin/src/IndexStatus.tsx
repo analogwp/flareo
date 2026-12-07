@@ -6,9 +6,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { errorText, get, post } from './api';
-import type { IndexStatus, Settings } from './types';
+import { chatbotUrl, errorText, get, post } from './api';
+import type { IndexStatus, ProviderInfo, Settings } from './types';
 import { Notice, Row } from './ui';
+import { Select, modelOptions } from './Select';
+import { PROVIDER_LABELS, isNative, labelOf, pickable, priceNote, useProviders } from './Providers';
 import type { Draft } from './SettingsScreen';
 
 const POLL_MS = 3000;
@@ -20,7 +22,7 @@ export const MODE_LABEL: Record< IndexStatus[ 'mode' ], string > = {
 	empty: __( 'Nothing indexed', 'flareo' ),
 };
 
-const PROVIDER_NAME: Record< string, string > = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', compatible: __( 'The OpenAI-compatible service', 'flareo' ), mock: __( 'The test provider', 'flareo' ) };
+const PROVIDER_NAME: Record< string, string > = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', mock: __( 'The test provider', 'flareo' ) };
 
 /** Why the server chose this mode, in one sentence an owner can act on. */
 export function reasonText( ix: IndexStatus, provider = '' ): string {
@@ -33,7 +35,7 @@ export function reasonText( ix: IndexStatus, provider = '' ): string {
 			return sprintf( __( 'Your content is too large for one prompt, so each question gets the best-matching sections: word matches plus meaning (embeddings, %s).', 'flareo' ), ix.embed_model || '—' );
 		case 'no_embed_provider':
 			/* translators: %s: provider name, such as Anthropic. */
-			return sprintf( __( '%s has no embeddings API, so search is keyword-only. Pick an embeddings provider below for matches by meaning.', 'flareo' ), PROVIDER_NAME[ provider ] ?? __( 'The chat provider', 'flareo' ) );
+			return sprintf( __( '%s has no embeddings API, so search is keyword-only. Pick an embeddings provider below for matches by meaning.', 'flareo' ), PROVIDER_NAME[ provider ] ?? PROVIDER_LABELS[ provider ] ?? __( 'The chat provider', 'flareo' ) );
 		case 'embedding_in_progress':
 			return __( 'Embeddings are being built. Until they are ready, search is keyword-only.', 'flareo' );
 		case 'forced_keyword':
@@ -159,7 +161,7 @@ export function IndexPanelView( { state, provider, compact }: { state: ReturnTyp
 					</div>
 				</dl>
 			) }
-			<div className="setting__inline">
+			<div className="setting__inline index-status__rebuild">
 				<button type="button" className="button" disabled={ busy || live } onClick={ rebuild }>
 					{ busy ? __( 'Starting…', 'flareo' ) : __( 'Rebuild now', 'flareo' ) }
 				</button>
@@ -180,19 +182,33 @@ type SetFn = < K extends keyof Draft >( key: K, value: Draft[ K ] ) => void;
 
 /** Search (retrieval) and Embeddings (embed_provider), saved with the other settings. */
 export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: IndexStatus | null } ) {
+	// D30: every set-up provider that can embed, by name; a saved choice that isn't set up any more stays listed.
+	const { list } = useProviders( 0 );
+	const embedders = ( list ?? [] ).filter( ( p ) => p.can?.embed && pickable( p ) );
+	const saved = s.embed_provider ?? '';
+	const keep = saved && saved !== 'none' && ! embedders.some( ( p ) => p.id === saved ) ? [ { value: saved, label: PROVIDER_LABELS[ saved ] ?? list?.find( ( p ) => p.id === saved )?.label ?? saved } ] : [];
+	// D30: the provider that builds the index (the chat provider when "same" and it can embed). A non-native one needs
+	// an embedding model (embed_models[id]); natives use their fixed one.
+	const chat = list?.find( ( p ) => p.id === s.provider );
+	const target = saved === 'none' ? '' : saved || ( chat?.can?.embed ? chat.id : '' );
 	// D6: whole mode can't be forced above auto's tested limit; the option is greyed out and says why.
 	const blocked = wholeBlocked( ix );
 	return (
 		<>
 			<Row label={ __( 'Search', 'flareo' ) } htmlFor="flareo-retrieval" hint={ __( 'Automatic sends the whole site when it fits in one prompt, else the best-matching sections.', 'flareo' ) }>
 				<div className="stack stack--tight">
-					<select id="flareo-retrieval" className="field__select" value={ s.retrieval ?? 'auto' } aria-describedby={ blocked ? 'flareo-whole-why' : undefined } onChange={ ( e ) => set( 'retrieval', e.target.value as Settings[ 'retrieval' ] ) }>
-						<option value="auto">{ __( 'Automatic (recommended)', 'flareo' ) }</option>
-						<option value="keyword">{ __( 'Keyword search only', 'flareo' ) }</option>
-						<option value="whole" disabled={ blocked }>
-							{ blocked ? __( 'Always the whole site (too large)', 'flareo' ) : __( 'Always the whole site', 'flareo' ) }
-						</option>
-					</select>
+					<Select
+						id="flareo-retrieval"
+						label={ __( 'Search', 'flareo' ) }
+						value={ s.retrieval ?? 'auto' }
+						describedBy={ blocked ? 'flareo-whole-why' : undefined }
+						onChange={ ( v ) => set( 'retrieval', v as Settings[ 'retrieval' ] ) }
+						options={ [
+							{ value: 'auto', label: __( 'Automatic (recommended)', 'flareo' ) },
+							{ value: 'keyword', label: __( 'Keyword search only', 'flareo' ) },
+							{ value: 'whole', label: blocked ? __( 'Always the whole site (too large)', 'flareo' ) : __( 'Always the whole site', 'flareo' ), disabled: blocked },
+						] }
+					/>
 					{ blocked && ix && (
 						<p className="setting__note" id="flareo-whole-why">
 							{ wholeTooLarge( ix ) }
@@ -201,15 +217,42 @@ export function SearchRows( { s, set, ix }: { s: Settings; set: SetFn; ix?: Inde
 				</div>
 			</Row>
 			<Row label={ __( 'Embeddings', 'flareo' ) } htmlFor="flareo-embed" hint={ __( 'Matches questions by meaning, not just words. Your content is sent to this provider to build the index. "None" sends nothing for search.', 'flareo' ) }>
-				<select id="flareo-embed" className="field__select" value={ s.embed_provider ?? '' } onChange={ ( e ) => set( 'embed_provider', e.target.value as Settings[ 'embed_provider' ] ) }>
-					<option value="">{ __( 'Same as the chat provider, when it can', 'flareo' ) }</option>
-					<option value="openai">OpenAI</option>
-					<option value="google">Google</option>
-					<option value="compatible">{ __( 'OpenAI-compatible', 'flareo' ) }</option>
-					<option value="none">{ __( 'None (keyword search)', 'flareo' ) }</option>
-				</select>
+				<Select
+					id="flareo-embed"
+					label={ __( 'Embeddings', 'flareo' ) }
+					value={ s.embed_provider ?? '' }
+					onChange={ ( v ) => set( 'embed_provider', v as Settings[ 'embed_provider' ] ) }
+					options={ [
+						{ value: '', label: __( 'Same as the chat provider, when it can', 'flareo' ) },
+						...embedders.map( ( p ) => ( { value: p.id, label: labelOf( p ) } ) ),
+						...keep,
+						{ value: 'none', label: __( 'None (keyword search)', 'flareo' ) },
+					] }
+				/>
 			</Row>
+			{ target && ! isNative( target ) && <EmbedModel id={ target } info={ list?.find( ( p ) => p.id === target ) } s={ s } set={ set } /> }
 		</>
+	);
+}
+
+/** D30: a preset's or Custom entry's embedding model, saved as embed_models[id]. The service's list offers the models
+ *  whose id says "embed"; any other id it accepts can be typed. */
+function EmbedModel( { id, info, s, set }: { id: string; info?: ProviderInfo; s: Settings; set: SetFn } ) {
+	const models = ( info?.models ?? [] ).filter( ( m ) => /embed/i.test( m.id ) );
+	return (
+		<Row label={ __( 'Embedding model', 'flareo' ) } htmlFor="flareo-embed-model" hint={ __( 'The model that turns your content into embeddings. Pick one from the service\'s list or type a model ID it accepts. Without one, search is keyword-only.', 'flareo' ) }>
+			<Select
+				id="flareo-embed-model"
+				width="wide"
+				allowCustom
+				label={ __( 'Embedding model', 'flareo' ) }
+				searchPlaceholder={ __( 'Search models…', 'flareo' ) }
+				placeholder={ __( 'Choose a model', 'flareo' ) }
+				value={ s.embed_models?.[ id ] ?? '' }
+				onChange={ ( v ) => set( 'embed_models', { ...s.embed_models, [ id ]: v.trim() } ) }
+				options={ modelOptions( models.map( ( m ) => ( { ...m, note: priceNote( m ) } ) ) ) }
+			/>
+		</Row>
 	);
 }
 
@@ -241,7 +284,7 @@ export function LeftOutNotice( { ix, onEdit }: { ix: IndexStatus | null; onEdit:
 				{ left.map( ( e ) => (
 					<li key={ e.id }>
 						<a
-							href={ `?page=flareo-knowledge&edit=${ e.id }` }
+							href={ chatbotUrl( 'knowledge', { edit: e.id } ) }
 							onClick={ ( ev ) => {
 								ev.preventDefault();
 								onEdit( e.id );

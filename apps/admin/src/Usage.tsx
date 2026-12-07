@@ -6,12 +6,10 @@
  */
 import { useEffect, useId, useState, useRef } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { errorText, get } from './api';
-import type { Settings, UsageDay, UsageReport } from './types';
+import { errorText, get, providersUrl } from './api';
+import type { UsageDay, UsageReport } from './types';
 import { Notice, Row } from './ui';
-import type { Draft } from './SettingsScreen';
 
-type SetFn = < K extends keyof Draft >( key: K, value: Draft[ K ] ) => void;
 type Metric = 'cost_est' | 'calls';
 
 const RANGES = [ 7, 30, 90 ] as const;
@@ -26,7 +24,7 @@ export function rangeOf( n: number, now = new Date() ): { from: string; to: stri
 	return { from: day( from ), to: day( to ) };
 }
 
-export function UsageRows( { s, set, saved }: { s: Settings; set: SetFn; saved: unknown } ) {
+export function UsageRows( { saved }: { saved: unknown } ) {
 	const [ range, setRange ] = useState< ( typeof RANGES )[ number ] >( 30 );
 	const [ metric, setMetric ] = useState< Metric >( 'cost_est' );
 	const [ report, setReport ] = useState< UsageReport | null >( null );
@@ -69,33 +67,24 @@ export function UsageRows( { s, set, saved }: { s: Settings; set: SetFn; saved: 
 					{ report && <UsageReportView report={ report } metric={ metric } /> }
 				</div>
 			</Row>
-			<Row label={ __( 'Monthly budget', 'flareo' ) } htmlFor="flareo-budget" hint={ __( 'When this month\'s estimate reaches it, the chatbot stops answering until the 1st (UTC); visitors can still email the team. 0 = no cap.', 'flareo' ) }>
-				<div className="setting__inline">
-					<span aria-hidden="true">$</span>
-					<input
-						id="flareo-budget"
-						className="field__input field__input--narrow"
-						type="number"
-						inputMode="decimal"
-						min={ 0 }
-						step={ 1 }
-						value={ s.budget_month_usd ?? 0 }
-						onChange={ ( e ) => set( 'budget_month_usd', Math.max( 0, Number( e.target.value ) || 0 ) ) }
-						aria-describedby="flareo-budget-state"
-					/>
-					<span className="setting__note">{ __( 'USD per month', 'flareo' ) }</span>
-				</div>
-				{ report && <BudgetMeter budget={ s.budget_month_usd ?? report.budget_month_usd } spent={ report.month_cost_est } /> }
+			{ /* 1.1: the budget is site-wide (every feature that calls a provider), so it's set in AI API Provider. */ }
+			<Row label={ __( 'Monthly budget', 'flareo' ) } hint={ __( 'When this month\'s estimate reaches it, the chatbot stops answering until the 1st (UTC); visitors can still email the team.', 'flareo' ) }>
+				{ report && <BudgetMeter budget={ report.budget_month_usd } spent={ report.month_cost_est } /> }
+				<p className="setting__note">
+					<a href={ providersUrl() }>{ __( 'Change the budget in Connections → API Providers →', 'flareo' ) }</a>
+				</p>
 			</Row>
 		</>
 	);
 }
 
-function BudgetMeter( { budget, spent }: { budget: number; spent: number } ) {
+/** This month's estimate against the budget (W12). `spent` null: the server can't say (shown as "—"). */
+export function BudgetMeter( { budget, spent: known }: { budget: number; spent: number | null } ) {
+	const spent = known ?? 0;
 	if ( ! budget ) {
 		return (
 			<p className="setting__note" id="flareo-budget-state">
-				{ /* translators: %s: amount in USD. */ sprintf( __( 'No cap. This month so far: %s.', 'flareo' ), usd( spent ) ) }
+				{ /* translators: %s: amount in USD. */ sprintf( __( 'No cap. This month so far: %s.', 'flareo' ), known === null ? '—' : usd( spent ) ) }
 			</p>
 		);
 	}
@@ -113,7 +102,7 @@ function BudgetMeter( { budget, spent }: { budget: number; spent: number } ) {
 				<div className="progress__bar" style={ { [ '--fill' as string ]: `${ pct }%` } } />
 			</div>
 			{ pct >= 100 ? (
-				<Notice kind="danger">{ __( 'The budget is used up: the chatbot is off until the 1st. Raise the budget to turn it back on now.', 'flareo' ) }</Notice>
+				<Notice kind="danger">{ __( 'The budget is used up: AI answers are off until the 1st. Raise the budget to turn them back on now.', 'flareo' ) }</Notice>
 			) : pct >= 80 ? (
 				<Notice kind="warning">{ __( 'Over 80% of the budget is used.', 'flareo' ) }</Notice>
 			) : null }

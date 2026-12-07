@@ -41,6 +41,22 @@ createServer( ( req, res ) => {
 			return res.end( readFileSync( file ) );
 		}
 	}
+	// Logo files the admin draws as CSS masks (D36 budget: assets/brands).
+	if ( /^\/assets\/[a-z-]+\/[a-z0-9-]+\.svg$/.test( p ) ) {
+		const file = normalize( join( pluginRoot, p ) );
+		if ( file.startsWith( join( pluginRoot, 'assets' ) ) && existsSync( file ) ) {
+			res.writeHead( 200, { 'Content-Type': 'image/svg+xml' } );
+			return res.end( readFileSync( file ) );
+		}
+	}
+	// D36: the lazy Skills/Rules chunk, next to build/admin.
+	if ( p.startsWith( '/build/admin-skills/' ) ) {
+		const file = normalize( join( pluginRoot, p ) );
+		if ( file.startsWith( join( pluginRoot, 'build/admin-skills' ) ) && existsSync( file ) ) {
+			res.writeHead( 200, { 'Content-Type': p.endsWith( '.css' ) ? 'text/css' : 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' } );
+			return res.end( readFileSync( file ) );
+		}
+	}
 	if ( p.startsWith( '/build/admin/' ) ) {
 		const file = normalize( join( pluginRoot, p ) );
 		if ( file.startsWith( join( pluginRoot, 'build/admin' ) ) && existsSync( file ) ) {

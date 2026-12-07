@@ -5,6 +5,8 @@
  *   npm run test:int                                     Every integration test.
  *   npm run test:int -- --group snippets                 Any PHPUnit option.
  *   npm run test:int -- tests/php/integration/x-test.php [more files]
+ *   npm run test:int:off                                 D11: tests/php/modules-off and mcp-off, each module off.
+ *   npm run test:adapter                                 tests/php/adapter, with the real MCP Adapter.
  *
  * Starts the sandbox when it is not running (the first start downloads images: a few minutes).
  * WP_ENV_CORE picks another WordPress (e.g. https://wordpress.org/wordpress-6.9.zip).
@@ -60,18 +62,31 @@ process.on( 'exit', release );
 process.on( 'SIGINT', () => process.exit( 130 ) );
 process.on( 'SIGTERM', () => process.exit( 143 ) );
 
-const args = process.argv.slice( 2 );
+// D11: --modules-off runs tests/php/modules-off with the AI Chatbot off, --mcp-off tests/php/mcp-off with
+// the MCP Server off (FLAREO_TESTS_MODULES_OFF); --adapter runs tests/php/adapter with the real MCP Adapter
+// (npm run test:adapter:fetch puts it in tests/.cache/mcp-adapter); --woo runs tests/php/woo with WooCommerce
+// (tests/bin/fetch-woocommerce.mjs puts it in tests/.cache/woocommerce).
+const SUITES = {
+	'--modules-off': { config: 'tests/phpunit.modules-off.xml', env: [ 'FLAREO_TESTS_MODULES_OFF=chatbot' ] },
+	'--mcp-off': { config: 'tests/phpunit.mcp-off.xml', env: [ 'FLAREO_TESTS_MODULES_OFF=mcp', 'FLAREO_TESTS_MCP_ADAPTER=1' ] },
+	'--adapter': { config: 'tests/phpunit.adapter.xml', env: [ 'FLAREO_TESTS_MCP_ADAPTER=1' ] },
+	'--woo': { config: 'tests/phpunit.woo.xml', env: [ 'FLAREO_TESTS_WOO=1' ] },
+};
+const suite = Object.keys( SUITES ).find( ( flag ) => process.argv.includes( flag ) );
+const modulesOff = '--modules-off' === suite || '--mcp-off' === suite;
+const args = process.argv.slice( 2 ).filter( ( a ) => ! ( a in SUITES ) );
+const env = suite ? SUITES[ suite ].env : [];
 const files = args.filter( ( a ) => /-test\.php$/.test( a ) );
 const options = args.filter( ( a ) => ! files.includes( a ) );
 
-let config = 'tests/phpunit.integration.xml';
+let config = suite ? SUITES[ suite ].config : 'tests/phpunit.integration.xml';
 if ( files.length ) {
 	// A throwaway config holding only the chosen files; same settings as phpunit.integration.xml.
 	const list = files.map( ( f ) => `\t\t\t<file>../${ f.replace( /^(\.\/)?tests\//, '' ) }</file>` ).join( '\n' );
 	// The known mismatches stay out here too, unless a group is asked for (as in the main config).
 	const groups = options.includes( '--group' ) || options.some( ( o ) => o.startsWith( '--group=' ) )
 		? ''
-		: '\n\t<groups>\n\t\t<exclude>\n\t\t\t<group>known-mismatch</group>\n\t\t</exclude>\n\t</groups>';
+		: `\n\t<groups>\n\t\t<exclude>\n\t\t\t<group>known-mismatch</group>${ modulesOff ? '\n\t\t\t<group>uninstall</group>' : '' }\n\t\t</exclude>\n\t</groups>`;
 	writeFileSync(
 		join( ROOT, 'tests/.results/related.xml' ),
 		`<?xml version="1.0"?>
@@ -98,8 +113,8 @@ if ( ! options.some( ( o ) => o.startsWith( '--cache-result-file' ) || o === '--
 }
 const phpunit = [ `${ MOUNT }/tests/vendor/bin/phpunit`, '-c', `${ MOUNT }/${ config }`, ...logs, ...options ];
 const child = CONTAINER
-	? spawn( 'docker', execArgs( CONTAINER, phpunit ), { cwd: ROOT, stdio: [ 'inherit', 'pipe', 'pipe' ] } )
-	: spawn( join( ROOT, 'node_modules/.bin/wp-env' ), [ 'run', 'cli', ...phpunit, CONFIG ], { cwd: ROOT, stdio: [ 'inherit', 'pipe', 'pipe' ] } );
+	? spawn( 'docker', execArgs( CONTAINER, phpunit, env ), { cwd: ROOT, stdio: [ 'inherit', 'pipe', 'pipe' ] } )
+	: spawn( join( ROOT, 'node_modules/.bin/wp-env' ), [ 'run', 'cli', ...( env.length ? [ 'env', ...env ] : [] ), ...phpunit, CONFIG ], { cwd: ROOT, stdio: [ 'inherit', 'pipe', 'pipe' ] } );
 // Shown as it runs, and kept: a failure in a random order can only be replayed with its seed.
 let output = '';
 for ( const [ from, to ] of [ [ child.stdout, process.stdout ], [ child.stderr, process.stderr ] ] ) {

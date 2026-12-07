@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- The plugin with the real MCP Adapter loaded (FLAREO_TESTS_MCP_ADAPTER=1). Run with `npm run test:adapter`. -->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="php/bootstrap-integration.php"
+	cacheResultFile=".results/adapter.cache"
+	colors="true"
+	executionOrder="random"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
+	convertDeprecationsToExceptions="true"
+>
+	<testsuites>
+		<testsuite name="adapter">
+			<directory suffix="-test.php">php/adapter</directory>
+		</testsuite>
+	</testsuites>
+	<groups>
+		<exclude>
+			<group>uninstall</group>
+		</exclude>
+	</groups>
+	<logging>
+		<junit outputFile=".results/adapter.xml"/>
+	</logging>
+</phpunit>

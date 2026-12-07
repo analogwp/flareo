@@ -1,6 +1,7 @@
 // RTL (R4): wp-admin sets <html dir="rtl"> for RTL locales. The pills, notice bars, toggles, selects and the band
 // mirror through logical properties; nothing widens the page. FLAREO_SHOTS=<dir> saves the settings screen.
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './helpers/select';
 
 const shots = process.env.FLAREO_SHOTS;
 
@@ -13,11 +14,12 @@ async function rtl( page: Page, path: string ) {
 
 test( 'RTL: the pill row runs right to left; the current pill keeps its look @mobile', async ( { page } ) => {
 	await rtl( page, '/?screen=settings#chat-box' );
-	const boxes = await page.locator( 'nav.tabs .tabs__tab' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect() ).map( ( r ) => ( { x: r.left, y: r.top, right: r.right } ) ) );
+	const row = page.getByRole( 'navigation', { name: 'Settings sections' } );
+	const boxes = await row.locator( '.tabs__tab' ).evaluateAll( ( els ) => els.map( ( e ) => e.getBoundingClientRect() ).map( ( r ) => ( { x: r.left, y: r.top, right: r.right } ) ) );
 	expect( boxes.length ).toBeGreaterThan( 1 );
 	// Same row: each next tab sits to the left of the one before.
 	for ( let i = 1; i < boxes.length; i++ ) if ( Math.abs( boxes[ i ].y - boxes[ i - 1 ].y ) < 2 ) expect( boxes[ i ].right ).toBeLessThanOrEqual( boxes[ i - 1 ].x + 1 );
-	const cur = page.locator( '.tabs__tab--current' );
+	const cur = row.locator( '.tabs__tab--current' );
 	await expect( cur ).toHaveCSS( 'background-color', 'rgb(255, 197, 49)' );
 	await expect( cur ).toHaveCSS( 'border-top-left-radius', '9999px' );
 	const [ sw, w ] = await page.evaluate( () => [ document.documentElement.scrollWidth, window.innerWidth ] );
@@ -25,7 +27,7 @@ test( 'RTL: the pill row runs right to left; the current pill keeps its look @mo
 	if ( shots ) await page.screenshot( { path: `${ shots }/rtl-settings-${ test.info().project.name }.png`, fullPage: true } );
 } );
 
-test( 'RTL: a toggle thumb starts on the right and moves left when on; a select chevron sits on the left', async ( { page } ) => {
+test( 'RTL: a toggle thumb starts on the right and moves left when on; a Select chevron sits on the left', async ( { page } ) => {
 	await rtl( page, '/?screen=settings#chat-box' );
 	const track = page.locator( '.toggle__track' ).first();
 	await track.scrollIntoViewIfNeeded();
@@ -42,11 +44,12 @@ test( 'RTL: a toggle thumb starts on the right and moves left when on; a select 
 	expect( before > 0, 'off = right half, on = left half' ).toBe( ! checked );
 	await track.click();
 	await expect.poll( async () => ( await thumb() ) > 0 ).toBe( checked );
-	const sel = page.locator( 'select.field__select' ).first();
+	// D16: our Select's chevron follows the text direction: left of the value in RTL.
+	const sel = page.locator( '.select__trigger' ).first();
 	await sel.scrollIntoViewIfNeeded();
-	const s = await sel.evaluate( ( e ) => ( { pos: getComputedStyle( e ).backgroundPositionX, padL: getComputedStyle( e ).paddingLeft } ) );
-	expect( s.pos ).toBe( '10px' ); // left 10px
-	expect( parseFloat( s.padL ) ).toBe( 36 );
+	const chevron = ( await sel.locator( '.select__chevron' ).boundingBox() )!;
+	const value = ( await sel.locator( '.select__value' ).boundingBox() )!;
+	expect( chevron.x + chevron.width ).toBeLessThanOrEqual( value.x + 1 );
 } );
 
 test( 'RTL: a notice keeps its bar on the right', async ( { page } ) => {

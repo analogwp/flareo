@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace P21\Flareo\Mail;
 
+use P21\Flareo\Admin\Admin_Page;
 use P21\Flareo\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -109,7 +110,7 @@ final class Mailer {
 		/* translators: %s: page URL. */
 		$lines[] = sprintf( __( 'Page: %s', 'flareo' ), (string) $conversation['page_url'] );
 		/* translators: %s: wp-admin URL of the conversation. */
-		$lines[] = sprintf( __( 'Conversation: %s', 'flareo' ), admin_url( 'admin.php?page=flareo-conversations#/' . rawurlencode( (string) $conversation['uuid'] ) ) );
+		$lines[] = sprintf( __( 'Conversation: %s', 'flareo' ), Admin_Page::url( Admin_Page::CHATBOT, 'conversations' ) . '#/' . rawurlencode( (string) $conversation['uuid'] ) );
 		$lines[] = __( 'Reply to this email to answer the visitor.', 'flareo' );
 
 		$transcript = array();

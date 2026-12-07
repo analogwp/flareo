@@ -109,8 +109,8 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 
 	await toggle( page ).click();
 	await expect( page.locator( '.flareo-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect.poll( appBg ).toBe( 'rgb(13, 18, 48)' );
-	await expect.poll( bodyBg ).toBe( 'rgb(13, 18, 48)' ); // the page itself, the same as the app's canvas
+	await expect.poll( appBg ).toBe( 'rgb(20, 19, 17)' );
+	await expect.poll( bodyBg ).toBe( 'rgb(20, 19, 17)' ); // the page itself, the same as the app's canvas
 	// The bottom of the window, below the app's box on this tall viewport: what paints there is the body, dark.
 	const below = await page.evaluate( () => {
 		const app = document.querySelector( '.flareo-admin' ) as HTMLElement;
@@ -122,9 +122,32 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 	expect( below.hit ).toBe( 'page' );
 
 	await page.reload();
-	await expect.poll( bodyBg ).toBe( 'rgb(13, 18, 48)' ); // also right after a reload
+	await expect.poll( bodyBg ).toBe( 'rgb(20, 19, 17)' ); // also right after a reload
 
 	await toggle( page ).click();
 	await expect( page.locator( '.flareo-admin[data-theme="light"]' ) ).toBeVisible();
 	await expect.poll( bodyBg ).toBe( light ); // back to wp-admin's own page in light
 } );
+
+// ARCH 2026-12-06 (DSGN dark palette): the wp-admin body and footer take the palette's tokens, not fixed colours.
+for ( const look of [ 'light', 'dark' ] as const ) {
+	test( `${ look }: the page canvas and the footer come from the tokens`, async ( { page } ) => {
+		await page.addInitScript( ( l ) => window.localStorage.setItem( 'flareo-admin-theme', l === 'dark' ? 'dark' : 'light' ), look );
+		await page.goto( '/?screen=mcp&tab=mcp' );
+		await expect( page.locator( `.flareo-admin[data-theme="${ look }"]` ).first() ).toBeVisible();
+		const r = await page.evaluate( () => {
+			const app = getComputedStyle( document.querySelector( '#flareo-admin .flareo-admin' )! );
+			const probe = ( v: string ) => {
+				const s = document.createElement( 'span' );
+				s.style.color = v;
+				document.body.append( s );
+				const c = getComputedStyle( s ).color;
+				s.remove();
+				return c;
+			};
+			return { body: getComputedStyle( document.body ).backgroundColor, canvas: probe( app.getPropertyValue( '--flareo-a-canvas' ) ), bodyCanvas: getComputedStyle( document.body ).getPropertyValue( '--flareo-a-canvas' ).trim(), appCanvas: app.getPropertyValue( '--flareo-a-canvas' ).trim() };
+		} );
+		expect( r.bodyCanvas ).toBe( r.appCanvas );
+		expect( r.body ).toBe( r.canvas );
+	} );
+}
