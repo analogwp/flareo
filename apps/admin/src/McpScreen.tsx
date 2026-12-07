@@ -7,7 +7,7 @@
  * API Providers, and the MCP Server and Change log tabs show the off card, loading none of the module's routes.
  * Nothing here calls an AI provider by itself. "Check the server" calls this site only.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import apiFetch from '@wordpress/api-fetch';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -16,6 +16,7 @@ import { ADAPTER_DONE_KEY, AdapterCard, AdapterNewerNote, adapterBlocks } from '
 import { ProvidersPanel } from './ProvidersScreen';
 import { CodeBlock, ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { Select } from './Select';
+import { diffForDisplay } from './word-diff';
 import type { McpApp, McpChange, McpChanges, McpSettings, McpState, OthersState, SelfTest } from './types';
 import { AppNotices, Drawer, Icon, LoadError, MakerCard, Modal, Notice, PageNav, Row, Shell, SkeletonRows, Spinner, showToast, Toggle } from './ui';
 
@@ -349,6 +350,12 @@ function relative( unix: number ): string {
 	if ( s < 3600 ) return sprintf( /* translators: %s: minutes. */ _n( '%s minute ago', '%s minutes ago', Math.floor( s / 60 ), 'flareo' ), String( Math.floor( s / 60 ) ) );
 	if ( s < 86400 ) return sprintf( /* translators: %s: hours. */ _n( '%s hour ago', '%s hours ago', Math.floor( s / 3600 ), 'flareo' ), String( Math.floor( s / 3600 ) ) );
 	return fmtDate( unix );
+}
+
+/** Seconds since the epoch for a server time. A time without a zone is UTC (the server stores UTC); a browser would read it as local time. */
+function utcSeconds( iso: string ): number {
+	const t = Date.parse( /(Z|[+-]\d\d:?\d\d)$/i.test( iso ) ? iso : `${ iso.replace( ' ', 'T' ) }Z` );
+	return Number.isNaN( t ) ? 0 : t / 1000;
 }
 
 /** D22: an app's access is Read, Edit or both (two independent scopes). Old scope names map; anything else is ignored. */
@@ -1035,7 +1042,7 @@ function ChangesTab( { state, setToast }: { state: McpState; setToast: ( t: stri
 							conflict.row.object_title || __( 'The post', 'flareo' ),
 							conflict.row.client_name,
 							conflict.by,
-							conflict.at ? relative( Date.parse( conflict.at ) / 1000 ) : ''
+							conflict.at ? relative( utcSeconds( conflict.at ) ) : ''
 						) }
 					</p>
 				</Modal>
@@ -1063,22 +1070,38 @@ function Diff( { before, after }: { before: unknown; after: unknown } ) {
 	const a = ( after && typeof after === 'object' ? after : {} ) as Record< string, unknown >;
 	const fields = Array.from( new Set( [ ...Object.keys( b ), ...Object.keys( a ) ] ) ).filter( ( k ) => ! k.startsWith( '_' ) && k !== 'modified_gmt' && JSON.stringify( b[ k ] ) !== JSON.stringify( a[ k ] ) );
 	if ( ! fields.length ) return null;
+	// 1.1.1: two texts show only what changed, word by word, with a little context.
+	const words = ( before: string, after: string ) => {
+		const pieces = diffForDisplay( before, after );
+		if ( ! pieces.length ) return null;
+		return pieces.map( ( p, i ) => {
+			if ( p.type === 'del' ) return <del key={ i }>{ p.text }</del>;
+			if ( p.type === 'ins' ) return <ins key={ i }>{ p.text }</ins>;
+			if ( p.type === 'gap' ) return <span key={ i } className="diff__gap" aria-hidden="true">{ p.text }</span>;
+			return <Fragment key={ i }>{ p.text }</Fragment>;
+		} );
+	};
 	const text = ( v: unknown ) => ( v === undefined || v === null ? '' : typeof v === 'string' ? ( v.length > 280 ? `${ v.slice( 0, 280 ) }…` : v ) : JSON.stringify( v ) );
 	return (
 		<div className="drawer__section">
 			<h3 className="drawer__section-title">{ __( 'What changed', 'flareo' ) }</h3>
 			<dl className="diff">
-				{ fields.map( ( k ) => (
-					<FragmentRow
-						key={ k }
-						k={ k }
-						v={
-							<>
-								{ text( b[ k ] ) && <del>{ text( b[ k ] ) }</del> } { text( a[ k ] ) && <ins>{ text( a[ k ] ) }</ins> }
-							</>
-						}
-					/>
-				) ) }
+				{ fields.map( ( k ) => {
+					const w = typeof b[ k ] === 'string' && typeof a[ k ] === 'string' ? words( b[ k ] as string, a[ k ] as string ) : null;
+					return (
+						<FragmentRow
+							key={ k }
+							k={ k }
+							v={
+								w ?? (
+									<>
+										{ text( b[ k ] ) && <del>{ text( b[ k ] ) }</del> } { text( a[ k ] ) && <ins>{ text( a[ k ] ) }</ins> }
+									</>
+								)
+							}
+						/>
+					);
+				} ) }
 			</dl>
 		</div>
 	);
