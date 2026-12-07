@@ -4,7 +4,7 @@ Tags: mcp, mcp-server, chatbot, ai-chatbot, knowledge-base
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -258,6 +258,11 @@ Chats, the change log and connected apps stay on your site, old chats and log en
 
 == Changelog ==
 
+= 1.1.1 =
+* Fixed: change log times, such as "edited again", now show correctly in every time zone.
+* Fixed: the consent screen's checkboxes and links use the plugin's colours.
+* Changed: the change log shows only the words a find-and-replace changed, not the whole block.
+
 = 1.1.0 =
 * New: MCP Server. Connect Claude, ChatGPT, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf) and other AI apps straight to your site, with no Flareo cloud. Works with the free MCP Adapter plugin from WordPress.org, installed with one click when you ask.
 * New: 4 MCP tools that reach every Flareo ability (and other plugins' abilities you allow): posts and pages, custom fields, WooCommerce products, media, categories, tags, menus, comments, users, settings, plugins and themes, plus other plugins' abilities.
@@ -305,6 +310,9 @@ Chats, the change log and connected apps stay on your site, old chats and log en
 * Initial release
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Fixes: change log times in every time zone, consent screen colours, and a clearer find-and-replace change log.
 
 = 1.1.0 =
 Adds MCP Server: connect Claude, ChatGPT, Grok Build and other AI apps to your site, with a change log and undo. It's on, but no app can do anything until you approve it. Your chatbot keeps working, and your keys move to Connections → API Providers.
