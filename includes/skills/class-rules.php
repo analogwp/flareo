@@ -169,7 +169,7 @@ final class Rules {
 		}
 		$posts = self::posts();
 		if ( count( $posts ) >= self::MAX_RULES ) {
-			return Skills::invalid( 'rules_max', '', __( 'This site has the most rules it can have. Delete one to add another.', 'flareo' ) );
+			return Skills::invalid( 'rules_max', '', __( 'You have 200 rules, the most a site can have. Delete one to add another.', 'flareo' ) );
 		}
 		if ( $enabled && self::total() + mb_strlen( $text ) > self::MAX_TOTAL ) {
 			return self::over( self::total() + mb_strlen( $text ) );

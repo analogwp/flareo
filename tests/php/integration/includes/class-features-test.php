@@ -96,8 +96,19 @@ final class Features_Test extends Integration_Test_Case {
 		ob_start();
 		Admin_Page::render_off( 'chatbot', 'AI Chatbot', 'flareo' );
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'configuration keeps it off', $html );
+		$this->assertStringContainsString( '<div class="notice notice--warning" role="note"><p>This site&#039;s setup keeps AI Chatbot off. Ask your developer or host.</p></div>', $html );
 		$this->assertStringNotContainsString( '<form', $html );
+		$this->assertStringNotContainsString( '<button', $html, 'no button that cannot work' );
+
+		// The site's own reason, as plain text (D37).
+		$why = static fn(): string => 'We use <b>another</b> chat tool.';
+		add_filter( 'p21_flareo_feature_off_reason', $why );
+		$this->assertSame( 'We use another chat tool.', Features::forced_reason( 'chatbot' ) );
+		ob_start();
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', 'flareo' );
+		$this->assertStringContainsString( 'This site&#039;s setup keeps AI Chatbot off: We use another chat tool.</p>', (string) ob_get_clean() );
+		remove_filter( 'p21_flareo_feature_off_reason', $why );
+
 		$this->assertTrue( Features::set( 'chatbot', false ), 'Turning it off is still allowed.' );
 		remove_filter( 'p21_flareo_features', $off );
 	}
@@ -217,18 +228,122 @@ final class Features_Test extends Integration_Test_Case {
 	 * The off-state page: a nonce-checked "Turn on" form for those who may, none for others.
 	 */
 	public function test_off_page(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_GET['tab'] = 'knowledge';
 		ob_start();
-		Admin_Page::render_off( 'chatbot', 'AI Chatbot', 'flareo-knowledge' );
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', Admin_Page::CHATBOT );
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'AI Chatbot is turned off', $html );
+		unset( $_GET['tab'] );
+		// D37: the plugin's frame (header, the module's tabs marked Off, the tab's heading) and one gate card.
+		$this->assertStringContainsString( '<div id="flareo-admin" data-screen="off" data-module="chatbot"><div class="flareo-admin"><header class="plugin__topbar">', $html );
+		$this->assertStringNotContainsString( 'plugin__theme-toggle', $html, 'no switcher without the app' );
+		$this->assertSame( 3, substr_count( $html, '<span class="tabs__off">Off</span>' ) );
+		$this->assertStringContainsString( 'href="' . esc_url( Admin_Page::url( Admin_Page::CHATBOT, 'knowledge' ) ) . '" aria-current="page">Knowledge', $html );
+		$this->assertStringContainsString( '<h2 class="page-header__title">Knowledge</h2>', $html );
+		$this->assertStringContainsString( '<h3 class="gate__title" id="flareo-off-title">AI Chatbot is turned off</h3>', $html );
+		$this->assertStringContainsString( 'Your settings, knowledge and conversations are kept, so it comes back as it was.', $html );
+		$this->assertStringContainsString( '<button type="submit" form="flareo-turn-on" class="button button--primary">Turn on AI Chatbot</button></div><form id="flareo-turn-on"', $html, 'the button is the gate\'s child; the form follows it' );
 		$this->assertStringContainsString( 'name="_wpnonce"', $html );
 		$this->assertStringContainsString( 'value="' . Features::ACTION . '"', $html );
-		$this->assertStringContainsString( 'name="back" value="flareo-knowledge"', $html );
+		$this->assertStringContainsString( 'name="back" value="flareo-chatbot"', $html );
+		$this->assertStringContainsString( 'name="tab" value="knowledge"', $html );
+		$this->assertStringContainsString( 'localStorage.getItem("flareo-admin-theme")', $html, 'the saved light/dark choice' );
+		$this->assertStringNotContainsString( 'role="alert"', $html );
 
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		// Can't manage: no form, the note, and only the tabs this user may open.
+		$no = static fn( array $caps ): array => array( 'manage_options' => false ) + $caps;
+		add_filter( 'user_has_cap', $no );
 		ob_start();
-		Admin_Page::render_off( 'chatbot', 'AI Chatbot', 'flareo' );
-		$this->assertStringNotContainsString( '<form', (string) ob_get_clean() );
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', Admin_Page::CHATBOT );
+		$html = (string) ob_get_clean();
+		remove_filter( 'user_has_cap', $no );
+		$this->assertStringNotContainsString( '<form', $html );
+		$this->assertStringNotContainsString( '<button', $html );
+		$this->assertStringContainsString( '<p class="setting__note">Ask an administrator to turn it on.</p>', $html );
+		$this->assertSame( 1, substr_count( $html, 'tabs__off' ), 'Conversations only' );
+	}
+
+	/**
+	 * Capture admin_post()'s redirect.
+	 *
+	 * @param array<string, string> $post The form.
+	 */
+	private static function post_turn_on( array $post ): string {
+		$_POST = $post;
+		$to    = '';
+		$stop  = static function ( $location ) use ( &$to ) {
+			$to = (string) $location;
+			throw new \RuntimeException( 'redirected' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			Features::admin_post();
+		} catch ( \RuntimeException $e ) {
+			unset( $e );
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+			$_POST = array();
+		}
+		return $to;
+	}
+
+	/**
+	 * D37: "Turn on" goes back to the page and tab; a failure is a danger notice there, never a bare wp_die() page.
+	 */
+	public function test_turn_on_redirects_back_and_a_failure_is_a_notice_on_the_off_page(): void {
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+		Features::set( 'chatbot', false );
+		$form = array(
+			'module'   => 'chatbot',
+			'back'     => Admin_Page::CHATBOT,
+			'tab'      => 'knowledge',
+			'_wpnonce' => wp_create_nonce( Features::ACTION . '_chatbot' ),
+		);
+		$this->assertSame( Admin_Page::url( Admin_Page::CHATBOT, 'knowledge', array( 'flareo_on' => 'chatbot' ) ), self::post_turn_on( $form ) );
+		$this->assertTrue( Features::enabled( 'chatbot' ) );
+
+		// A wrong nonce: back, still off, and the message once.
+		Features::set( 'chatbot', false );
+		$to = self::post_turn_on( array( '_wpnonce' => 'nope' ) + $form );
+		$this->assertSame( Admin_Page::url( Admin_Page::CHATBOT, 'knowledge', array( 'flareo_off_error' => 'chatbot' ) ), $to );
+		$this->assertFalse( Features::enabled( 'chatbot' ) );
+		$_GET = array(
+			'tab'              => 'knowledge',
+			'flareo_off_error' => 'chatbot',
+		);
+		ob_start();
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', Admin_Page::CHATBOT );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( '<div class="notice notice--danger" role="alert"><p>Couldn&#039;t turn on AI Chatbot. It&#039;s still off. Try again. The link you followed has expired.</p></div>', $html );
+		$this->assertStringContainsString( 'Turn on AI Chatbot</button>', $html, 'the button stays' );
+		ob_start();
+		Admin_Page::render_off( 'chatbot', 'AI Chatbot', Admin_Page::CHATBOT );
+		$this->assertStringNotContainsString( 'role="alert"', (string) ob_get_clean(), 'shown once' );
+		$_GET = array();
+
+		// Not allowed: refused the same way. A bad page or tab goes to Connections, without the tab.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$to = self::post_turn_on(
+			array(
+				'_wpnonce' => wp_create_nonce( Features::ACTION . '_chatbot' ),
+				'back'     => 'elsewhere',
+				'tab'      => 'nope',
+			) + $form
+		);
+		$this->assertSame( Admin_Page::url( Admin_Page::SLUG, '', array( 'flareo_off_error' => 'chatbot' ) ), $to );
+		$this->assertFalse( Features::enabled( 'chatbot' ) );
+		$this->assertSame( 'Sorry, you are not allowed to change Flareo AI features.', Features::take_off_error() );
+
+		// Forced off: the server's reason comes back as the notice's second sentence.
+		wp_set_current_user( $admin );
+		$off = static fn( array $f ): array => array( 'chatbot' => false ) + $f;
+		add_filter( 'p21_flareo_features', $off );
+		self::post_turn_on( $form );
+		remove_filter( 'p21_flareo_features', $off );
+		$this->assertFalse( Features::enabled( 'chatbot' ) );
+		$this->assertStringContainsString( 'configuration keeps this feature off', Features::take_off_error() );
+		Features::set( 'chatbot', true );
 	}
 
 	/**

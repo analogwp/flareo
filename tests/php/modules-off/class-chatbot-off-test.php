@@ -45,6 +45,16 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		do_action( 'init' );
 		do_action( 'wp_enqueue_scripts' );
 		do_action( 'admin_menu' );
+		// D37: drawing the styled off page, and its stylesheet, loads none of the module either.
+		set_current_screen( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
+		do_action( 'admin_enqueue_scripts', get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
+		foreach ( array( '', 'knowledge', 'conversations' ) as $tab ) {
+			$_GET['tab'] = $tab;
+			ob_start();
+			Admin_Page::render();
+			ob_end_clean();
+		}
+		unset( $_GET['tab'] );
 		$included = array_map( 'wp_normalize_path', get_included_files() );
 		foreach ( Features::FILES['chatbot'] as $file ) {
 			$this->assertNotContains( wp_normalize_path( P21_FLAREO_DIR . '/' . $file ), $included, $file . ' was included.' );
@@ -80,11 +90,12 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 		set_current_screen( get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
 		do_action( 'admin_menu' );
 		do_action( 'admin_enqueue_scripts', get_plugin_page_hookname( Admin_Page::CHATBOT, Admin_Page::SLUG ) );
-		foreach ( array( wp_scripts(), wp_styles() ) as $deps ) {
-			foreach ( array_keys( $deps->registered ) as $handle ) {
-				$this->assertStringNotContainsString( 'flareo', $handle, $handle . ' is registered.' );
-			}
+		foreach ( array_keys( wp_scripts()->registered ) as $handle ) {
+			$this->assertStringNotContainsString( 'flareo', $handle, $handle . ' is registered.' );
 		}
+		// D37: the off page is styled with admin.css alone (when built), and nothing else.
+		$styles = array_values( array_filter( array_keys( wp_styles()->registered ), static fn( string $h ): bool => str_contains( $h, 'flareo' ) ) );
+		$this->assertSame( is_readable( P21_FLAREO_DIR . '/build/admin/admin.css' ) ? array( 'flareo-admin' ) : array(), $styles );
 		foreach ( array_keys( \WP_Block_Type_Registry::get_instance()->get_all_registered() ) as $block ) {
 			$this->assertStringNotContainsString( 'flareo', $block );
 		}
@@ -170,9 +181,11 @@ final class Chatbot_Off_Test extends \WP_UnitTestCase {
 			$html = (string) ob_get_clean();
 			$this->assertStringContainsString( 'AI Chatbot is turned off', $html, $page );
 			// Off by the constant here: the page says so and offers no "Turn on" that can't work.
-			$this->assertStringContainsString( 'configuration keeps it off', $html );
+			$this->assertStringContainsString( 'This site&#039;s setup keeps AI Chatbot off. Ask your developer or host.', $html );
 			$this->assertStringNotContainsString( '<form', $html );
-			$this->assertStringNotContainsString( 'flareo-admin', $html, 'No app root: the app is not loaded.' );
+			$this->assertStringNotContainsString( '<button', $html );
+			$this->assertStringContainsString( 'data-screen="off"', $html, 'D37: the off template, not the app root' );
+			$this->assertStringNotContainsString( 'admin.js', $html, 'the app is not loaded' );
 		}
 		unset( $_GET['tab'] );
 	}
