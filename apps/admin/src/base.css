@@ -620,7 +620,8 @@ body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--
 .flareo-admin.flareo-admin .wizard__footer > .button:first-child:not(.wizard__end):not(.wizard__skip) + .wizard__primary { margin-inline-start: auto; }
 .flareo-admin.flareo-admin .wizard__fine { margin: 0; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin :is(.wizard fieldset, fieldset.field) { min-width: 0; margin: 0; padding: 0; border: 0; }
-.flareo-admin.flareo-admin .wizard legend.field__label { padding: 0; margin-bottom: 8px; }
+/* A legend isn't a flex item, so .field's gap skips it: its own space to the group below, and no UA padding (owner: "Pick your app" sat on the tiles, indented). */
+.flareo-admin.flareo-admin :is(.wizard, fieldset.field) legend.field__label { padding: 0; margin-bottom: 12px; }
 
 .flareo-admin.flareo-admin .wizard__stepper { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .flareo-admin.flareo-admin .wizard__stepper-item { display: inline-flex; align-items: center; gap: 8px; height: 32px; margin: 0; padding: 0 12px 0 4px; border-radius: var(--flareo-a-radius-full); color: var(--flareo-a-ink-muted); font-weight: 600; }
