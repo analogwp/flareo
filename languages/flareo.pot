@@ -2974,8 +2974,8 @@ msgid "This is the site's only administrator, so their role can't change."
 msgstr ""
 
 #: includes/mcp/tools/class-user-tools.php:424
-#: includes/skills/class-rules.php:207
-#: includes/skills/class-skills.php:398
+#: includes/skills/class-rules.php:206
+#: includes/skills/class-skills.php:396
 msgid "Send at least one field to change."
 msgstr ""
 
@@ -3485,97 +3485,97 @@ msgid_plural "Flareo AI: Cloudflare Turnstile could not be reached %d times this
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/skills/class-rules.php:131
+#: includes/skills/class-rules.php:130
 msgid "Write the rule first."
 msgstr ""
 
-#: includes/skills/class-rules.php:134
+#: includes/skills/class-rules.php:133
 #: build/admin-skills/skills.js:196
 msgid "A rule can be up to 1,000 characters."
 msgstr ""
 
-#: includes/skills/class-rules.php:147
+#: includes/skills/class-rules.php:146
 #: build/admin-skills/skills.js:195
 msgid "Rules that are on can't be longer than 6,000 characters in total. Shorten a rule or turn one off."
 msgstr ""
 
-#: includes/skills/class-rules.php:172
+#: includes/skills/class-rules.php:171
 #: build/admin-skills/skills.js:589
 msgid "You have 200 rules, the most a site can have. Delete one to add another."
 msgstr ""
 
-#: includes/skills/class-rules.php:254
+#: includes/skills/class-rules.php:253
 msgid "WordPress couldn't delete that rule."
 msgstr ""
 
-#: includes/skills/class-rules.php:271
+#: includes/skills/class-rules.php:270
 msgid "Send every rule's id once, in the new order."
 msgstr ""
 
-#: includes/skills/class-rules.php:299
+#: includes/skills/class-rules.php:298
 msgid "There is no such rule."
 msgstr ""
 
-#: includes/skills/class-skills.php:321
+#: includes/skills/class-skills.php:319
 #: build/admin-skills/skills.js:1081
 msgid "Give this skill a name."
 msgstr ""
 
-#: includes/skills/class-skills.php:324
+#: includes/skills/class-skills.php:322
 msgid "A skill name can be up to 80 characters."
 msgstr ""
 
 #. translators: %s: a skill name.
-#: includes/skills/class-skills.php:329
+#: includes/skills/class-skills.php:327
 msgid "A skill called “%s” already exists. Choose another name."
 msgstr ""
 
-#: includes/skills/class-skills.php:337
+#: includes/skills/class-skills.php:335
 #: build/admin-skills/skills.js:1082
 msgid "Add a “When to use” line, so apps know when to load it."
 msgstr ""
 
-#: includes/skills/class-skills.php:340
+#: includes/skills/class-skills.php:338
 msgid "The “When to use” line can be up to 200 characters."
 msgstr ""
 
-#: includes/skills/class-skills.php:347
+#: includes/skills/class-skills.php:345
 #: build/admin-skills/skills.js:1083
 msgid "This skill is over 20 KB. Shorten it or split it into two skills."
 msgstr ""
 
-#: includes/skills/class-skills.php:350
+#: includes/skills/class-skills.php:348
 msgid "The instructions must be UTF-8 text."
 msgstr ""
 
-#: includes/skills/class-skills.php:369
+#: includes/skills/class-skills.php:367
 #: build/admin-skills/skills.js:825
 msgid "You have 100 skills, the most a site can have. Delete one to add another."
 msgstr ""
 
-#: includes/skills/class-skills.php:442
+#: includes/skills/class-skills.php:440
 msgid "WordPress couldn't delete that skill."
 msgstr ""
 
-#: includes/skills/class-skills.php:453
+#: includes/skills/class-skills.php:451
 msgid "Only built-in skills can be duplicated. Edit this one instead."
 msgstr ""
 
 #. translators: %s: a skill name.
-#: includes/skills/class-skills.php:459
+#: includes/skills/class-skills.php:457
 msgid "%s (copy)"
 msgstr ""
 
 #. translators: 1: a skill name, 2: a number.
-#: includes/skills/class-skills.php:459
+#: includes/skills/class-skills.php:457
 msgid "%1$s (copy %2$d)"
 msgstr ""
 
-#: includes/skills/class-skills.php:523
+#: includes/skills/class-skills.php:521
 msgid "Built-in skills can't be changed. Duplicate it to edit."
 msgstr ""
 
-#: includes/skills/class-skills.php:549
+#: includes/skills/class-skills.php:547
 msgid "There is no such skill."
 msgstr ""
 
