@@ -3,10 +3,9 @@
  * and Connections → MCP Server → Connect an app. 8 platforms, each with its own steps and config or command; the
  * choice is remembered in one localStorage key, so both screens open on the same app. Also the copy helpers both use.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { LOGOS } from './logos';
 import { Icon, Notice } from './ui';
 
 /** Read-only value + Copy (mcp-spec §6). Clipboard blocked: the value is selected and the hint says how to copy. */
@@ -227,14 +226,12 @@ export function usePlatform(): [ Platform, ( p: Platform ) => void ] {
 
 const LOGO: Record< Platform, string > = { 'claude-web': 'claude', chatgpt: 'openai', 'claude-desktop': 'claude', 'claude-code': 'claude', cursor: 'grok', windsurf: 'devin', vscode: 'vscode', cli: 'wp' };
 
-/** The tile's logo: decorative (the name is next to it), one colour, the tile's ink. */
+/** The tile's logo: decorative (the name is next to it), one colour, the tile's ink. D36 budget: the marks are files in
+ *  assets/brands/ (from DSGN design/brands, cropped square), drawn as CSS masks, so they cost admin.js nothing. */
+let brandRoot: string | undefined;
 function PlatformMark( { id }: { id: Platform } ) {
-	const [ box, d, evenodd ] = LOGOS[ LOGO[ id ] ];
-	return (
-		<svg className="platform__logo" viewBox={ box } aria-hidden="true" focusable="false">
-			<path fill="currentColor" fillRule={ evenodd ? 'evenodd' : undefined } d={ d } />
-		</svg>
-	);
+	brandRoot ??= document.querySelector< HTMLScriptElement >( 'script[src*="/build/admin/admin.js"]' )?.src.replace( /\/build\/admin\/admin\.js.*$/, '/assets/brands/' ) ?? '';
+	return <span className="platform__logo" aria-hidden="true" style={ brandRoot ? ( { '--logo': `url("${ brandRoot }${ LOGO[ id ] }.svg")` } as CSSProperties ) : undefined } />;
 }
 
 /** "Pick your app": 8 tiles as a radio group. `name` keeps two pickers on one page apart. */

@@ -115,10 +115,11 @@ for ( const look of [ 'light', 'dark', 'forced' ] as const ) {
 				return {
 					canvasText,
 					ink,
-					fills: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__logo path' )! ).fill ),
+					// D36: the logo is a CSS mask filled with the tile's colour (a file in assets/brands/).
+					fills: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__logo' )! ).backgroundColor ),
 					inks: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__name' )! ).color ),
-					paths: tiles.map( ( t ) => t.querySelector( 'path' )!.getAttribute( 'd' )!.slice( 0, 12 ) ),
-					hidden: tiles.every( ( t ) => t.querySelector( 'svg' )!.getAttribute( 'aria-hidden' ) === 'true' ),
+					paths: tiles.map( ( t ) => getComputedStyle( t.querySelector( '.platform__logo' )! ).getPropertyValue( '--logo' ) ),
+					hidden: tiles.every( ( t ) => t.querySelector( '.platform__logo' )!.getAttribute( 'aria-hidden' ) === 'true' ),
 				};
 			} );
 			expect( r.fills ).toEqual( r.inks ); // the logo is the name's colour on every tile, the chosen one too

@@ -1,5 +1,5 @@
 // 1.1 D19 (DSGN ia-d19-spec; SMM 18 §9): Context (`page=flareo-context`), tabs Abilities · Skills · Rules;
-// Skills and Rules are "Coming soon" cards in 1.1 (owner; SMM 18 §10). Abilities:
+// Skills and Rules are built in 1.1 (D36; tests/skills-rules.spec.ts). Abilities:
 // every Flareo ability, grouped by area, with what it does (D20–D22: no access or Drafts only column; read abilities
 // carry a Read tag); read-only, with
 // search. D24: a category nav (chips ≤ 960, a select ≤ 600) with &cat=; the Other plugins' abilities card in the aside.
@@ -216,25 +216,18 @@ test( 'Context tabs: Abilities · Skills · Rules, Abilities by default @mobile'
 	expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
 } );
 
-for ( const [ tab, title, line ] of [
-	[ 'skills', 'Skills', 'Skills will be reusable instructions your AI can use for common jobs on this site.' ],
-	[ 'rules', 'Rules', 'Rules will be site-wide guidance for the AI on this site, such as your voice and things to avoid.' ],
-] ) {
-	test( `Context → ${ title }: a Coming soon card, no controls, no requests @mobile`, async ( { page } ) => {
-		await open( page, `&tab=${ tab }&preload=0` );
-		const nav = page.getByRole( 'navigation', { name: 'Context' } );
-		await expect( nav.getByRole( 'link', { name: title } ) ).toHaveAttribute( 'aria-current', 'page' );
-		const card = page.getByRole( 'region', { name: title } );
-		await expect( card ).toBeVisible();
-		await expect( card.locator( '.badge' ) ).toHaveText( 'Coming soon' );
-		await expect( card.locator( '.coming-soon__text' ) ).toHaveText( line );
-		await expect( card.locator( 'a, button, input, select, textarea' ) ).toHaveCount( 0 );
-		await expect( table( page ) ).toHaveCount( 0 );
-		await expect( others( page ) ).toHaveCount( 0 );
-		expect( ( await calls( page ) ).filter( ( c ) => c.method === 'GET' ) ).toEqual( [] );
-		expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
-	} );
-}
+// D36: Skills and Rules load as a lazy chunk, only when their tab opens (the Abilities tab never fetches it).
+test( 'Context → Abilities never loads the Skills/Rules chunk; Skills does, once @mobile', async ( { page } ) => {
+	const chunk: string[] = [];
+	page.on( 'request', ( r ) => /\/build\/admin-skills\//.test( r.url() ) && chunk.push( r.url() ) );
+	await open( page );
+	await expect( table( page ) ).toBeVisible();
+	expect( chunk ).toEqual( [] );
+	await open( page, '&tab=skills' );
+	await expect( page.locator( '.srow' ).first() ).toBeVisible();
+	expect( chunk.map( ( u ) => new URL( u ).pathname ).sort() ).toEqual( [ '/build/admin-skills/skills.css', '/build/admin-skills/skills.js' ] );
+	expect( await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth ) ).toBeLessThanOrEqual( 0 );
+} );
 
 // D24 layout (DSGN ia-d19 reference/context.css): ≥ 1200 nav · table · aside; 961–1199 the aside under the table;
 // ≤ 960 the nav is a chip row; ≤ 600 a select.

@@ -68,6 +68,7 @@ const calls: { method: string; path: string; data?: unknown }[] = ( ( window as 
 
 // ----- Settings (§7.7 instructions) and the preview's real-AI answers, for the Settings screen -----
 import fixture from './settings-fixture.json';
+import { contextCounts, skillsRoute } from './mock-skills';
 const INSTRUCTIONS_DEFAULT =
 	"You are {bot_name}, the AI assistant for {product}. Answer questions about {product} from the knowledge base and the docs.\n\n" +
 	'- Be accurate. Never invent features, prices or dates.\n- For prices, point to {pricing_url}.\n- Keep answers short: at most about 150 words.\n- Reply in the language the visitor writes in.';
@@ -81,6 +82,9 @@ if ( q.get( 'look' ) === 'default' ) Object.assign( settingsState.settings, { co
 settingsState.instructions_default = INSTRUCTIONS_DEFAULT;
 settingsState.system_rules = SYSTEM_RULES;
 settingsState.instructions_max = 4000;
+// D36: the chatbot switches (off by default) and how many Rules and Skills are on (a live count, as the server sends it).
+Object.assign( settingsState.settings, { follow_rules: false, use_skills: false } );
+Object.defineProperty( settingsState, 'context_counts', { enumerable: true, get: contextCounts } );
 let previewAsks = 0;
 
 // ----- Stage 1 A7: providers (§3.4), the index (§3.1–3.2), usage (§3.3). Scenarios: ?keys=connectors|constant,
@@ -506,6 +510,8 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	const body = ( data || {} ) as Record< string, unknown >;
 
 	if ( p === '/admin/settings' && method === 'GET' ) return JSON.parse( JSON.stringify( settingsState ) );
+	const sr = skillsRoute( p, method, body ); // D36
+	if ( sr !== undefined ) return sr;
 	if ( p.startsWith( '/admin/mcp' ) || p === '/admin/context/abilities' || p === '/admin/setup' || p === '/features' || p.startsWith( '/wp/v2/plugins' ) ) {
 		const r = mcpRoute( p, method, url, body );
 		if ( r !== undefined ) return r;
