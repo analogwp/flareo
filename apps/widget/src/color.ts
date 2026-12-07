@@ -2,7 +2,7 @@
 // launcher side and offsets, font. Every value is validated; anything invalid is ignored.
 import type { Brand } from './types';
 
-const DARK_TEXT = '#141B3C'; // midnight, the 1.0 ink (design/v2/final)
+const DARK_TEXT = '#1E1C18'; // D33 Warm ink (design/widget-warm)
 
 function rgbOf(shadow: ShadowRoot, color: string): number[] | null {
 	const probe = document.createElement('i');
@@ -21,12 +21,12 @@ function luminance([r, g, b]: number[]): number {
 	return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
-/** Ink #141B3C or #FFFFFF, whichever contrasts more with the brand colour (SPEC §2). */
+/** Ink #1E1C18 or #FFFFFF, whichever contrasts more with the brand colour (SPEC §2). */
 export function onBrand(shadow: ShadowRoot, color: string): string | null {
 	const rgb = rgbOf(shadow, color);
 	if (!rgb) return null;
 	const l = luminance(rgb);
-	const dark = luminance([0x14, 0x1b, 0x3c]);
+	const dark = luminance([0x1e, 0x1c, 0x18]);
 	return (l + 0.05) / (dark + 0.05) >= 1.05 / (l + 0.05) ? DARK_TEXT : '#FFFFFF';
 }
 
@@ -71,34 +71,46 @@ const shift = (bg: Rgb, dl: number): Rgb => {
 	return fromHsl([h, s, Math.min(100, Math.max(0, l + dl))]);
 };
 
-/** Text mixed toward the background, starting at `t` and raised until it reaches `min` contrast. */
-function readable(text: Rgb, bg: Rgb, t: number, min: number): Rgb {
+/** Text mixed toward the first background, starting at `t` and raised until it reaches `min` contrast on every one.
+ *  Each channel rounds toward the text, so the drawn colour never has less contrast than the one measured. */
+function readable(text: Rgb, bgs: Rgb[], t: number, min: number): Rgb {
 	let w = t;
-	let c = mixRgb(text, bg, w);
-	while (ratio(c, bg) < min && w < 1) {
+	const at = (x: number) => mixRgb(text, bgs[0], x).map((v, i) => (text[i] < bgs[0][i] ? Math.floor(v) : Math.ceil(v)));
+	let c = at(w);
+	while (Math.min(...bgs.map((b) => ratio(c, b))) < min && w < 1) {
 		w = Math.min(1, w + 0.05);
-		c = mixRgb(text, bg, w);
+		c = at(w);
 	}
 	return c;
 }
 
 const STATUS = { light: { danger: [0xb4, 0x23, 0x18], warning: [0x7a, 0x52, 0x00] }, dark: { danger: [0xff, 0x8a, 0x7a], warning: [0xf2, 0xc2, 0x5b] } };
-const DEEP = { light: [0x14, 0x1b, 0x3c], dark: [0x27, 0x31, 0x70] };
-const INK = { light: [0x14, 0x1b, 0x3c], dark: [0xee, 0xf0, 0xfa] };
+// D33 Warm ink (DSGN design/widget-warm, _src/derive.py): the default inks, and the deep fallbacks for when white
+// doesn't reach 4.5:1 on an owner's deep. The defaults (panel/theme.ts, bubble-css.ts) = panelPalette(default Look).
+const DEEP = { light: [0x1e, 0x1c, 0x18], dark: [0x30, 0x2d, 0x28] };
+const INK = { light: [0x1e, 0x1c, 0x18], dark: [0xf4, 0xf1, 0xe8] };
+const WHITE = [255, 255, 255];
+/** The default Background (the cards), = contrast.ts COLOUR_DEFAULTS in the admin. */
+const BG = { light: [0xfb, 0xf9, 0xf6], dark: [0x1f, 0x1d, 0x1a] };
 
-/** Panel colours for one scheme from its Background (and Text, else the default ink that reads best on it). */
+/** Panel colours for one scheme from its Background (the cards) and Text, else the default ink that reads best on it.
+ *  D33: the body and the sunken tiles are one step darker; muted text and control borders reach their targets on
+ *  both card and body; deep (greeting header, avatar tile, number chips) follows the colours: the text in light, the
+ *  background lifted in dark, or the Warm ink deep when white wouldn't read on it. */
 export function panelPalette(bgRgb: Rgb, textRgb: Rgb | null, scheme: 'light' | 'dark'): Record<string, string> {
 	const text = textRgb || (ratio(INK.light, bgRgb) >= ratio(INK.dark, bgRgb) ? INK.light : INK.dark);
-	const lightBg = luminance(bgRgb) > luminance(text);
+	const body = shift(bgRgb, -4);
+	let deep = scheme === 'light' ? text : shift(bgRgb, 6);
+	if (ratio(WHITE, deep) < 4.5) deep = DEEP[scheme];
 	return {
 		surface: hex(bgRgb),
-		'surface-body': hex(shift(bgRgb, -4)),
-		'surface-sunken': hex(shift(bgRgb, lightBg ? 5 : -6)),
+		'surface-body': hex(body),
+		'surface-sunken': hex(body),
 		'surface-hover': hex(mixRgb(text, bgRgb, 0.06)),
 		border: hex(mixRgb(text, bgRgb, 0.14)),
-		'border-control': hex(readable(text, bgRgb, 0.45, 3)),
+		'border-control': hex(readable(text, [bgRgb, body], 0.45, 3)),
 		ink: hex(text),
-		'ink-muted': hex(readable(text, bgRgb, 0.7, 4.5)),
+		'ink-muted': hex(readable(text, [bgRgb, body], 0.7, 4.5)),
 		focus: hex(text),
 		// Links take the owner's text colour (always readable on their background) and keep their underline.
 		link: hex(text),
@@ -106,13 +118,15 @@ export function panelPalette(bgRgb: Rgb, textRgb: Rgb | null, scheme: 'light' | 
 		'warning-bg': hex(mixRgb(STATUS[scheme].warning, bgRgb, 0.1)),
 		// The visitor's message and the AI pill: a light tint of the text, like a hover.
 		chip: hex(mixRgb(text, bgRgb, 0.1)),
+		deep: hex(deep),
+		'on-deep-muted': hex(readable(WHITE, [deep], 0.78, 4.5)),
 	};
 }
 
 // J2 (JS audit): only #rrggbb, as the server stores; no var(), currentColor or color-mix() from a future source.
 const okColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && CSS.supports('color', v);
 
-const PALETTE_KEYS = ['surface', 'surface-body', 'surface-sunken', 'surface-hover', 'border', 'border-control', 'ink', 'ink-muted', 'focus', 'link', 'danger-bg', 'warning-bg', 'chip'];
+const PALETTE_KEYS = ['surface', 'surface-body', 'surface-sunken', 'surface-hover', 'border', 'border-control', 'ink', 'ink-muted', 'focus', 'link', 'danger-bg', 'warning-bg', 'chip', 'deep', 'on-deep-muted'];
 
 // 1.0 has one theme ("Soft", R3 decision 2): a stored or sent `theme` ("clean", "bold", "soft" or anything else) is
 // ignored, so every site draws the same theme. The server keeps the stored value for a rollback.
@@ -157,21 +171,22 @@ export function applyPalette(host: HTMLElement, shadow: ShadowRoot, brand: Brand
 	if (!brand || typeof brand !== 'object') return;
 	const set = (k: string, v: string) => host.style.setProperty(k, v);
 	for (const scheme of ['light', 'dark'] as const) {
-		// The bot's mark sits in the brand colour on the deep tile (avatar-themable.svg). An owner colour that doesn't
-		// reach 3:1 on it (a dark brand) draws the mark in white instead.
-		const c = scheme === 'light' ? (okColor(brand.color_light) ? brand.color_light : okColor(brand.accent) ? brand.accent : null) : okColor(brand.color_dark) ? brand.color_dark : null;
-		const cRgb = c ? rgbOf(shadow, c) : null;
-		if (cRgb && ratio(cRgb, DEEP[scheme]) < 3) set(`--flareo-mark-${scheme}`, '#FFFFFF');
-		else host.style.removeProperty(`--flareo-mark-${scheme}`);
 		const bg = brand[`bg_${scheme}`];
 		const tx = brand[`text_${scheme}`];
-		const bgRgb = okColor(bg) ? rgbOf(shadow, bg) : null;
-		if (!bgRgb) {
-			for (const k of PALETTE_KEYS) host.style.removeProperty(`--flareo-${k}-${scheme}`);
-			continue;
-		}
+		// Only Text set: the default Background with it, as the Look table shows.
 		const txRgb = okColor(tx) ? rgbOf(shadow, tx) : null;
-		const pal = panelPalette(bgRgb, txRgb, scheme);
-		for (const k of PALETTE_KEYS) set(`--flareo-${k}-${scheme}`, pal[k]);
+		const bgRgb = okColor(bg) ? rgbOf(shadow, bg) : txRgb ? BG[scheme] : null;
+		const pal = bgRgb ? panelPalette(bgRgb, txRgb, scheme) : null;
+		for (const k of PALETTE_KEYS) {
+			if (pal) set(`--flareo-${k}-${scheme}`, pal[k]);
+			else host.style.removeProperty(`--flareo-${k}-${scheme}`);
+		}
+		// The bot's mark sits in the brand colour on the deep tile (avatar-themable.svg). An owner colour that doesn't
+		// reach 3:1 on this scheme's deep (a dark brand) draws the mark in white instead.
+		const c = scheme === 'light' ? (okColor(brand.color_light) ? brand.color_light : okColor(brand.accent) ? brand.accent : null) : okColor(brand.color_dark) ? brand.color_dark : null;
+		const cRgb = c ? rgbOf(shadow, c) : null;
+		const deep = pal ? rgbOf(shadow, pal.deep) : DEEP[scheme];
+		if (cRgb && deep && ratio(cRgb, deep) < 3) set(`--flareo-mark-${scheme}`, '#FFFFFF');
+		else host.style.removeProperty(`--flareo-mark-${scheme}`);
 	}
 }

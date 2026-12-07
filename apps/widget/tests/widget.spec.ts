@@ -348,11 +348,11 @@ test('theme CSS does not leak in, widget CSS does not leak out (hostile page)', 
 test('scheme: page data-theme wins, flips live', async ({ page }) => {
 	await openPanel(page);
 	const bg = () => panel(page).evaluate((el) => getComputedStyle(el).backgroundColor);
-	expect(await bg()).toBe('rgb(244, 241, 232)'); // OS light (Playwright default) → light: paper #F4F1E8 (1.0)
+	expect(await bg()).toBe('rgb(245, 240, 232)'); // OS light (Playwright default) → light: body #F5F0E8 (D33 Warm ink)
 	await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-	await expect.poll(bg).toBe('rgb(13, 18, 48)'); // dark #0D1230
+	await expect.poll(bg).toBe('rgb(20, 19, 17)'); // dark #141311
 	await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-	await expect.poll(bg).toBe('rgb(244, 241, 232)');
+	await expect.poll(bg).toBe('rgb(245, 240, 232)');
 });
 
 test('scheme: a dark page without data-theme gets the dark widget even on a light OS (acme.example)', async ({ page }) => {
@@ -366,9 +366,9 @@ test('scheme: OS dark when the page has no switch and no background; brand.schem
 	const ctx = await browser.newContext({ colorScheme: 'dark' });
 	const page = await ctx.newPage();
 	await openPanel(page, 'ok&bg=none');
-	expect(await panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(13, 18, 48)');
+	expect(await panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(20, 19, 17)'); // D33 dark body #141311
 	await openPanel(page, 'forcelight&bg=none');
-	await expect.poll(() => panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(244, 241, 232)');
+	await expect.poll(() => panel(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(245, 240, 232)');
 	await ctx.close();
 });
 

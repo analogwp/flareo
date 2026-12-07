@@ -206,7 +206,7 @@ test('listening: the mic is a still danger-tinted button (1.0, widget-spec §3),
 	await mic(page).click();
 	await expect(mic(page)).toHaveAttribute('aria-pressed', 'true');
 	await page.mouse.move(0, 0);
-	await expect(mic(page)).toHaveCSS('background-color', 'rgb(253, 236, 234)'); // --flareo-danger-bg, light (after its 140ms fade)
+	await expect(mic(page)).toHaveCSS('background-color', 'rgb(244, 228, 224)'); // --flareo-danger-bg, light (D33 #F4E4E0) (after its 140ms fade)
 	const on = () => mic(page).evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
 	const [anim, bg, ink] = await on();
 	expect(anim).toBe('none');

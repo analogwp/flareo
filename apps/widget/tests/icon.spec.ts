@@ -157,7 +157,7 @@ for (const kind of ['assistant', 'face', 'chat'] as const) {
 				const l = document.querySelector('flareo-chat')!.shadowRoot!.querySelector('.flareo-launcher')!;
 				return { lInk: getComputedStyle(l).color, mark: getComputedStyle(l.querySelector('.i-chat svg')!).color };
 			});
-			expect(c.lInk, `launcher ink is midnight (${scheme})`).toBe('rgb(20, 27, 60)');
+			expect(c.lInk, `launcher ink is Warm ink (${scheme})`).toBe('rgb(30, 28, 24)');
 			if (kind !== 'face') expect(c.mark, `mark = on-brand (${scheme})`).toBe(c.lInk);
 		}
 	});

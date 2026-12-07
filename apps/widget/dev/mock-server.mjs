@@ -72,6 +72,11 @@ const config = (scenario, host = '') => ({
 		color_dark: /^(theme|bold)/.test(scenario) ? '' : scenario === 'brandsyntax' ? 'var(--x, #B4482A)' : '#EDE8DD',
 		// J2 (JS audit): colour syntax the server never stores; the widget keeps its defaults.
 		...(scenario === 'brandsyntax' ? { accent: 'color-mix(in srgb, red 50%, blue)', bg_light: 'rgb(10 20 30)', text_light: '#fff' } : {}),
+		// D33: themedefs* saves the Look table's defaults (must draw like an untouched site); themeowner* an owner's own
+		// colours (deep follows them); themeguard* colours whose deep can't carry white text (the Warm ink fallback).
+		...(scenario.startsWith('themedefs') ? { bg_light: '#FBF9F6', text_light: '#1E1C18', bg_dark: '#1F1D1A', text_dark: '#F4F1E8' } : {}),
+		...(scenario.startsWith('themeowner') ? { bg_light: '#FFFFFF', text_light: '#0B3D2E', bg_dark: '#10241D', text_dark: '#E6F2EC' } : {}),
+		...(scenario.startsWith('themeguard') ? { bg_light: '#FFFFFF', text_light: '#8A8A8A', bg_dark: '#9A958C', text_dark: '#111111' } : {}),
 		scheme: scenario === 'forcelight' ? 'light' : 'auto',
 		position: scenario === 'left' ? 'left' : 'right',
 		offset_x: scenario.startsWith('float') ? 24 : 0, // 1.0 default 0 = the docked tab; float*: an owner's own offset

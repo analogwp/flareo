@@ -76,6 +76,8 @@ const SYSTEM_RULES =
 const settingsState = JSON.parse( JSON.stringify( fixture ) );
 settingsState.settings.instructions = q.get( 'instructions' ) === 'custom' ? 'Answer warmly and sign off with "— Rio".' : '';
 if ( q.get( 'bot' ) ) settingsState.settings.bot_name = q.get( 'bot' );
+// D33: ?look=default, a site whose Look is all at the defaults (the fixture has its own brand colours).
+if ( q.get( 'look' ) === 'default' ) Object.assign( settingsState.settings, { color_light: '', color_dark: '' } );
 settingsState.instructions_default = INSTRUCTIONS_DEFAULT;
 settingsState.system_rules = SYSTEM_RULES;
 settingsState.instructions_max = 4000;
