@@ -47,14 +47,13 @@ final class Rules {
 	public static function posts(): array {
 		return get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => array( 'publish', 'draft' ),
-				'numberposts'      => self::MAX_RULES,
-				'orderby'          => array(
+				'post_type'   => self::POST_TYPE,
+				'post_status' => array( 'publish', 'draft' ),
+				'numberposts' => self::MAX_RULES,
+				'orderby'     => array(
 					'menu_order' => 'ASC',
 					'ID'         => 'ASC',
 				),
-				'suppress_filters' => true,
 			)
 		);
 	}
