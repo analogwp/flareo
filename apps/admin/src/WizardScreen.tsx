@@ -11,7 +11,7 @@ import { adminPage, chatbotUrl, errorText, get, post, providersUrl } from './api
 import { AdapterCard, adapterBlocks } from './AdapterCard';
 import { ConnectPicker, CopyField, PlatformSteps, usePlatform } from './ConnectPicker';
 import { mcpUrl } from './McpScreen';
-import { ADD_HINT, ADD_LABEL, PROVIDER_LABELS, PROVIDER_ORDER, isNative, labelOf, modelOf, pickable } from './Providers';
+import { ADD_HINT, ADD_LABEL, PROVIDER_LABELS, PROVIDER_ORDER, ProviderMark, isNative, labelOf, modelOf, pickable } from './Providers';
 import type { McpApp, McpState, ProviderId, ProviderInfo, ProviderTest, SettingsResponse } from './types';
 import { Icon, LoadError, Modal, Notice, Shell, SkeletonRows } from './ui';
 
@@ -641,9 +641,7 @@ function ProviderStep( { heading, stepOf, onBack, onNext }: { heading: HeadingRe
 							{ PROVIDER_ORDER.map( ( id ) => (
 								<label key={ id } className={ `choice choice--compact${ provider === id ? ' is-on' : '' }` }>
 									<input className="platform__input" type="radio" name="flareo-setup-provider" checked={ provider === id } onChange={ () => pick( id ) } />
-									<span className="client__avatar" aria-hidden="true">
-										{ ( ADD_LABEL[ id ] ?? PROVIDER_LABELS[ id ] ?? id ).charAt( 0 ) }
-									</span>
+									<ProviderMark id={ id } />
 									<span>
 										<span className="choice__title">{ ADD_LABEL[ id ] ?? PROVIDER_LABELS[ id ] }</span>
 										<span className="choice__desc">{ TILE_HINT[ id ] ?? ADD_HINT[ id ] }</span>

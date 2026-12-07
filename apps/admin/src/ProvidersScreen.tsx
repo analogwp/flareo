@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createInterpolateElement } from '@wordpress/element';
 import { chatbotUrl, del, errorText, get, post, type ApiError } from './api';
-import { ADD_HINT, ADD_LABEL, isNative, labelOf, priceNote } from './Providers';
+import { ADD_HINT, ADD_LABEL, ProviderMark, isNative, labelOf, priceNote } from './Providers';
 import { BudgetMeter } from './Usage';
 import { Select, modelOptions } from './Select';
 import type { KeyStatus, PluginData, ProviderConnection, ProviderInfo, ProviderModel, ProviderTest, ProviderUse } from './types';
@@ -286,6 +286,7 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 												} )
 											}
 										>
+											<ProviderMark id={ p.id } />
 											<span className="prow__title" id={ `${ id }-title` }>
 												{ labelOf( p ) }
 												{ preset && <span className="prow__preset">{ preset }</span> }
@@ -360,7 +361,7 @@ export function ProvidersPanel( { setToast }: { setToast: ( t: string ) => void 
 														label={ __( 'Add provider', 'flareo' ) }
 														placeholder={ __( 'Choose a provider', 'flareo' ) }
 														value=""
-														options={ free.map( ( p ) => ( { value: p.id, label: ADD_LABEL[ p.id ] ?? labelOf( p ), id: ADD_HINT[ p.id ] } ) ) }
+														options={ free.map( ( p ) => ( { value: p.id, label: ADD_LABEL[ p.id ] ?? labelOf( p ), id: ADD_HINT[ p.id ], icon: <ProviderMark id={ p.id } /> } ) ) }
 														onChange={ ( v ) =>
 															guard( () => {
 																leave();
@@ -566,6 +567,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 		<div className="stack provider" data-provider={ id }>
 			{ isNew && (
 				<div className="provider__head">
+					<ProviderMark id={ id } />
 					<h3 className="card__section-title" id={ `flareo-provider-${ id }` } tabIndex={ -1 }>
 						{ label }
 					</h3>

@@ -492,17 +492,24 @@ body:has(.flareo-admin .save-bar) > flareo-chat { --flareo-reserve-block: var(--
 .flareo-admin.flareo-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider) { padding: 16px 20px; }
 .flareo-admin.flareo-admin :is(.prow, .providers__add) + :is(.prow, .providers__add) { border-top: 1px solid var(--flareo-a-border); }
 .flareo-admin.flareo-admin .prow--open { box-shadow: inset 3px 0 0 var(--flareo-a-brand); }
-.flareo-admin.flareo-admin .prow__btn { display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 6px 12px; align-items: center; width: 100%; margin: 0; padding: 16px 20px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.flareo-admin.flareo-admin .prow__btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 6px 12px; align-items: center; width: 100%; margin: 0; padding: 16px 20px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .flareo-admin.flareo-admin .prow__btn:hover { background: var(--flareo-a-hover); }
 .flareo-admin.flareo-admin .prow__btn:focus-visible { outline: 2px solid var(--flareo-a-focus); outline-offset: -2px; border-radius: 12px; }
 .flareo-admin.flareo-admin :is(.prow__title, .prow__meta) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .flareo-admin.flareo-admin .prow__title { font-weight: 600; }
 .flareo-admin.flareo-admin :is(.prow__meta, .prow__preset) { font-weight: 400; font-size: var(--flareo-a-text-xs); color: var(--flareo-a-ink-muted); }
 .flareo-admin.flareo-admin .prow__chip { padding: 1px 8px; border-radius: var(--flareo-a-radius-full); background: var(--flareo-a-neutral-soft); color: var(--flareo-a-ink); }
-.flareo-admin.flareo-admin .prow__chev { grid-area: 1 / 2 / 3; display: grid; color: var(--flareo-a-ink-muted); transition: rotate var(--flareo-a-fast); }
+.flareo-admin.flareo-admin .prow__chev { grid-area: 1 / 3 / 3; display: grid; color: var(--flareo-a-ink-muted); transition: rotate var(--flareo-a-fast); }
 .flareo-admin.flareo-admin [aria-expanded="true"] > .prow__chev { rotate: 180deg; }
 .flareo-admin.flareo-admin .prow__region { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .flareo-admin.flareo-admin .prow__chev { transition: none; } }
+/* D26 addendum (DSGN brands/providers-spec.md): a 28 px mark slot. One-colour marks are masks in ink, 22 px (OpenAI's
+ * file has 25 % clear space, so 44 px); OpenRouter and LM Studio keep their colours on a white tile, also in dark. */
+.flareo-admin.flareo-admin .pmark { flex: none; width: 28px; height: 28px; color: var(--flareo-a-ink); background: currentColor; -webkit-mask: var(--pmark) center / 22px no-repeat; mask: var(--pmark) center / 22px no-repeat; }
+.flareo-admin.flareo-admin .pmark--openai { -webkit-mask-size: 44px; mask-size: 44px; }
+.flareo-admin.flareo-admin :is(.pmark--openrouter, .pmark--lmstudio) { -webkit-mask: none; mask: none; border-radius: 8px; background: #fff var(--pmark) center / 20px no-repeat; box-shadow: inset 0 0 0 1px var(--flareo-a-border); }
+.flareo-admin.flareo-admin .prow__btn > .pmark { grid-row: 1 / 3; }
+@media (forced-colors: active) { .flareo-admin.flareo-admin .pmark { forced-color-adjust: none; background-color: CanvasText; } }
 
 /* 1.1 (PR 4a; DSGN mcp/reference/mcp.css, onboarding.css §adapter): MCP Server. Only the new components; the
  * rest is the kit. Spacing tokens the kit doesn't define yet (space-2/4/5, bw) are written as px. */
